@@ -1,13 +1,24 @@
 # 말똑무
 
-말똑무는 어르신과 이야기를 나누는 AI 말동무를 목표로 만드는 Android·iOS 앱입니다. 현재는 기기에 담긴 예시 대화로 동작합니다. 위쪽에서 말동무를 바꾸고, 아래쪽에서 주제를 고르거나 글자를 보낼 수 있습니다. 마이크를 한 번 누르면 연습 문구가 나타나고, 다시 누르면 예시 답변이 나옵니다.
+말똑무는 어르신과 이야기를 나누는 Android·iOS 앱입니다. **글자로 쓰기**로 보낸 말동무·건강정보·유머 대화에 선택한 캐릭터가 한국어로 답합니다. 같은 대화의 최근 발화를 함께 보내며, 캐릭터나 주제를 다시 고르면 새 대화를 시작합니다. 끝말잇기와 마이크의 예시 연습은 기기에서 바로 동작합니다.
 
-화면과 버튼은 `src/ConversationScreen.tsx`, 색상과 배치는 `src/styles.ts`, 말동무별 대사와 끝말잇기 단어는 `src/conversation.ts`에서 수정합니다.
+## AI 대화 시작하기
+
+1. 앱 폴더에서 `npm ci`로 필요한 패키지를 설치합니다.
+2. `.env.example`을 같은 폴더에 `.env.local`이라는 이름으로 복사합니다. 이미 있으면 그 파일을 엽니다.
+3. `.env.local`의 `OPENAI_API_KEY=` 뒤에 본인의 OpenAI API 키를 입력하고 저장합니다. 이 파일은 Git에서 제외됩니다. [OpenAI API 키 관리](https://platform.openai.com/api-keys)
+4. `npm start`로 실행합니다. 이미 실행 중이면 터미널에서 `Ctrl+C`로 종료한 뒤 다시 시작합니다. 앱에서 **말동무 → 글자로 쓰기 → 보내기**를 누릅니다.
+
+개발 중에는 Expo가 앱과 대화 서버를 함께 실행합니다. 서버가 최근 대화와 캐릭터 말투를 OpenAI에 보내며, 모델은 `gpt-6-luna`입니다. 실제 답변은 입력한 키의 API 사용량으로 청구됩니다. 이 개발 서버는 신뢰하는 기기에서 사용하세요. 외부에 배포할 때는 서버에 사용자 인증과 사용 한도를 적용하고, 배포한 HTTPS 주소를 Expo Router의 `origin`에 설정해야 합니다. [Expo API 서버 배포 안내](https://docs.expo.dev/router/web/api-routes/#native-deployment)
+
+화면과 버튼은 `src/ConversationScreen.tsx`, 캐릭터 말투는 `src/companionProfiles.ts`, 모델과 응답 지침은 `src/app/api/chat+api.ts`에서 수정합니다.
+
+## 앱 실행하기
 
 Mac에서 새 터미널을 열고 다음 명령을 실행합니다.
 
 ```sh
-cd ~/Downloads/sw/mobile
+cd ~/workspace/malddokmu
 npm start
 ```
 

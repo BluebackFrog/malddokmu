@@ -2,11 +2,12 @@ import { Image } from 'expo-image';
 import * as Speech from 'expo-speech';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput,
+  Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
   useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChatServiceError, maxChatMessages, maxInputLength, requestReply, type ChatMessage } from './chat';
 import { answer, exampleInput, friends, startTopic, type FriendId, type Topic } from './conversation';
 import { colors, styles } from './styles';
 import { Icon } from './Icons';
@@ -31,18 +32,35 @@ export function ConversationScreen() {
   const [draft, setDraft] = useState('');
   const [practice, setPractice] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [pending, setPending] = useState('');
+  const [sendError, setSendError] = useState('');
+  const activeRequest = useRef<AbortController | null>(null);
+  const history = useRef<ChatMessage[]>([]);
   const speechId = useRef(0);
   const { fontScale } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const companion = friends[friend];
-  const text = practice ? '“' + exampleInput(turn) + '”' : turn.text;
+  let text = turn.text;
+  if (practice) text = '“' + exampleInput(turn) + '”';
+  if (pending) text = companion.name + '의 답변을 기다리고 있어요…';
 
   useEffect(() => {
     return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
       speechId.current++;
       void Speech.stop();
     };
   }, []);
+
+  useEffect(() => {
+    if (!panel || Platform.OS !== 'android') return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPanel(null);
+      return true;
+    });
+    return () => back.remove();
+  }, [panel]);
 
   function stopReading() {
     speechId.current++;
@@ -71,43 +89,86 @@ export function ConversationScreen() {
     });
   }
 
-  function selectTopic(topic: Topic) {
+  function resetConversation() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    history.current = [];
+    setPending('');
+    setSendError('');
+    setDraft('');
     stopReading();
     setPractice(false);
+  }
+
+  function selectTopic(topic: Topic) {
+    resetConversation();
     setTurn(startTopic(friend, topic));
   }
 
   function selectFriend(id: FriendId) {
-    stopReading();
+    resetConversation();
     setFriend(id);
-    setPractice(false);
     setTurn({ ...startTopic(id, '말동무'), text: friends[id].hello, pose: 'wave' });
     setPanel(null);
   }
 
-  function send(message: string) {
+  async function send(message: string, isPractice = false) {
     const clean = message.trim();
-    if (!clean) return;
+    if (!clean || activeRequest.current) return;
     stopReading();
-    setTurn(answer(friend, turn, clean));
     setPractice(false);
     setPanel(null);
-  }
+    setSendError('');
+    const messages = history.current.concat(
+      { role: 'assistant', content: turn.text },
+      { role: 'user', content: clean },
+    ).slice(-maxChatMessages);
 
-  function submitDraft() {
-    send(draft);
-    setDraft('');
+    if (isPractice || turn.topic === '끝말잇기') {
+      setTurn(answer(friend, turn, clean));
+      history.current = messages;
+      setDraft('');
+      return;
+    }
+
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setPending(clean);
+    const timeout = setTimeout(() => controller.abort(), 35000);
+    try {
+      const reply = await requestReply({ friend, topic: turn.topic, messages }, controller.signal);
+      // 말동무나 주제가 바뀌었다면 이전 대화의 응답을 버린다.
+      if (activeRequest.current !== controller) return;
+      history.current = messages;
+      setTurn({ ...turn, text: reply, sent: clean, pose: turn.topic === '유머' ? 'wave' : 'relax' });
+      setDraft('');
+    } catch (error) {
+      if (activeRequest.current !== controller) return;
+      let message = '대화 서버에 연결하지 못했어요. 연결을 확인하고 다시 보내 주세요.';
+      if (controller.signal.aborted) message = '답변이 늦어지고 있어요. 다시 보내 주세요.';
+      else if (error instanceof ChatServiceError) message = error.message;
+      setSendError(message);
+      setDraft(clean);
+      setPanel('keyboard');
+    } finally {
+      clearTimeout(timeout);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setPending('');
+      }
+    }
   }
 
   function openPanel(which: Exclude<Panel, null>) {
     stopReading();
     setPractice(false);
+    setSendError('');
     setPanel(which);
   }
 
   function pressMic() {
     if (practice) {
-      send(exampleInput(turn));
+      void send(exampleInput(turn), true);
       return;
     }
     stopReading();
@@ -119,64 +180,68 @@ export function ConversationScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.page} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <View style={styles.brand}>
-          <Image
-            source={require('../assets/brand-grandparents.webp')}
-            style={styles.brandMark}
-            contentFit="cover"
-            accessible={false}
-          />
-          <Text accessibilityRole="header" accessibilityLabel="말똑무" style={styles.logo}>
-            말<Text style={styles.logoAccent}>똑</Text>무
-          </Text>
+    <>
+      <SafeAreaView style={styles.page} accessibilityElementsHidden={!!panel}
+        importantForAccessibility={panel ? "no-hide-descendants" : "auto"} edges={['top', 'left', 'right']}>
+        <View style={styles.header}>
+          <View style={styles.brand}>
+            <Image
+              source={require('../assets/brand-grandparents.webp')}
+              style={styles.brandMark}
+              contentFit="cover"
+              accessible={false}
+            />
+            <Text accessibilityRole="header" accessibilityLabel="말똑무" style={styles.logo}>
+              말<Text style={styles.logoAccent}>똑</Text>무
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={companion.name + ', 말동무 선택'} onPress={() => openPanel('friends')}
+            style={({ pressed }) => [styles.friendPicker, pressed && styles.pressed]}>
+            <Image source={companion.portrait} style={styles.smallPortrait} contentFit="contain" />
+            <Text style={styles.pickerLabel}>{companion.name}</Text>
+            <Icon name="down" size={16} color={colors.green} />
+          </Pressable>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={companion.name + ', 말동무 선택'} onPress={() => openPanel('friends')}
-          style={({ pressed }) => [styles.friendPicker, pressed && styles.pressed]}>
-          <Image source={companion.portrait} style={styles.smallPortrait} contentFit="contain" />
-          <Text style={styles.pickerLabel}>{companion.name}</Text>
-          <Icon name="down" size={16} color={colors.green} />
-        </Pressable>
-      </View>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
-        <View style={[styles.scene, { minHeight: 490 * Math.max(1, fontScale) + bottom }]}>
-          <SceneArtwork friend={friend} pose={practice ? 'listen' : turn.pose}
-            attentive={practice || speaking} paused={panel !== null} />
-          <View style={styles.bubbleArea}>
-            <View style={styles.bubbleTail} />
-            <View style={styles.bubble}>
-              <View style={styles.bubbleCopy} accessibilityLiveRegion="polite">
-                {practice ? <Text style={styles.caption}>말하기 연습 · 예시</Text>
-                  : turn.sent && <Text numberOfLines={2} style={styles.caption}>나 · {turn.sent}</Text>}
-                <Text style={styles.quote}>{text}</Text>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
+          <View style={[styles.scene, { minHeight: 490 * Math.max(1, fontScale) + bottom }]}>
+            <SceneArtwork friend={friend} pose={practice || pending ? 'listen' : turn.pose}
+              attentive={practice || speaking} paused={panel !== null} />
+            <View style={styles.bubbleArea}>
+              <View style={styles.bubbleTail} />
+              <View style={styles.bubble}>
+                <View style={styles.bubbleCopy} accessibilityLiveRegion="polite">
+                  {practice ? <Text style={styles.caption}>말하기 연습 · 예시</Text>
+                    : (pending || turn.sent) && <Text numberOfLines={2} style={styles.caption}>나 · {pending || turn.sent}</Text>}
+                  <Text style={styles.quote}>{text}</Text>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={speaking ? '읽기 중지' : '말풍선 읽어주기'} disabled={!!pending} onPress={readBubble}
+                  style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+                  <Icon name={speaking ? 'stop' : 'speaker'} color={colors.green} />
+                </Pressable>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={speaking ? '읽기 중지' : '말풍선 읽어주기'} onPress={readBubble}
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-                <Icon name={speaking ? 'stop' : 'speaker'} color={colors.green} />
+            </View>
+            <View style={[styles.dock, { marginBottom: Math.max(14, bottom + 4) }]}>
+              <View style={styles.controls}>
+                <View style={styles.column}>{topicButton('말동무')}{topicButton('끝말잇기')}</View>
+                <Pressable accessibilityRole="button" accessibilityLabel={practice ? '예시 답변 보기' : '눌러서 말하기, 음성 대화 연습'}
+                  disabled={!!pending} onPress={pressMic} style={({ pressed }) => [styles.mic, practice && styles.micActive, pressed && styles.pressed]}>
+                  <Icon name={practice ? 'check' : 'mic'} color="#fff" size={31} />
+                  <Text style={styles.micLabel}>{practice ? '예시 답변' : '눌러서 말하기'}</Text>
+                </Pressable>
+                <View style={styles.column}>{topicButton('건강정보')}{topicButton('유머')}</View>
+              </View>
+              <Pressable accessibilityRole="button" disabled={!!pending} onPress={() => openPanel('keyboard')}
+                style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
+                <Icon name="keyboard" size={19} color={colors.green} />
+                <Text style={styles.keyboardLabel}>글자로 쓰기</Text>
               </Pressable>
             </View>
           </View>
-          <View style={[styles.dock, { marginBottom: Math.max(14, bottom + 4) }]}>
-            <View style={styles.controls}>
-              <View style={styles.column}>{topicButton('말동무')}{topicButton('끝말잇기')}</View>
-              <Pressable accessibilityRole="button" accessibilityLabel={practice ? '예시 답변 보기' : '눌러서 말하기, 음성 대화 연습'}
-                onPress={pressMic} style={({ pressed }) => [styles.mic, practice && styles.micActive, pressed && styles.pressed]}>
-                <Icon name={practice ? 'check' : 'mic'} color="#fff" size={31} />
-                <Text style={styles.micLabel}>{practice ? '예시 답변' : '눌러서 말하기'}</Text>
-              </Pressable>
-              <View style={styles.column}>{topicButton('건강정보')}{topicButton('유머')}</View>
-            </View>
-            <Pressable accessibilityRole="button" onPress={() => openPanel('keyboard')}
-              style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
-              <Icon name="keyboard" size={19} color={colors.green} />
-              <Text style={styles.keyboardLabel}>글자로 쓰기</Text>
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
-      <Modal visible={panel !== null} transparent animationType="fade" onRequestClose={() => setPanel(null)}>
-        <KeyboardAvoidingView style={[styles.overlay, panel === 'keyboard' && styles.composerOverlay]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        </ScrollView>
+      </SafeAreaView>
+      {panel !== null &&
+        <KeyboardAvoidingView accessibilityViewIsModal onAccessibilityEscape={() => setPanel(null)}
+          style={[StyleSheet.absoluteFill, styles.overlay, panel === 'keyboard' && styles.composerOverlay]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <Pressable accessible={false} style={styles.backdrop} onPress={() => setPanel(null)} />
           <View style={[styles.sheet, panel === 'keyboard' ? styles.composer : { paddingBottom: Math.max(bottom, 16) }]}>
             <View style={styles.sheetHeader}>
@@ -196,17 +261,17 @@ export function ConversationScreen() {
                 </Pressable>
               ))}
             </ScrollView> : panel === 'keyboard' && <>
-              <TextInput accessibilityLabel="보낼 이야기" autoFocus multiline maxLength={160} value={draft} onChangeText={setDraft}
+              {sendError ? <Text accessibilityRole="alert" style={styles.caption}>{sendError}</Text> : null}
+              <TextInput accessibilityLabel="보낼 이야기" autoFocus multiline maxLength={maxInputLength} value={draft} onChangeText={setDraft}
                 placeholder={turn.topic === '끝말잇기' ? '‘' + turn.word.slice(-1) + '’로 시작하는 단어' : '하고 싶은 이야기를 써 주세요.'}
                 placeholderTextColor="#75796e" style={styles.input} />
               <Pressable accessibilityRole="button" disabled={!draft.trim()} accessibilityState={{ disabled: !draft.trim() }}
-                onPress={submitDraft} style={({ pressed }) => [styles.submit, !draft.trim() && styles.disabled, pressed && styles.pressed]}>
+                onPress={() => void send(draft)} style={({ pressed }) => [styles.submit, !draft.trim() && styles.disabled, pressed && styles.pressed]}>
                 <Text style={styles.submitLabel}>보내기</Text>
               </Pressable>
             </>}
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
-    </SafeAreaView>
+        </KeyboardAvoidingView>}
+    </>
   );
 }
