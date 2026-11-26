@@ -1,12 +1,12 @@
-import { BlurMask, Canvas, Group, ImageShader, Oval, Rect, Shader, useImage } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, FilterMode, Group, ImageShader, MipmapMode, Oval, Rect, Shader, useImage } from '@shopify/react-native-skia';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, PixelRatio, StyleSheet, View } from 'react-native';
 import {
-  cancelAnimation, ReduceMotion, useDerivedValue, useFrameCallback, useSharedValue, withTiming, type FrameInfo,
+  useDerivedValue, useFrameCallback, useSharedValue, type FrameInfo,
 } from 'react-native-reanimated';
 
-import { characterUniforms, crop, rigs } from './characterMotion';
+import { artworkRow, crop, poseMotion, stages } from './characterMotion';
 import { characterShader } from './characterShader';
 import { friends, type FriendId, type Pose } from './conversation';
 
@@ -40,29 +40,37 @@ type CharacterProps = Omit<SceneProps, 'paused'> & {
 
 function Character({ friend, pose, attentive, moving, scale, left, top }: CharacterProps) {
   const image = useImage(friends[friend].poses);
-  const rig = rigs[friend];
-  const tick = useSharedValue(0);
-  const attention = useSharedValue(0);
-  // 기기의 주사율과 관계없이 손그림은 초당 24장만 갱신한다.
-  const clock = useFrameCallback(useCallback(({ timeSinceFirstFrame }: FrameInfo) => {
+  const stage = stages[friend];
+  const row = artworkRow(pose, attentive);
+  const elapsed = useSharedValue(0);
+  const transition = useSharedValue({ from: row, to: row, start: 0 });
+  const clock = useFrameCallback(useCallback(({ timeSincePreviousFrame }: FrameInfo) => {
     'worklet';
-    tick.set(Math.floor(timeSinceFirstFrame * 24 / 1000));
-  }, [tick]), false);
+    if (timeSincePreviousFrame !== null) elapsed.set(elapsed.get() + timeSincePreviousFrame);
+  }, [elapsed]), false);
+
   useEffect(() => {
     clock.setActive(moving);
-    if (!moving) tick.set(0);
-  }, [clock, moving, tick]);
+    return () => clock.setActive(false);
+  }, [clock, moving]);
 
   useEffect(() => {
-    attention.value = moving
-      ? withTiming(attentive ? 1 : 0, { duration: 320, reduceMotion: ReduceMotion.Never })
-      : 0;
-    return () => cancelAnimation(attention);
-  }, [attention, attentive, moving]);
+    const last = transition.get();
+    if (row !== last.to) transition.set({ from: last.to, to: row, start: elapsed.get() });
+  }, [elapsed, row, transition]);
 
-  const uniforms = useDerivedValue(() =>
-    characterUniforms(friend, pose, tick.get(), attention.value)
-  );
+  const uniforms = useDerivedValue(() => {
+    const ms = elapsed.get();
+    const { from, to, start } = transition.get();
+    const progress = !moving || from === to ? 1 : Math.min(1, (ms - start) / 180);
+    const current = poseMotion(friend, to, ms / 1000);
+    const previous = progress < 1 ? poseMotion(friend, from, ms / 1000) : current;
+    return {
+      tileSize: [crop.width, crop.height], chest: stage.chest, row: to, previousRow: from,
+      blend: progress * progress * (3 - 2 * progress), ...current,
+      previousJoint: previous.joint, previousMotion: previous.motion,
+    };
+  });
 
   // 원화 해상도로 그린 뒤 확대해 고밀도 화면에서도 매 프레임 같은 픽셀을 여러 번 계산하지 않는다.
   const magnification = Math.max(1, scale * PixelRatio.get());
@@ -73,13 +81,13 @@ function Character({ friend, pose, attentive, moving, scale, left, top }: Charac
       transformOrigin: 'top left', transform: [{ scale: magnification }],
     }}>
       {image && <Group transform={[{ scale: drawingScale }]}>
-        <Oval x={rig.feet[0] - crop.x - rig.shadowWidth / 2} y={rig.feet[1] - crop.y - 5}
-          width={rig.shadowWidth} height={11} color="rgba(64, 42, 26, 0.22)">
+        <Oval x={stage.feet[0] - crop.x - stage.shadowWidth / 2} y={stage.feet[1] - crop.y - 5}
+          width={stage.shadowWidth} height={11} color="rgba(64, 42, 26, 0.22)">
           <BlurMask blur={3} style="normal" />
         </Oval>
         <Rect x={0} y={0} width={crop.width} height={crop.height}>
           <Shader source={characterShader} uniforms={uniforms}>
-            <ImageShader image={image} />
+            <ImageShader image={image} sampling={{ filter: FilterMode.Linear, mipmap: MipmapMode.None }} />
           </Shader>
         </Rect>
       </Group>}
@@ -94,7 +102,7 @@ export function SceneArtwork({ friend, pose, attentive, paused }: SceneProps) {
   const scale = Math.min(height / 768, width / crop.width);
   // 배경이 화면에 맞게 잘려도 발과 그림자는 원래 바닥 위치에 고정한다.
   const roomScale = Math.max(width / 512, height / 768);
-  const [feetX, feetY] = rigs[friend].feet;
+  const [feetX, feetY] = stages[friend].feet;
   const groundX = width / 2 + (feetX - 256) * roomScale;
   const groundY = height / 2 + (feetY - 384) * roomScale;
   const left = groundX - (feetX - crop.x) * scale;
