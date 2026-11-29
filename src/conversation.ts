@@ -4,31 +4,31 @@ export const friends = {
   hodam: {
     ...companionProfiles.hodam,
     room: require('../assets/friends/phone-hodam.webp'),
-    poses: require('../assets/friends/hodam-poses.webp'),
+    idle: require('../assets/friends/hodam-idle.webp'),
     portrait: require('../assets/friends/02-hodam-thumb.webp'),
   },
   boksil: {
     ...companionProfiles.boksil,
     room: require('../assets/friends/phone-boksil.webp'),
-    poses: require('../assets/friends/boksil-poses.webp'),
+    idle: require('../assets/friends/boksil-idle.webp'),
     portrait: require('../assets/friends/01-boksil-thumb.webp'),
   },
   dodam: {
     ...companionProfiles.dodam,
     room: require('../assets/friends/phone-dodam.webp'),
-    poses: require('../assets/friends/dodam-poses.webp'),
+    idle: require('../assets/friends/dodam-idle.webp'),
     portrait: require('../assets/friends/03-dodam-thumb.webp'),
   },
   boksoon: {
     ...companionProfiles.boksoon,
     room: require('../assets/friends/phone-boksoon.webp'),
-    poses: require('../assets/friends/boksoon-poses.webp'),
+    idle: require('../assets/friends/boksoon-idle.webp'),
     portrait: require('../assets/friends/05-boksoon-thumb.webp'),
   },
   deoksu: {
     ...companionProfiles.deoksu,
     room: require('../assets/friends/phone-deoksu.webp'),
-    poses: require('../assets/friends/deoksu-poses.webp'),
+    idle: require('../assets/friends/deoksu-idle.webp'),
     portrait: require('../assets/friends/06-deoksu-thumb.webp'),
   },
 };

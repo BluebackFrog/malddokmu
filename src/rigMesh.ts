@@ -1,0 +1,162 @@
+import type { FriendId } from './conversation';
+import { rigArtwork } from './rigArtwork';
+
+export type Point = [number, number];
+export type Sprite = {
+  tile: number;
+  x: number;
+  y: number;
+  angle: number;
+  scale?: number;
+  heightScale?: number;
+  fanOpen?: number;
+  sleeve?: 'upper' | 'lower';
+  pawSkin?: { points: Point[]; roll: number; foreleg: boolean };
+  limb?: { joint: Point; end: Point; upper: number; lower: number; hock?: Point; pastern?: number };
+};
+
+// 원화에서 어깨/골반, 팔꿈치/무릎, 발목 관절, 발바닥으로 이어지는 위치.
+const puppyForeleg: Point[] = [[37, 22], [34, 59], [43, 100], [39, 124]];
+const puppyHindleg: Point[] = [[58, 25], [71, 61], [35, 97], [34, 127]];
+
+// 같은 소매·바지·털 그림이 어깨에서 손목, 골반에서 발목까지 이어진다.
+// 관절 근처에서만 굽혀 팔꿈치와 무릎의 양쪽 가장자리가 떨어지지 않게 한다.
+export function paintRig(friend: FriendId, pieces: Sprite[]) {
+  'worklet';
+  const vertices: { x: number; y: number }[] = [],
+    textures: { x: number; y: number }[] = [],
+    indices: number[] = [];
+  for (const part of pieces) {
+    const [u, v, w, h, px, py] = rigArtwork[friend][part.tile];
+    const start = vertices.length;
+    function row(cx: number, cy: number, nx: number, ny: number, texY: number, connect = true) {
+      'worklet';
+      const left = -px,
+        right = w - px;
+      vertices.push({ x: cx + nx * left, y: cy + ny * left }, { x: cx + nx * right, y: cy + ny * right });
+      textures.push({ x: u, y: v + texY }, { x: u + w, y: v + texY });
+      const a = vertices.length - 4;
+      if (connect && a >= start) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    if (part.pawSkin) {
+      const { points, roll, foreleg } = part.pawSkin;
+      const bind = foreleg ? puppyForeleg : puppyHindleg;
+      // 발가락까지 들어 있는 원화 한 장을 쓴다. 디딘 발은 지면 방향을 유지한다.
+      const transforms = bind.map(([x, y], i) => {
+        if (i === 3) {
+          const c = 0.46 * Math.cos(roll), s = 0.46 * Math.sin(roll);
+          return [c, -s, s, c];
+        }
+        const bx = bind[i + 1][0] - x, by = bind[i + 1][1] - y;
+        const dx = points[i + 1][0] - points[i][0], dy = points[i + 1][1] - points[i][1];
+        const length = Math.hypot(bx, by);
+        const spread = 0.46 * length / Math.max(0.001, Math.hypot(dx, dy));
+        const squared = length * length;
+        return [(dx * bx + spread * dy * by) / squared, (dx * by - spread * dy * bx) / squared,
+          (dy * bx - spread * dx * by) / squared, (dy * by + spread * dx * bx) / squared];
+      });
+      const rows = 20;
+      let bone = 0;
+      for (let i = 0; i <= rows; i++) {
+        const y = h * i / rows;
+        while (bone < 2 && y > bind[bone + 1][1] + 12) bone++;
+        const next = bone + 1;
+        const phase = Math.min(1, Math.max(0, (y - bind[next][1] + 12) / 24));
+        const t = phase * phase * (3 - 2 * phase);
+        for (const x of [0, w]) {
+          const a = transforms[bone], b = transforms[next];
+          const ax = x - bind[bone][0], ay = y - bind[bone][1];
+          const bx = x - bind[next][0], by = y - bind[next][1];
+          const x0 = points[bone][0] + a[0] * ax + a[1] * ay;
+          const y0 = points[bone][1] + a[2] * ax + a[3] * ay;
+          vertices.push({ x: x0 + t * (points[next][0] + b[0]*bx+b[1]*by-x0),
+            y: y0 + t * (points[next][1]+b[2]*bx+b[3]*by-y0) });
+          textures.push({ x: u + x, y: v + y });
+        }
+        const last = vertices.length - 4;
+        if (i > 0) indices.push(last,last+1,last+2,last+1,last+3,last+2);
+      }
+      continue;
+    }
+    if (part.fanOpen !== undefined) {
+      // 부채살마다 같은 손잡이 둘레로 접힌다. 펼쳐질 때 부채의 길이는 일정하다.
+      const columns = 9,
+        rows = 4,
+        opening = part.fanOpen;
+      for (let j = 0; j <= rows; j++)
+        for (let i = 0; i <= columns; i++) {
+          const tx = (w * i) / columns,
+            ty = (h * j) / rows;
+          const dx = (tx - px) * 0.5,
+            dy = (ty - py) * 0.5;
+          const theta = Math.atan2(dx, -dy) * opening + part.angle,
+            radius = Math.hypot(dx, dy);
+          vertices.push({ x: part.x + radius * Math.sin(theta), y: part.y - radius * Math.cos(theta) });
+          textures.push({ x: u + tx, y: v + ty });
+          if (i > 0 && j > 0) {
+            const d = vertices.length - 1,
+              c = d - 1,
+              b = d - columns - 1,
+              a = b - 1;
+            indices.push(a, b, c, b, d, c);
+          }
+        }
+      continue;
+    }
+    if (!part.limb) {
+      const z = (part.scale ?? 1) * 0.5,
+        c = z * Math.cos(part.angle),
+        s = z * Math.sin(part.angle);
+      const depth = part.heightScale ?? 1;
+      row(part.x + s * py * depth, part.y - c * py * depth, c, s, 0);
+      row(part.x - s * (h - py) * depth, part.y + c * (h - py) * depth, c, s, h);
+      continue;
+    }
+    const { joint, end, upper, lower, hock, pastern } = part.limb;
+    const anchors: Point[] = [[part.x, part.y], joint];
+    const lengths = [upper, lower];
+    if (hock && pastern) {
+      anchors.push(hock);
+      lengths.push(pastern);
+    }
+    anchors.push(end);
+
+    // 한 줄의 털·소매 그림을 관절 앞뒤에서만 부드럽게 굽힌다.
+    // 그림 속 뼈 길이를 기준으로 피부를 배분해 먼팔의 원근 단축도 유지한다.
+    function skinRow(x: number, y: number, dx: number, dy: number, depth: number) {
+      'worklet';
+      const norm = Math.max(0.001, Math.hypot(dx, dy));
+      // 팔꿈치의 같은 단면을 공유해 몸통 뒤의 위팔과 앞의 아래팔을 잇는다.
+      const behindElbow = depth <= upper;
+      const connect = !part.sleeve || (part.sleeve === 'upper') === behindElbow;
+      row(x, y, dy / (2 * norm), -dx / (2 * norm), Math.max(0, Math.min(h, py + 2 * depth)), connect);
+    }
+    let depth = 0;
+    for (let i = 0; i < lengths.length; i++) {
+      const a = anchors[i], b = anchors[i + 1];
+      const dx = (b[0] - a[0]) / lengths[i], dy = (b[1] - a[1]) / lengths[i];
+      if (i === 0) {
+        const top = -py / 2;
+        skinRow(a[0] + dx * top, a[1] + dy * top, dx, dy, top);
+        skinRow(a[0], a[1], dx, dy, 0);
+      } else {
+        const prev = anchors[i - 1];
+        const ux = (a[0] - prev[0]) / lengths[i - 1], uy = (a[1] - prev[1]) / lengths[i - 1];
+        const shortest = Math.min(lengths[i - 1], lengths[i]);
+        const radius = hock ? Math.min(12, shortest * 0.46) : Math.min(10, shortest * 0.22);
+        for (let j = 0; j <= 4; j++) {
+          const t = j / 4;
+          const x = a[0] - ux * radius * (1 - t) ** 2 + dx * radius * t * t;
+          const y = a[1] - uy * radius * (1 - t) ** 2 + dy * radius * t * t;
+          skinRow(x, y, ux + (dx - ux) * t, uy + (dy - uy) * t, depth + (2 * t - 1) * radius);
+        }
+      }
+      depth += lengths[i];
+      if (i === lengths.length - 1) {
+        const bottom = (h - py) / 2;
+        skinRow(b[0] + dx * (bottom - depth), b[1] + dy * (bottom - depth), dx, dy, bottom);
+      }
+    }
+  }
+  return { vertices, textures, indices };
+}
