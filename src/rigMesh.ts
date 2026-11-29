@@ -10,10 +10,13 @@ export type Sprite = {
   scale?: number;
   heightScale?: number;
   fanOpen?: number;
-  sleeve?: 'upper' | 'lower';
+  fingerBend?: number;
   pawSkin?: { points: Point[]; roll: number; foreleg: boolean };
   limb?: { joint: Point; end: Point; upper: number; lower: number; hock?: Point; pastern?: number };
 };
+
+// 손 그림 높이에 대한 손목, 손가락 뿌리, 가운데 마디, 끝의 위치와 굽힘 비율.
+const fingerJoints: Point[] = [[0, 0], [0.50, 0], [0.73, 0.55], [1, 1]];
 
 // 원화에서 어깨/골반, 팔꿈치/무릎, 발목 관절, 발바닥으로 이어지는 위치.
 const puppyForeleg: Point[] = [[37, 22], [34, 59], [43, 100], [39, 124]];
@@ -29,14 +32,14 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
   for (const part of pieces) {
     const [u, v, w, h, px, py] = rigArtwork[friend][part.tile];
     const start = vertices.length;
-    function row(cx: number, cy: number, nx: number, ny: number, texY: number, connect = true) {
+    function row(cx: number, cy: number, nx: number, ny: number, texY: number) {
       'worklet';
       const left = -px,
         right = w - px;
       vertices.push({ x: cx + nx * left, y: cy + ny * left }, { x: cx + nx * right, y: cy + ny * right });
       textures.push({ x: u, y: v + texY }, { x: u + w, y: v + texY });
       const a = vertices.length - 4;
-      if (connect && a >= start) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      if (a >= start) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
     if (part.pawSkin) {
       const { points, roll, foreleg } = part.pawSkin;
@@ -103,6 +106,26 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
         }
       continue;
     }
+    if (part.fingerBend !== undefined) {
+      // 손목과 손바닥은 소매를 따라가고, 손가락 마디에서만 가볍게 굽힌다.
+      let y = 0;
+      let x = part.x + 0.5 * py * Math.sin(part.angle);
+      let centerY = part.y - 0.5 * py * Math.cos(part.angle);
+      let angle = part.angle;
+      for (const [height, bend] of fingerJoints) {
+        const endY = height * h;
+        const next = part.angle + part.fingerBend * bend;
+        const direction = (angle + next) / 2;
+        const length = (endY - y) * 0.5;
+        x -= length * Math.sin(direction);
+        centerY += length * Math.cos(direction);
+        // 옆에서 보는 손바닥의 폭을 줄이고, 손목과 소매의 중심은 일치시킨다.
+        row(x, centerY, 0.39 * Math.cos(next), 0.39 * Math.sin(next), endY);
+        y = endY;
+        angle = next;
+      }
+      continue;
+    }
     if (!part.limb) {
       const z = (part.scale ?? 1) * 0.5,
         c = z * Math.cos(part.angle),
@@ -126,10 +149,7 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
     function skinRow(x: number, y: number, dx: number, dy: number, depth: number) {
       'worklet';
       const norm = Math.max(0.001, Math.hypot(dx, dy));
-      // 팔꿈치의 같은 단면을 공유해 몸통 뒤의 위팔과 앞의 아래팔을 잇는다.
-      const behindElbow = depth <= upper;
-      const connect = !part.sleeve || (part.sleeve === 'upper') === behindElbow;
-      row(x, y, dy / (2 * norm), -dx / (2 * norm), Math.max(0, Math.min(h, py + 2 * depth)), connect);
+      row(x, y, dy / (2 * norm), -dx / (2 * norm), Math.max(0, Math.min(h, py + 2 * depth)));
     }
     let depth = 0;
     for (let i = 0; i < lengths.length; i++) {

@@ -1,10 +1,11 @@
 import { Skia } from '@shopify/react-native-skia';
+import { boksoonStoolHeight } from './idleActivities';
 
 const source = Skia.RuntimeEffect.Make(`
   uniform shader furnishings;
   uniform float4 room;
   uniform float2 actor, hand, action;
-  uniform float seconds, destinationFloor, foreground;
+  uniform float destinationFloor, foreground;
   uniform float2 watering;
   half4 over(half4 front, half4 back) {
     return front + (1.0 - front.a) * back;
@@ -25,12 +26,10 @@ const source = Skia.RuntimeEffect.Make(`
     float alpha = 0.21 * exp(-2.0 * dot(d,d));
     return half4(0.21, 0.15, 0.11, 1.0) * alpha;
   }
-  // 방의 가구는 목적지 좌표에 계속 그린다. 걸상은 인물 뒤, 찻잔은 손 앞에 놓인다.
   half4 furniture(float2 p) {
     if (room.x == 1.0) {
-      half4 stool = prop(0.0, p, float2(-92,-79), float2(91,79));
-      half4 table = prop(1.0, p, float2(-3,-131), float2(100,131));
-      return over(table, stool);
+      float2 size = float2(1.15, 1.0) * ${boksoonStoolHeight.toFixed(1)};
+      return prop(0.0, p, float2(-3.0 - size.x, -size.y), size);
     }
     if (room.x == 2.0) {
       half4 stand = prop(0.0,p,float2(-45,-92),float2(132,92));
@@ -41,28 +40,6 @@ const source = Skia.RuntimeEffect.Make(`
     return half4(0);
   }
 
-  half4 tea(float2 p) {
-    float2 restingGrip = float2(54,-128);
-    float angle = -0.60 * action.y;
-    half4 effects = half4(0);
-    if (action.x == 1.0) {
-      float height = (restingGrip.y + 4.0 - p.y) / 23.0;
-      if (height > 0.0 && height < 1.0) {
-        float center = restingGrip.x - 10.0 + 1.9 * sin(9.0 * height - seconds * 3.2);
-        float alpha = 0.42 * sin(3.14159 * height) * (1.0 - smoothstep(0.25, 1.5, abs(p.x - center)));
-        effects = half4(alpha);
-      }
-    }
-    if (action.x == 3.0 && action.y > 0.6) {
-      float2 spout = unrotate(hand + float2(-11,7), hand, -angle);
-      float2 rim = float2(23,-129);
-      float2 line = rim - spout;
-      float u = clamp(dot(p - spout,line) / max(1.0,dot(line,line)),0.0,1.0);
-      float alpha = 0.75 * smoothstep(0.6,0.95,action.y) * (1.0 - smoothstep(0.25,1.25,length(p-spout-u*line)));
-      effects = half4(0.84,0.79,0.66,1.0) * alpha;
-    }
-    return effects;
-  }
   half4 maple(float2 p) {
     if (action.x != 5.0) return half4(0);
     float t = min(action.y, 1.0);
@@ -79,7 +56,6 @@ const source = Skia.RuntimeEffect.Make(`
     if (room.z < 0.0) p.x = 480.0 - p.x;
     float2 destination = p - float2(room.y,destinationFloor);
     if (foreground > 0.5) {
-      if (room.x == 1.0) return tea(destination);
       if (room.x == 2.0 && watering.x > 0.08) {
         float2 spout = unrotate(hand+float2(33,-4),hand,-watering.x);
         float2 delta=destination-spout;

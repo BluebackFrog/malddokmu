@@ -1,17 +1,19 @@
 import type { FriendId } from './conversation';
 
-// 0~7은 하나의 보행 주기다. 8~15는 멈추고 몸을 낮추는 순서, 16~31은 도착 후의 손동작이다.
+// 0~7은 하나의 보행 주기다. 8~15는 멈추고 몸을 낮추는 순서, 16부터는 도착 후의 생활 동작이다.
 const stand = 8;
 const front = 9;
 const seated = 15;
 export const dialogueCel = -1;
 export const floor = 330;
 export const destinationFloor = 304;
+// 바닥에서 잰 복순의 걸상 높이. 걸상 그림과 착석 자세가 같은 기준을 쓴다.
+export const boksoonStoolHeight = 67;
 
 // 걸상의 앞쪽 바닥을 지나 마지막 발을 디딜 때 안쪽으로 접근한다. 돌아올 때도 같은 길을 쓴다.
 export function floorAt(progress: number, friend?: FriendId): number {
   'worklet';
-  if (friend === 'boksil') return floor + (destinationFloor - floor) * progress;
+  if (friend === 'boksil' || friend === 'boksoon') return floor + (destinationFloor - floor) * progress;
   const t = Math.max(0, (progress - 0.65) / 0.35);
   const approach = t * t * (3 - 2 * t);
   return floor + 6 * Math.sin(Math.PI * progress) - (floor - destinationFloor) * approach;
@@ -20,8 +22,8 @@ export function floorAt(progress: number, friend?: FriendId): number {
 export const stageWidth = 480;
 export const stageHeight = 352;
 
-export const propCue = { none: 0, heat: 1, liftKettle: 2, pour: 3, liftCup: 4, leaf: 5 } as const;
-type Cue = typeof propCue[keyof typeof propCue];
+export const activityCue = { none: 0, kneePat: 1, leaf: 5 } as const;
+type Cue = typeof activityCue[keyof typeof activityCue];
 type Facing = -1 | 1;
 type Beat = {
   until: number; cel: number; from: number; to: number; facing: Facing;
@@ -34,26 +36,20 @@ type FloorPlan = {
 };
 
 export const floorPlans: Record<FriendId, FloorPlan> = {
-  boksoon: { home: 138, stop: 330, leftward: false, steps: 5, stepMs: 560, startsSeated: false, dialogueScale: .81, delay: 4700 },
+  boksoon: { home: 138, stop: 330, leftward: false, steps: 8, stepMs: 460, startsSeated: false, dialogueScale: .81, delay: 4700 },
   deoksu: { home: 130, stop: 321, leftward: true, steps: 5, stepMs: 510, startsSeated: false, dialogueScale: .81, delay: 5100 },
-  boksil: { home: 108, stop: 298, leftward: false, steps: 6, stepMs: 415, startsSeated: true, dialogueScale: .61, delay: 4200 },
+  boksil: { home: 108, stop: 298, leftward: false, steps: 8, stepMs: 260, startsSeated: true, dialogueScale: .61, delay: 4200 },
   hodam: { home: 128, stop: 327, leftward: true, steps: 7, stepMs: 365, startsSeated: true, dialogueScale: .62, delay: 4500 },
   dodam: { home: 132, stop: 319, leftward: false, steps: 6, stepMs: 355, startsSeated: true, dialogueScale: .72, delay: 4800 },
 };
 
 type Gesture = [cel: number, ms: number, cue?: Cue, from?: number, to?: number];
-const { heat, liftKettle, pour, liftCup, leaf } = propCue;
+const { kneePat, leaf } = activityCue;
+
 const activities: Record<FriendId, [Gesture[], Gesture[]]> = {
   boksoon: [
-    // 주전자와 잔은 탁자에 있다. 손이 손잡이에 닿은 다음에만 소품을 들어 올린다.
-    [
-      [16, 520, heat], [17, 780, heat], [18, 170, heat],
-      [32, 660, liftKettle], [34, 560, pour, 0, 1], [34, 850, pour, 1, 1],
-      [32, 540, pour, 1, 0], [18, 660, liftKettle], [17, 160],
-      [19, 500], [20, 170], [21, 420, liftCup], [22, 620, liftCup],
-      [23, 400, liftCup], [23, 450, liftCup], [22, 340, liftCup], [21, 640, liftCup], [20, 480, liftCup], [19, 160], [16, 780],
-    ],
-    [[16,4200]],
+    [[16, 1200], [16, 900, kneePat, 0.8], [16, 3300], [16, 900, kneePat, 0.7], [16, 1500]],
+    [[16, 1900], [16, 900, kneePat, 0.75], [16, 2250]],
   ],
   deoksu: [
     [[16,550],[24,150],[17,550],[25,150],[18,1550],[26,140],[19,950],[26,140],[18,1250],[25,150],[17,450],[24,150],[16,480]],
@@ -81,7 +77,7 @@ function makeTrack(friend: FriendId): Beat[] {
   let at = 0;
   let facing: Facing = 1;
 
-  function add(cel: number, ms: number, to = at, cue: Cue = propCue.none, startValue = 0, endValue = startValue) {
+  function add(cel: number, ms: number, to = at, cue: Cue = activityCue.none, startValue = 0, endValue = startValue) {
     time += ms;
     track.push({ until: time, cel, from: at, to, facing, walking: at !== to, cue, startValue, endValue });
     at = to;
@@ -118,11 +114,11 @@ function makeTrack(friend: FriendId): Beat[] {
 
     // 몸을 돌린 뒤 같은 길을 반대쪽으로 걸어 나온다.
     if (sits) lower(true);
-    add(front, 540);
+    if (friend !== 'boksoon') add(front, 540);
     facing = -1;
     add(stand, 120);
     walk(false);
-    add(front, 540);
+    if (friend !== 'boksoon') add(front, 540);
     facing = 1;
     if (plan.startsSeated) lower(false);
     add(dialogueCel, 320);
@@ -165,13 +161,14 @@ export function sampleRoute(track: Beat[], elapsed: number) {
   // 오래 머무는 자세에서는 잠시 쉰 다음 움직인다. 짧은 중간 자세들은 끊지 않고 통과한다.
   const transition = Math.min(duration, 320);
   const blend = Math.max(0, 1 - (beat.until - time) / transition);
-  const turning = beat.facing !== next.facing;
+  // 복순은 선 자세에서 다음 박자에 바로 반전하고, 회전 원화가 있는 구간만 보간한다.
+  const turning = beat.cel === front && beat.facing !== next.facing;
   const turn = turning ? t : 0;
   const walkTime = beat.from + (beat.to - beat.from) * t;
 
   return {
     settling: beat.walking || turning || (beat.cel>=10 && beat.cel<15) ||
-      beat.cue===propCue.liftKettle || beat.cue===propCue.pour || beat.cue===propCue.liftCup ||
+      beat.cue === kneePat ||
       (beat.prop!==undefined && (time-beat.prop.start<950 || beat.prop.end-time<950)),
     item:beat.prop?.tile ?? -1,
     pickupTime:beat.prop ? Math.min(time-beat.prop.start,beat.prop.end-time) : 0,

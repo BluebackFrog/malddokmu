@@ -27,37 +27,47 @@ export function footstep(friend: FriendId, state: State, offset: number, lift: n
   const rise = Math.sin(Math.PI * t) ** 2;
   return {
     x: ((travelFoot - at) * (plan.stop - plan.home)) / n,
-    y: floorAt(footProgress) - floorAt(state.progress) - lift * rise,
+    y: floorAt(footProgress, friend) - floorAt(state.progress, friend) - lift * rise,
     roll: rise * (0.24 - 0.5 * t),
   };
 }
 
-// 뒷발, 같은 쪽 앞발, 반대쪽 뒷발, 반대쪽 앞발 순서로 옮긴다.
-// 발이 공중에 있는 구간에서만 다음 지지점으로 이동한다.
-export function dogPawStep(state: State, front: boolean, far: boolean) {
+// 한 번 뛸 때 앞발이 먼저 접히고, 뒷발이 땅을 밀면 네 발이 함께 뜬다.
+function pulse(t: number, start: number, end: number) {
   'worklet';
-  if (!state.walking) return { x: 0, y: 0, roll: 0 };
+  if (t <= start || t >= end) return 0;
+  return Math.sin(Math.PI * (t - start) / (end - start)) ** 2;
+}
+
+export function dogBound(state: State) {
+  'worklet';
   const plan = floorPlans.boksil;
-  const cycles = plan.steps / 2;
-  const phase = (state.facing === 1 ? state.walkTime : 1 - state.walkTime) * cycles;
-  const offset = (far ? 0.5 : 0) + (front ? 0.14 : 0);
-  const index = Math.floor(phase - offset);
-  const start = index + offset;
-  const swing = 0.35;
-  const stance = 1 - swing;
-  const from = index <= 0 ? 0 : dogWalkDistance((start - stance / 2) / cycles);
-  let to = dogWalkDistance((start + swing + stance / 2) / cycles);
-  if (index < 0) to = 0;
-  if (index === cycles - 1) to = 1;
-  const t = Math.min(1, Math.max(0, (phase - start) / swing));
-  const at = from + (to - from) * smooth(t);
-  const body = state.facing === 1 ? state.progress : 1 - state.progress;
-  const foot = state.facing === 1 ? at : 1 - at;
-  const arc = Math.sin(Math.PI * t) ** 2;
-  const lift = Math.min(1, (to - from) * cycles) * (front ? 9.5 : 8);
-  return {
-    x: (at - body) * (plan.stop - plan.home),
-    y: floorAt(foot, 'boksil') - floorAt(state.progress, 'boksil') - lift * arc,
-    roll: arc * (1.05 - 1.38 * t),
-  };
+  const count = plan.steps / 2;
+  const travel = state.facing === 1 ? state.walkTime : 1 - state.walkTime;
+  const cycle = state.walking ? travel * count : 0;
+  const index = Math.min(count - 1, Math.floor(cycle));
+  const t = cycle - index;
+  const from = dogWalkDistance(index / count);
+  const to = dogWalkDistance((index + 1) / count);
+  const strength = Math.min(1, (to - from) * count);
+  const height = strength * (20 * pulse(t, 0.12, 0.82) - 5 * pulse(t, 0, 0.24) - 4 * pulse(t, 0.63, 0.98));
+  const pitch = strength * (-0.14 * pulse(t, 0.06, 0.41) + 0.13 * pulse(t, 0.46, 0.84));
+
+  function pair(front: boolean) {
+    'worklet';
+    if (!state.walking) return { x: 0, y: 0, roll: 0 };
+    const takeoff = front ? 0.10 : 0.28;
+    const landing = front ? 0.64 : 0.82;
+    // 발이 떠 있는 동안에만 다음 착지점으로 옮긴다.
+    const swing = Math.min(1, Math.max(0, (t - takeoff) / (landing - takeoff)));
+    const at = from + (to - from) * smooth(swing);
+    const foot = state.facing === 1 ? at : 1 - at;
+    const clearance = pulse(t, takeoff, landing) * strength;
+    return {
+      x: state.facing * (foot - state.progress) * (plan.stop - plan.home),
+      y: floorAt(foot, 'boksil') - floorAt(state.progress, 'boksil') - (front ? 26 : 30) * clearance,
+      roll: clearance * (0.87 - 1.22 * swing),
+    };
+  }
+  return { height, pitch, front: pair(true), hind: pair(false) };
 }

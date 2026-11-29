@@ -8,6 +8,7 @@ import {
   Rect,
   Shader,
   useImage,
+  type SkImage,
 } from '@shopify/react-native-skia';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,6 +18,7 @@ import {
   useFrameCallback,
   useSharedValue,
   withTiming,
+  type DerivedValue,
   type FrameInfo,
 } from 'react-native-reanimated';
 
@@ -26,6 +28,7 @@ import { roomShader } from './characterShader';
 import { paintRig } from './rigMesh';
 import { friends, type FriendId, type Turn } from './conversation';
 import {
+  activityCue,
   destinationFloor,
   floor,
   floorAt,
@@ -62,6 +65,19 @@ function useMotionEnabled() {
 
 const roomIds: Record<FriendId, number> = { boksoon: 1, deoksu: 2, boksil: 3, hodam: 4, dodam: 5 };
 const sampling = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
+type MeshProps = { mesh: DerivedValue<ReturnType<typeof paintRig>>; image: SkImage };
+
+function RigDrawing({ mesh, image }: MeshProps) {
+  const vertices = useDerivedValue(() => mesh.get().vertices);
+  const textures = useDerivedValue(() => mesh.get().textures);
+  const indices = useDerivedValue(() => mesh.get().indices);
+  return (
+    <Vertices mode="triangles" vertices={vertices} textures={textures} indices={indices}>
+      <ImageShader image={image} sampling={sampling} />
+    </Vertices>
+  );
+}
+
 type CharacterProps = Omit<SceneProps, 'paused'> & {
   moving: boolean;
   scale: number;
@@ -88,16 +104,15 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
         if (timeSincePreviousFrame === null) return;
         const dt = Math.min(timeSincePreviousFrame, 64);
         elapsed.set(elapsed.get() + dt);
-        if (!canIdle) {
-          // 말 걸 때 발을 든 채 멎거나 주전자가 허공에 멈추지 않도록 현재 동작을 마무리한다.
-          const at = routeTime.get();
-          if ((listening || speaking) && sampleRoute(track, at).settling) {
-            routeTime.set((at + dt) % track[track.length - 1].until);
-          }
-          return;
+        const at = routeTime.get();
+        if (!canIdle || quiet.get() < plan.delay) {
+          if (canIdle) quiet.set(quiet.get() + dt);
+          const state = sampleRoute(track, at);
+          // 대화를 시작하면 디디던 발을 놓고, 치던 손장단은 한 박자만 마무리한다.
+          const finishPat = state.cue === activityCue.kneePat;
+          if (!finishPat && !((listening || speaking) && state.settling)) return;
         }
-        if (quiet.get() < plan.delay) quiet.set(quiet.get() + dt);
-        else routeTime.set((routeTime.get() + dt) % track[track.length - 1].until);
+        routeTime.set((at + dt) % track[track.length - 1].until);
       },
       [canIdle, elapsed, listening, speaking, plan.delay, quiet, routeTime, track],
     ),
@@ -132,31 +147,32 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
     });
     const x = plan.home + (plan.stop - plan.home) * state.progress;
     const y = floorAt(state.progress, friend);
-    return { state, seconds, rig, x, y };
+    return { state, rig, x, y };
   });
   const roomUniforms = useDerivedValue(() => {
-    const { state, seconds, rig, x, y } = frame.get();
+    const { state, rig, x, y } = frame.get();
     return {
       room: [roomId, plan.stop, plan.leftward ? -1 : 1, stage.shadowWidth * plan.dialogueScale * 0.46],
       actor: [x, y],
       hand: rig.hand,
       watering: [rig.held === 10 && friend === 'deoksu' ? rig.objectAngle : 0, 0],
       action: [state.cue, state.value],
-      seconds,
       destinationFloor,
       foreground: 0,
     };
   });
   const foreground = useDerivedValue(() => ({ ...roomUniforms.get(), foreground: 1 }));
   const actorMesh = useDerivedValue(() => paintRig(friend, frame.get().rig.pieces));
-  const vertices = useDerivedValue(() => actorMesh.get().vertices);
-  const textures = useDerivedValue(() => actorMesh.get().textures);
-  const indices = useDerivedValue(() => actorMesh.get().indices);
-  const hasItems = friend === 'boksoon' || friend === 'deoksu' || friend === 'dodam';
-  const objects = useDerivedValue(() => paintRig(friend, roomItems(friend, frame.get().rig.held)));
-  const objectVertices = useDerivedValue(() => objects.get().vertices);
-  const objectTextures = useDerivedValue(() => objects.get().textures);
-  const objectIndices = useDerivedValue(() => objects.get().indices);
+  const hasItems = friend === 'deoksu' || friend === 'dodam';
+  const objects = useDerivedValue(() => {
+    const { rig } = frame.get();
+    return paintRig(friend, roomItems(friend, rig.held));
+  });
+  const itemPlacement = [
+    { translateX: plan.leftward ? stageWidth - plan.stop : plan.stop },
+    { translateY: destinationFloor },
+    { scaleX: plan.leftward ? -1 : 1 },
+  ];
   const actorPlacement = useDerivedValue(() => {
     const { x, y, rig } = frame.get();
     const roomDirection = plan.leftward ? -1 : 1;
@@ -191,29 +207,14 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
             </Shader>
           </Rect>
           {hasItems && (
-            <Group
-              transform={[
-                { translateX: plan.leftward ? stageWidth - plan.stop : plan.stop },
-                { translateY: destinationFloor },
-                { scaleX: plan.leftward ? -1 : 1 },
-              ]}
-            >
-              <Vertices
-                mode="triangles"
-                vertices={objectVertices}
-                textures={objectTextures}
-                indices={objectIndices}
-              >
-                <ImageShader image={dailyImage} sampling={sampling} />
-              </Vertices>
+            <Group transform={itemPlacement}>
+              <RigDrawing mesh={objects} image={dailyImage} />
             </Group>
           )}
           <Group transform={actorPlacement}>
-            <Vertices mode="triangles" vertices={vertices} textures={textures} indices={indices}>
-              <ImageShader image={dailyImage} sampling={sampling} />
-            </Vertices>
+            <RigDrawing mesh={actorMesh} image={dailyImage} />
           </Group>
-          {(friend === 'boksoon' || friend === 'hodam' || friend === 'deoksu') && (
+          {(friend === 'hodam' || friend === 'deoksu') && (
             <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
               <Shader source={roomShader} uniforms={foreground}>
                 <ImageShader image={props} sampling={sampling} />
