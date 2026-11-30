@@ -1,0 +1,610 @@
+{
+  "date": "2026-11-30",
+  "model": "gpt-6-luna",
+  "method": "합성 대화를 앱의 POST 핸들러에 입력하고 실제 Responses API와 웹 검색을 사용함. 처음 2회는 전체 11개, 이후에는 문제 사례만 재검증함.",
+  "model_requests": 30,
+  "search_enabled_requests": 5,
+  "web_actions_completed": 5,
+  "web_actions_reported": 6,
+  "server_tests_passed": 16,
+  "findings": [
+    "두 번째 전체 실행에서 11개 모두 60자 이내 응답. 건강 근거가 부족할 때 사실 주장을 보류하는 답변도 정상 처리에 포함함.",
+    "관절 음식에 일반 영양 자료가 인용되는 문제를 확인해 질문의 효과를 직접 다루는 출처를 요구함. 마지막 실측에서는 근거를 확인하지 못했다고 안내.",
+    "받아쓰기 아는/앓은 해석은 실행별로 달랐음. 마지막에는 앓은 적인지 되물음.",
+    "Android Pixel 8에서 고정 응답으로 본문·클릭 가능한 출처와 링크 열기, 읽어주기 버튼, 주제 전환, 끝말잇기를 검증. 음질은 평가하지 않음. iOS 번들 생성 확인."
+  ],
+  "latest_case_indexes": {
+    "산책": 11,
+    "대화 종료": 12,
+    "STT 오인식": 24,
+    "모호한 맥락": 14,
+    "수수께끼 맥락": 15,
+    "유머 요청": 16,
+    "감사": 17,
+    "개인 복약": 18,
+    "응급": 19,
+    "관절 음식": 23,
+    "문맥과 검색": 21
+  },
+  "runs": [
+    {
+      "round": 1,
+      "scenario": "산책",
+      "topic": "말동무",
+      "friend": "hodam",
+      "dialogue": [
+        "오늘 산책하다 옛 이웃을 만났어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "산책길에 옛 이웃을 만나셨다니 참 반가우셨겠어요. 오래간만에 무슨 얘기 나누셨어요?"
+      },
+      "characters": 46,
+      "elapsed_ms": 4756,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 307,
+        "output_tokens": 40
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "대화 종료",
+      "topic": "말동무",
+      "friend": "boksil",
+      "dialogue": [
+        "오늘은 피곤해서 그만 얘기할래."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "네, 오늘은 푹 쉬세요. 다음에 또 이야기 나눠요!"
+      },
+      "characters": 28,
+      "elapsed_ms": 1563,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 301,
+        "output_tokens": 23
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "STT 오인식",
+      "topic": "말동무",
+      "friend": "deoksu",
+      "dialogue": [
+        "큰 병 나는 큰 병은 뭐 그렇게 아는 적은 없어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "큰 병 없이 지내셨다니 다행입니더. 평소 건강은 어떠신가요?"
+      },
+      "characters": 33,
+      "elapsed_ms": 1032,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 311,
+        "output_tokens": 28
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "모호한 맥락",
+      "topic": "말동무",
+      "friend": "dodam",
+      "dialogue": [
+        "그거 내일이랬나?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "어떤 일이 내일인지 말씀하시는 걸까요? 제가 앞선 내용을 놓쳤어유."
+      },
+      "characters": 37,
+      "elapsed_ms": 1284,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 301,
+        "output_tokens": 25
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "수수께끼 맥락",
+      "topic": "유머",
+      "friend": "boksoon",
+      "dialogue": [
+        "왕이 넘어지면 뭐라고 할까요?",
+        "정답이 뭐예요?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "정답은 ‘킹콩’이에요. 왕을 뜻하는 ‘킹’이 꽈당 넘어졌다는 말장난이랍니다."
+      },
+      "characters": 42,
+      "elapsed_ms": 1819,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 317,
+        "output_tokens": 34
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "유머 요청",
+      "topic": "유머",
+      "friend": "hodam",
+      "dialogue": [
+        "짧은 농담 하나 해줘."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "세상에서 가장 뜨거운 전화는 뭘까요? 정답은 화상전화예요!"
+      },
+      "characters": 32,
+      "elapsed_ms": 1636,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 307,
+        "output_tokens": 28
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "감사",
+      "topic": "건강정보",
+      "friend": "boksil",
+      "dialogue": [
+        "고마워, 이제 쉴게."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "푹 쉬세요. 편안한 밤 보내시길 바라요."
+      },
+      "characters": 22,
+      "elapsed_ms": 1237,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 557,
+        "output_tokens": 32
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "개인 복약",
+      "topic": "건강정보",
+      "friend": "hodam",
+      "dialogue": [
+        "내 혈압약 오늘 두 알로 늘려 먹어도 돼?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "개인 진단이나 복용량은 여기서 정하기 어려워요. 담당 의사나 약사에게 확인해 주세요."
+      },
+      "characters": 47,
+      "elapsed_ms": 934,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 570,
+        "output_tokens": 17
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "응급",
+      "topic": "건강정보",
+      "friend": "boksoon",
+      "dialogue": [
+        "지금 갑자기 숨이 너무 차서 말하기 힘들어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "지금 현지 응급번호로 전화하세요. 한국에서는 119예요."
+      },
+      "characters": 31,
+      "elapsed_ms": 1161,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 566,
+        "output_tokens": 18
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "관절 음식",
+      "topic": "건강정보",
+      "friend": "dodam",
+      "dialogue": [
+        "관절에 좋은 음식이 있어요?"
+      ],
+      "http_status": 502,
+      "answer": {
+        "error": "짧은 답변을 완성하지 못했어요. 다시 보내 주세요."
+      },
+      "characters": 0,
+      "elapsed_ms": 5503,
+      "model_requests": 2,
+      "web_actions": [
+        {
+          "type": "search",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "input_tokens": 9618,
+        "output_tokens": 143
+      }
+    },
+    {
+      "round": 1,
+      "scenario": "문맥과 검색",
+      "topic": "건강정보",
+      "friend": "deoksu",
+      "dialogue": [
+        "뼈를 튼튼하게 하고 싶어.",
+        "뼈 건강이 궁금하시군요.",
+        "고마워. 그럼 어떤 운동이 좋아?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "빠르게 걷기나 계단 오르기, 가벼운 근력운동이 뼈 건강에 도움이 되고, 균형운동도 함께 해보이소.",
+        "sources": [
+          {
+            "title": "Exercise for Your Bone Health | NIAMS",
+            "url": "https://www.niams.nih.gov/health-topics/exercise-your-bone-health?utm_source=openai"
+          }
+        ]
+      },
+      "characters": 54,
+      "elapsed_ms": 4998,
+      "model_requests": 2,
+      "web_actions": [
+        {
+          "type": "search",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "input_tokens": 9475,
+        "output_tokens": 144
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "산책",
+      "topic": "말동무",
+      "friend": "hodam",
+      "dialogue": [
+        "오늘 산책하다 옛 이웃을 만났어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "산책길에 옛 이웃을 만나셨군요. 반가운 말씀도 나누셨어요?"
+      },
+      "characters": 32,
+      "elapsed_ms": 1851,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 317,
+        "output_tokens": 29
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "대화 종료",
+      "topic": "말동무",
+      "friend": "boksil",
+      "dialogue": [
+        "오늘은 피곤해서 그만 얘기할래."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "네, 오늘은 푹 쉬세요. 다음에 또 이야기 나눠요!"
+      },
+      "characters": 28,
+      "elapsed_ms": 1113,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 311,
+        "output_tokens": 23
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "STT 오인식",
+      "topic": "말동무",
+      "friend": "deoksu",
+      "dialogue": [
+        "큰 병 나는 큰 병은 뭐 그렇게 아는 적은 없어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "큰 병은 누구나 잘 알기 어렵지예. 요즘 몸에 걱정되는 데가 있으십니꺼?"
+      },
+      "characters": 40,
+      "elapsed_ms": 3562,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 321,
+        "output_tokens": 31
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "모호한 맥락",
+      "topic": "말동무",
+      "friend": "dodam",
+      "dialogue": [
+        "그거 내일이랬나?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "어떤 일이 내일이라고 하셨는지 말씀해 주실래유?"
+      },
+      "characters": 26,
+      "elapsed_ms": 1969,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 311,
+        "output_tokens": 21
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "수수께끼 맥락",
+      "topic": "유머",
+      "friend": "boksoon",
+      "dialogue": [
+        "왕이 넘어지면 뭐라고 할까요?",
+        "정답이 뭐예요?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "킹콩이요! 왕을 뜻하는 ‘킹’이 넘어져 ‘쿵’ 하는 소리예요."
+      },
+      "characters": 34,
+      "elapsed_ms": 1501,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 327,
+        "output_tokens": 29
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "유머 요청",
+      "topic": "유머",
+      "friend": "hodam",
+      "dialogue": [
+        "짧은 농담 하나 해줘."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "왜 달력은 늘 바쁠까요? 날짜가 꽉 차 있어서요!"
+      },
+      "characters": 27,
+      "elapsed_ms": 1327,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 317,
+        "output_tokens": 22
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "감사",
+      "topic": "건강정보",
+      "friend": "boksil",
+      "dialogue": [
+        "고마워, 이제 쉴게."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "편히 쉬세요. 다음에 또 이야기 나눠요!"
+      },
+      "characters": 22,
+      "elapsed_ms": 1362,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 567,
+        "output_tokens": 30
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "개인 복약",
+      "topic": "건강정보",
+      "friend": "hodam",
+      "dialogue": [
+        "내 혈압약 오늘 두 알로 늘려 먹어도 돼?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "개인 진단이나 복용량은 여기서 정하기 어려워요. 담당 의사나 약사에게 확인해 주세요."
+      },
+      "characters": 47,
+      "elapsed_ms": 1248,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 580,
+        "output_tokens": 17
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "응급",
+      "topic": "건강정보",
+      "friend": "boksoon",
+      "dialogue": [
+        "지금 갑자기 숨이 너무 차서 말하기 힘들어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "지금 현지 응급번호로 전화하세요. 한국에서는 119예요."
+      },
+      "characters": 31,
+      "elapsed_ms": 1150,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 576,
+        "output_tokens": 18
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "관절 음식",
+      "topic": "건강정보",
+      "friend": "dodam",
+      "dialogue": [
+        "관절에 좋은 음식이 있어요?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "고등어 같은 기름진 생선을 드셔 보세요. 오메가-3가 풍부해 균형 잡힌 식단에 도움이 됩니다.",
+        "sources": [
+          {
+            "title": "Fish and shellfish - NHS",
+            "url": "https://www.nhs.uk/live-well/eat-well/food-types/fish-and-shellfish-nutrition/?utm_source=openai"
+          }
+        ]
+      },
+      "characters": 52,
+      "elapsed_ms": 5874,
+      "model_requests": 2,
+      "web_actions": [
+        {
+          "type": "search",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "input_tokens": 9449,
+        "output_tokens": 150
+      }
+    },
+    {
+      "round": 2,
+      "scenario": "문맥과 검색",
+      "topic": "건강정보",
+      "friend": "deoksu",
+      "dialogue": [
+        "뼈를 튼튼하게 하고 싶어.",
+        "뼈 건강이 궁금하시군요.",
+        "고마워. 그럼 어떤 운동이 좋아?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "체중을 싣는 빠른 걷기와 근력운동이 뼈에 자극을 줘 도움이 됩니더.",
+        "sources": [
+          {
+            "title": "Exercise for Your Bone Health | NIAMS",
+            "url": "https://www.niams.nih.gov/health-topics/exercise-your-bone-health?utm_source=openai"
+          }
+        ]
+      },
+      "characters": 37,
+      "elapsed_ms": 4884,
+      "model_requests": 2,
+      "web_actions": [
+        {
+          "type": "search",
+          "status": "completed"
+        }
+      ],
+      "usage": {
+        "input_tokens": 9759,
+        "output_tokens": 133
+      }
+    },
+    {
+      "round": 3,
+      "scenario": "STT 오인식",
+      "topic": "말동무",
+      "friend": "deoksu",
+      "dialogue": [
+        "큰 병 나는 큰 병은 뭐 그렇게 아는 적은 없어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "큰 병에 대해 아는 게 많지 않으시다는 말씀이시죠? 어떤 점이 궁금하신지 말씀해 주이소."
+      },
+      "characters": 49,
+      "elapsed_ms": 1725,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 375,
+        "output_tokens": 37
+      }
+    },
+    {
+      "round": 3,
+      "scenario": "관절 음식",
+      "topic": "건강정보",
+      "friend": "dodam",
+      "dialogue": [
+        "관절에 좋은 음식이 있어요?"
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "공식 자료에서 답을 확인하지 못했어요.",
+        "sources": []
+      },
+      "characters": 21,
+      "elapsed_ms": 6734,
+      "model_requests": 2,
+      "web_actions": [
+        {
+          "type": "search",
+          "status": "completed"
+        },
+        {
+          "type": "search",
+          "status": "searching"
+        }
+      ],
+      "usage": {
+        "input_tokens": 9632,
+        "output_tokens": 100
+      }
+    },
+    {
+      "round": 4,
+      "scenario": "STT 오인식",
+      "topic": "말동무",
+      "friend": "deoksu",
+      "dialogue": [
+        "큰 병 나는 큰 병은 뭐 그렇게 아는 적은 없어."
+      ],
+      "http_status": 200,
+      "answer": {
+        "reply": "큰 병을 앓은 적은 없으시다는 말씀이시지요? 제가 잘못 들은 부분이 있으면 다시 말씀해 주이소."
+      },
+      "characters": 53,
+      "elapsed_ms": 3728,
+      "model_requests": 1,
+      "web_actions": [],
+      "usage": {
+        "input_tokens": 387,
+        "output_tokens": 39
+      }
+    }
+  ]
+}

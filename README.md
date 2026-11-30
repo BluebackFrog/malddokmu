@@ -11,7 +11,9 @@
 
 개발 중에는 Expo가 앱과 대화 서버를 함께 실행합니다. 서버가 최근 대화와 캐릭터 말투를 OpenAI에 보내며, 모델은 `gpt-6-luna`입니다. 실제 답변은 입력한 키의 API 사용량으로 청구됩니다. 이 개발 서버는 신뢰하는 기기에서 사용하세요. 외부에 배포할 때는 서버에 사용자 인증과 사용 한도를 적용하고, 배포한 HTTPS 주소를 Expo Router의 `origin`에 설정해야 합니다. [Expo API 서버 배포 안내](https://docs.expo.dev/router/web/api-routes/#native-deployment)
 
-화면과 버튼은 `src/ConversationScreen.tsx`, 캐릭터 말투는 `src/companionProfiles.ts`, 모델과 응답 지침은 `src/app/api/chat+api.ts`에서 수정합니다.
+화면과 버튼은 `src/ConversationScreen.tsx`, 캐릭터 말투는 `src/companionProfiles.ts`, 공통·주제별 대화 지침은 `src/chatPrompts.ts`, 검색 대상 기관은 `src/healthSearch.ts`, 모델 호출은 `src/app/api/chat+api.ts`에서 수정합니다.
+
+AI 답변 본문은 공백과 문장부호를 포함해 최대 60자입니다. 본문이 길면 검색을 반복하지 않고 한 번 줄인 뒤 길이를 다시 확인합니다. 말동무와 유머는 검색 없이 답합니다. 건강정보는 질문을 먼저 분류하고 일반 건강 사실을 물을 때만 공식 기관 웹 검색을 요청합니다. 이 경우 모델 요청 두 번과 웹 검색 비용이 발생할 수 있습니다. 근거를 확인한 답변에는 누를 수 있는 출처가 표시되며 읽어주기는 본문만 읽습니다. 개인의 진단·복약 판단이나 응급 상황은 검색 없이 안내합니다. `node --test tests/chat.test.cjs`로 실제 API를 호출하지 않고 서버 분기와 응답 검증을 재현할 수 있습니다.
 
 ## 앱 실행하기
 

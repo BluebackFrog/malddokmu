@@ -32,6 +32,7 @@ export const styles = StyleSheet.create({
   },
   bubbleCopy: { flex: 1, alignSelf: 'center' },
   quote: { color: colors.ink, fontWeight: '600', fontSize: 23, lineHeight: 33, letterSpacing: -0.5 },
+  sourceLink: { color: colors.green, fontSize: 17, textDecorationLine: 'underline' },
   caption: { color: '#5f695b', fontSize: 15, lineHeight: 22, marginBottom: 5 },
   iconButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   dock: {

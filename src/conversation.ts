@@ -1,3 +1,4 @@
+import type { ChatSource } from './chat';
 import { companionProfiles } from './companionProfiles';
 
 export const friends = {
@@ -36,7 +37,7 @@ export const friends = {
 export type FriendId = keyof typeof friends;
 export type Topic = '말동무' | '끝말잇기' | '건강정보' | '유머';
 export type Pose = 'listen' | 'wave' | 'apple' | 'relax';
-export type Turn = { topic: Topic; text: string; pose: Pose; word: string; sent?: string };
+export type Turn = { topic: Topic; text: string; pose: Pose; word: string; sent?: string; sources?: ChatSource[] };
 
 export function startTopic(friend: FriendId, topic: Topic): Turn {
   const turn: Turn = { topic, text: friends[friend].opener, pose: 'listen', word: '사과' };
@@ -65,7 +66,7 @@ export function exampleInput(turn: Turn): string {
 }
 
 export function answer(friend: FriendId, turn: Turn, sent: string): Turn {
-  const next: Turn = { ...turn, sent, pose: 'relax', text: friends[friend].reply };
+  const next: Turn = { ...turn, sent, sources: undefined, pose: 'relax', text: friends[friend].reply };
   if (turn.topic === '끝말잇기') {
     const letter = turn.word.slice(-1);
     const word = sent.trim();

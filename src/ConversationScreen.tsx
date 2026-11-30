@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { Image } from 'expo-image';
 import * as Speech from 'expo-speech';
 import { useEffect, useRef, useState } from 'react';
@@ -134,13 +135,13 @@ export function ConversationScreen() {
     const controller = new AbortController();
     activeRequest.current = controller;
     setPending(clean);
-    const timeout = setTimeout(() => controller.abort(), 35000);
+    const timeout = setTimeout(() => controller.abort(), 65000);
     try {
-      const reply = await requestReply({ friend, topic: turn.topic, messages }, controller.signal);
+      const { reply, sources } = await requestReply({ friend, topic: turn.topic, messages }, controller.signal);
       // 말동무나 주제가 바뀌었다면 이전 대화의 응답을 버린다.
       if (activeRequest.current !== controller) return;
       history.current = messages;
-      setTurn({ ...turn, text: reply, sent: clean, pose: turn.topic === '유머' ? 'wave' : 'relax' });
+      setTurn({ ...turn, text: reply, sources, sent: clean, pose: turn.topic === '유머' ? 'wave' : 'relax' });
       setDraft('');
     } catch (error) {
       if (activeRequest.current !== controller) return;
@@ -212,7 +213,15 @@ export function ConversationScreen() {
                 <View style={styles.bubbleCopy} accessibilityLiveRegion="polite">
                   {practice ? <Text style={styles.caption}>말하기 연습 · 예시</Text>
                     : (pending || turn.sent) && <Text numberOfLines={2} style={styles.caption}>나 · {pending || turn.sent}</Text>}
-                  <Text style={styles.quote}>{text}</Text>
+                  <Text style={styles.quote}>
+                    {text}
+                    {!pending && !practice && turn.sources?.map((source, i) => (
+                      <Text key={source.url} accessibilityRole="link" accessibilityLabel={`출처 ${i + 1}: ${source.title}`}
+                        style={styles.sourceLink} onPress={() => {
+                          Linking.openURL(source.url).catch(() => Alert.alert('출처를 열 수 없어요', '인터넷 연결을 확인해 주세요.'));
+                        }}>{` [출처 ${i + 1}]`}</Text>
+                    ))}
+                  </Text>
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel={speaking ? '읽기 중지' : '말풍선 읽어주기'} disabled={!!pending} onPress={readBubble}
                   style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
