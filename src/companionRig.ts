@@ -1,9 +1,9 @@
 import type { FriendId } from './conversation';
-import { dogBound, footstep, smooth } from './footsteps';
+import { pairedBound, footstep, smooth } from './footsteps';
 import type { Point, Sprite } from './rigMesh';
 import { activityCue, boksoonStoolHeight, floorPlans, sampleRoute } from './idleActivities';
 
-export type DialogueMotion = { wave: number; apple: number; relax: number };
+export type DialogueMotion = { apple: number; relax: number };
 
 type RouteState = ReturnType<typeof sampleRoute>;
 type RigFrame = {
@@ -140,7 +140,6 @@ function human(
     grandma = friend === 'boksoon';
   const gait = state.gait;
   const walk = Math.sin(tau * gait) * gaitWeight;
-  const support = Math.cos(2 * tau * gait) * gaitWeight;
   const active = state.cel >= 16;
   const actionCel = active ? state.cel : state.nextCel;
   const second = isSecondActivity(actionCel);
@@ -160,7 +159,7 @@ function human(
     0.255 * fold +
     watering * (0.17 + 0.25 * gesture) +
     0.035 * reading +
-    (grandma ? 0 : 0.018 * walk);
+    0.006 * walk * (grandma ? 0 : 1);
   // 복순은 원화의 얼굴과 몸통 크기를 두고 팔다리의 길이만 줄인다.
   const legScale = grandma ? 0.80 : 1;
   const armScale = grandma ? 0.84 : 1;
@@ -174,21 +173,22 @@ function human(
   // 출발할 때만 무릎을 살짝 풀어, 매 발걸음마다 골반을 들어 올리지 않아도 발이 바닥에 닿는다.
   const slopeDepth = state.facing === 1 ? 4 : 6;
   const restHipY = goblin ? -81 : -(thigh + shin + 7);
-  const standingHipY = restHipY + (grandma ? slopeDepth * smooth(gaitWeight) : 0);
+  const standingHipY = restHipY + slopeDepth * smooth(gaitWeight);
   const hip: Point = [
     mix(-3, seatX, sit) + walk * 1.6 + (goblin && second ? -4 : 5) * shelfReach,
     mix(standingHipY, seatY, sit) +
-      (grandma ? 0 : support * 1.65) +
       watering * 6 +
       (goblin ? (second ? 3 : 0) : 10) * shelfReach,
   ];
   const plan = floorPlans[friend];
-  const footLift = grandma ? 7 : (goblin ? 13 : 12);
+  // 덕수의 골반은 재킷 등판 아래에 있다. 양방향 모두 발목의 디딤선도 같은 만큼 뒤로 옮긴다.
+  const legOrigin = friend === 'deoksu' ? -14 : 0;
+  const footLift = grandma ? 7 : (goblin ? 13 : 9);
   const leftStride = footstep(friend, state, 0, footLift);
   const rightStride = footstep(friend, state, 1, footLift);
   function ankleAt(stride: typeof leftStride, far: boolean): Point {
     'worklet';
-    let x = (far ? 11 : -5) + stride.x;
+    let x = legOrigin + (far ? 11 : -5) + stride.x;
     if (grandma && state.walking) {
       // 디딘 발의 착지점에서 보폭을 보정해야, 몸이 지나가는 동안 발이 미끄러지지 않는다.
       const planted = state.progress + state.facing * stride.x / (plan.stop - plan.home);
@@ -201,16 +201,24 @@ function human(
   const farAnkle = ankleAt(rightStride, true);
   for (const far of [false, true]) {
     const ankle = far ? farAnkle : nearAnkle;
-    const dx = ankle[0] - hip[0] - (far ? 8 : -5);
+    const dx = ankle[0] - hip[0] - legOrigin - (far ? 8 : -5);
     const height = Math.sqrt(Math.max(0, (thigh + shin - 1.3) ** 2 - dx * dx));
     hip[1] = Math.max(hip[1], ankle[1] + 2 - height);
   }
   const neck = offset(hip, 3, goblin ? -49 : -72, lean);
-  const shoulder = offset(neck, goblin ? -26 : -29, goblin ? 19 : 23, lean);
+  // 옆모습에서는 가까운 어깨가 재킷의 등 쪽, 먼 어깨가 좁게 보이는 앞섶 아래에 온다.
+  let nearShoulderX = goblin ? -26 : -29;
+  let farShoulderX = goblin ? 17 : 23;
+  if (friend === 'deoksu') {
+    // 옆모습 재킷의 솔기에 양쪽 소매를 맞춘다.
+    nearShoulderX = -21;
+    farShoulderX = 12;
+  }
+  const shoulder = offset(neck, nearShoulderX, goblin ? 19 : 23, lean);
   function leg(far: boolean) {
     'worklet';
     const stride = far ? rightStride : leftStride;
-    const base = offset(hip, far ? 8 : -5, -2);
+    const base = offset(hip, legOrigin + (far ? 8 : -5), -2);
     const ankle = far ? farAnkle : nearAnkle;
     const leg = chain(base, ankle, thigh, shin, 1, far ? 34 : 33);
     if (goblin && sit > 0) {
@@ -271,17 +279,17 @@ function human(
     if (state.pickupTime >= 460) item = state.item;
     itemAngle = mix(rest.angle, itemAngle, lift);
   } else {
-    const raised = Math.min(1, dialogue.wave + dialogue.apple);
+    const raised = dialogue.apple;
     grip = [
-      mix(grip[0], shoulder[0] + 32, raised) + dialogue.wave * 5 * Math.sin(seconds * 5),
-      mix(grip[1], shoulder[1] - 2, raised) - 21 * dialogue.wave,
+      mix(grip[0], shoulder[0] + 32, raised),
+      mix(grip[1], shoulder[1] - 2, raised),
     ];
     if (dialogue.apple > 0) {
       item = 18;
       itemScale = dialogue.apple;
     }
   }
-  const farShoulder = offset(neck, goblin ? 17 : 23, goblin ? 15 : 20, lean);
+  const farShoulder = offset(neck, farShoulderX, goblin ? 15 : 20, lean);
   const farWrist: Point = [
     mix(farShoulder[0] + 4 - walk * 15, hip[0] + 34, sit),
     mix(farShoulder[1] + armA + armB - 7, hip[1] - 13, sit),
@@ -320,7 +328,7 @@ function human(
   const stepLength = (plan.stop - plan.home) / plan.steps;
   const strideDifference = (leftStride.x - rightStride.x) / (1.5 * stepLength);
   const nearFootLead = Math.sin(Math.PI / 2 * Math.max(-1, Math.min(1, strideDifference)));
-  const standing = grandma ? 1 - lapWeight : 0;
+  const standing = (1 - lapWeight) * (1 - activityAmount) * (1 - shelfReach);
   swingWalkingArm(farArm, nearFootLead, standing);
   if (reading || (goblin && sit > 0.01) || watering) {
     const brace = reading || (goblin ? sit : watering);
@@ -332,11 +340,11 @@ function human(
     ];
   }
   const carrying = item >= 0;
-  const handAngle = carrying ? -0.7 : -0.07 - 0.85 * dialogue.wave;
+  // 손에 든 물건의 손잡이는 손바닥 안쪽에 놓는다.
+  const handAngle = carrying ? -0.7 : -0.07;
   const wrist = offset(grip, -3, -5, handAngle);
   const nearArm = chain(shoulder, wrist, armA, armB, -1, 31);
-  const greeting = Math.max(dialogue.wave, dialogue.apple);
-  swingWalkingArm(nearArm, -nearFootLead, standing * (1 - greeting));
+  swingWalkingArm(nearArm, -nearFootLead, standing * (1 - dialogue.apple));
   const lift = kneePatLift(state);
   const patAngle = -0.28 * lift;
   if (lift > 0) {
@@ -353,13 +361,14 @@ function human(
       arm.skin.limb!.lower = 33;
     }
   }
-  const actualGrip = offset(nearArm.end, 3, 5, handAngle + patAngle);
-  const freeWrist = grandma
-    ? nearArm.forearmAngle + mix(0.04, 0.23, lapWeight)
-    : Math.max(-1.25, Math.min(0.55, nearArm.forearmAngle * 0.72));
+  const freeWrist = nearArm.forearmAngle + mix(0.04, 0.23, lapWeight);
+  const wristAngle = carrying ? nearArm.forearmAngle : freeWrist + patAngle;
+  const actualGrip = offset(nearArm.end, 3, 5, wristAngle);
   const trunk = piece(1, hip, lean);
-  const rearWristAngle = grandma ? farArm.forearmAngle + mix(0.04, 0.25, lapWeight) : farArm.forearmAngle * 0.6;
-  const rearHand = piece(13, farArm.end, rearWristAngle);
+  // 물을 주거나 종이배를 받칠 때 팔꿈치가 옮겨지므로 마지막 전완 방향에서 손목을 정한다.
+  const farElbow = farArm.skin.limb!.joint;
+  const rearWrist = Math.atan2(farElbow[0] - farArm.end[0], farArm.end[1] - farElbow[1]);
+  const rearHand = piece(13, farArm.end, rearWrist + mix(0.04, 0.25, lapWeight));
   const folded = goblin ? smooth((sit - 0.52) / 0.48) : 0;
   const parked = state.item >= 0 ? parkedItems[friend]![state.item - 9] : undefined;
   const thickness = mix(parked?.heightScale ?? 1, 1, smooth((state.pickupTime - 460) / 500));
@@ -370,12 +379,10 @@ function human(
   };
   if (goblin && item === 9)
     itemSprite.fanOpen = mix(0.06, 0.65 + 0.34 * gesture, smooth((state.pickupTime - 460) / 500));
-  const waveWrist = nearArm.forearmAngle + 0.15 * Math.sin(seconds * 5);
-  const wristAngle = carrying ? handAngle : patAngle + mix(freeWrist, waveWrist, dialogue.wave);
   const hand = piece(carrying ? 8 : 4, nearArm.end, wristAngle);
+  rearHand.fingerBend = mix(0.26, 0.48, lapWeight);
+  if (!carrying) hand.fingerBend = mix(0.32, 0.58, lapWeight);
   if (grandma) {
-    rearHand.fingerBend = mix(0.26, 0.48, lapWeight);
-    if (!carrying) hand.fingerBend = mix(0.32, 0.58, lapWeight) * (1 - dialogue.wave);
     // 앞뒤를 바꿀 때도 소매가 손목을 덮고, 먼팔은 가까운 허벅지와 조끼 뒤를 지난다.
     const nearHand = carrying ? [itemSprite, hand] : [hand];
     const farSleeve = [rearHand, farArm.skin];
@@ -390,13 +397,13 @@ function human(
     };
   }
   const paper = reading > 0 && item === 9;
-  const frontHands: Sprite[] = [nearArm.skin];
+  const frontHands: Sprite[] = [];
   if (carrying) frontHands.push(itemSprite);
   if (paper) frontHands.push(rearHand);
-  frontHands.push(hand);
+  frontHands.push(hand, nearArm.skin);
   const legs = [...farLeg, ...nearLeg];
   if (goblin) legs.push({ ...piece(39, hip), scale: folded });
-  const back = paper ? [...legs, farArm.skin] : [...legs, farArm.skin, rearHand];
+  const back = paper ? [...legs, farArm.skin] : [rearHand, farArm.skin, ...legs];
   return {
     hand: actualGrip,
     pieces: [
@@ -409,7 +416,7 @@ function human(
   };
 }
 
-type PawStep = ReturnType<typeof dogBound>['front'];
+type PawStep = ReturnType<typeof pairedBound>['front'];
 
 function standingPaw(front: boolean, far: boolean, step: PawStep): Point {
   'worklet';
@@ -418,14 +425,14 @@ function standingPaw(front: boolean, far: boolean, step: PawStep): Point {
 
 function dogAnkle(front: boolean, step: PawStep, paw: Point) {
   'worklet';
-  const upper = front ? 24 : 30, lower = front ? 29 : 24, pastern = front ? 14 : 17;
+  const upper = front ? 18 : 22, lower = front ? 21 : 18, pastern = front ? 10 : 12;
   // 발이 앞에 닿을 때는 발목이 발가락 뒤에, 땅을 밀 때는 앞에 온다.
   const pitch = Math.max(-0.65, Math.min(0.94, (front ? 0.04 : 0.35) + 0.022 * step.x - 0.65 * step.roll));
   return { upper, lower, pastern, pitch, at: offset(paw, 0, -pastern, -pitch) };
 }
 
 function animal(
-  friend: FriendId,
+  friend: 'boksil' | 'hodam',
   state: RouteState,
   sit: number,
   gesture: number,
@@ -440,18 +447,17 @@ function animal(
     sniff = dog && !second ? gesture : 0;
   const groom = !dog && !second ? gesture : 0,
     catchLeaf = !dog && second ? gesture : 0;
-  const phase = state.gait * tau;
-  const bound = dog ? dogBound(state) : undefined;
+  const bound = pairedBound(friend, state);
   const rump: Point = [
-    -30 + (dog ? 0 : 2 * gaitWeight * Math.sin(phase)),
-    mix(dog ? -62 : -67, -30, sit) + 9 * nap -
-      (bound ? bound.height : 1.7 * gaitWeight * Math.cos(2 * phase)),
+    -30,
+    mix(dog ? -47 : -49, dog ? -25 : -26, sit) + 9 * nap -
+      bound.height,
   ];
-  const tilt = -0.04 - 0.48 * sit + nap * 0.6 + sniff * 0.5 +
-    (bound ? bound.pitch : 0.015 * gaitWeight * Math.sin(phase));
+  const tilt = -0.04 - 0.35 * sit + nap * 0.6 + sniff * 0.5 +
+    bound.pitch;
   const chest = offset(rump, 66, -1, tilt);
 
-  if (bound && sit < 1 && sniff < 1) {
+  if ((dog || state.walking) && sit < 1 && sniff < 1) {
     // 선 자세의 높이는 네 발목이 모두 닿는 범위로 정한다. 지지하는 발을 끌어올리지 않는다.
     let drop = 0;
     for (const front of [false, true]) {
@@ -459,10 +465,17 @@ function animal(
         const stride = front ? bound.front : bound.hind;
         const baseX = front ? chest[0] + (far ? 5 : -1) : rump[0] + (far ? 6 : 0);
         const baseY = front ? chest[1] + 5 : rump[1] + 1;
-        const ankle = dogAnkle(front, stride, standingPaw(front, far, stride));
-        const reach = ankle.upper + ankle.lower - 0.1;
-        const height = Math.sqrt(Math.max(0, reach * reach - (ankle.at[0] - baseX) ** 2));
-        drop = Math.max(drop, ankle.at[1] - baseY - height);
+        const paw = standingPaw(front, far, stride);
+        let target = paw;
+        let reach = front ? 48 : 51;
+        if (dog) {
+          const ankle = dogAnkle(front, stride, paw);
+          target = ankle.at;
+          reach = ankle.upper + ankle.lower;
+        }
+        const dx = target[0] - baseX;
+        const height = Math.sqrt(Math.max(0, (reach - 0.1) ** 2 - dx * dx));
+        drop = Math.max(drop, target[1] - baseY - height);
       }
     }
     drop *= 1 - smooth(Math.max(sit, sniff));
@@ -470,11 +483,11 @@ function animal(
     chest[1] += drop;
   }
   const neck = offset(rump, 75, -12, tilt);
-  neck[0] += sniff * 5 + nap * 3 + (bound ? 2 * gaitWeight : 0);
-  neck[1] += sniff * 10 + nap * 12 + (bound ? 0.10 * bound.height : 0);
+  neck[0] += sniff * 5 + nap * 3 + 2 * gaitWeight;
+  neck[1] += sniff * 10 + nap * 12 + 0.10 * bound.height;
   const nod =
     0.02 +
-    (bound ? bound.pitch * 0.65 : 0) +
+    bound.pitch * 0.65 +
     sniff * (0.56 + 0.035 * Math.sin(seconds * 5)) +
     nap * 0.27 +
     groom * 0.2 -
@@ -482,13 +495,10 @@ function animal(
     0.011 * Math.sin(seconds * 1.8);
   function leg(front: boolean, far: boolean) {
     'worklet';
-    // 복실이의 가까운 발과 먼 발은 같은 착지점을 각자의 바닥 깊이에서 따라간다.
-    const phaseOffset = (far ? 1 : 0) + (front ? 0.45 : 0);
-    const stride = bound
-      ? (front ? bound.front : bound.hind)
-      : footstep(friend, state, phaseOffset, front ? 9 : 7);
+    // 가까운 발과 먼 발은 같은 박자에 닿고, 각자 바닥 깊이만 유지한다.
+    const stride = front ? bound.front : bound.hind;
     const root = front ? offset(chest, far ? 5 : -1, 5) : offset(rump, far ? 6 : 0, 1);
-    const lift = front && !far ? Math.max(groom, catchLeaf, dialogue.wave, dialogue.apple) : 0;
+    const lift = front && !far ? Math.max(groom, catchLeaf, dialogue.apple) : 0;
     const paw = standingPaw(front, far, stride);
     if (front) {
       paw[0] += nap * (far ? 21 : 29) + sniff * 5;
@@ -505,8 +515,8 @@ function animal(
     const bone = chain(
       root,
       paw,
-      front ? 32 : 35,
-      front ? 35 : 36,
+      front ? 23 : 25,
+      front ? 25 : 26,
       front ? -1 : 1,
       front ? (far ? 32 : 31) : far ? 34 : 33,
     );
@@ -544,7 +554,12 @@ function animal(
     }
     const angle = stride.roll * 0.45 - lift * (catchLeaf > 0 ? 0.5 : 1.15);
     const foot = piece((front ? 5 : 8) + (far ? 9 : 0), bone.end, angle);
-    if (!dog) return { pieces: [bone.skin, foot], foot };
+    if (!dog) {
+      // 관절은 짧게 두고 원화의 줄무늬와 발목이 새 위치까지 이어지게 한다.
+      bone.skin.limb!.upper = front ? 32 : 35;
+      bone.skin.limb!.lower = front ? 35 : 36;
+      return { pieces: [bone.skin, foot], foot };
+    }
     const limb = bone.skin.limb!;
     const ankle: Point = limb.hock ?? [
       mix(limb.joint[0], bone.end[0], 0.66), mix(limb.joint[1], bone.end[1], 0.66),
@@ -563,6 +578,12 @@ function animal(
     -0.19 - nap * 0.62 + Math.sin(seconds * (dog ? 3.3 : 1.9)) * (dog ? 0.14 : 0.09) * (1 - 0.85 * nap),
   );
   const snout = piece(0, neck, nod);
+  const body = piece(1, offset(rump, 31, -1, tilt), tilt);
+  if (!dog) {
+    body.widthScale = 1.12;
+    body.heightScale = 1.25;
+    snout.widthScale = 1.08;
+  }
   const hand = offset([frontNear.foot.x, frontNear.foot.y], 8, -3, frontNear.foot.angle);
   const apple = { ...piece(18, hand), scale: dialogue.apple };
   return {
@@ -571,7 +592,7 @@ function animal(
     held: -1,
     pieces: [
       tail, ...rearFar.pieces, ...frontFar.pieces,
-      piece(1, offset(rump, 31, -1, tilt), tilt),
+      body,
       ...rearNear.pieces,
       ...(dog ? [piece(19, offset(neck, -5, 4 - 7 * nap, nod), tilt + nap * 0.85)] : []),
       frontNear.pieces[0],
@@ -584,15 +605,6 @@ function animal(
 
 export function companionFrame(friend: FriendId, s: RouteState, seconds: number, dialogue: DialogueMotion): RigFrame {
   'worklet';
-  if (s.turning) {
-    // 체중을 한 발에 싣고 정면을 지나 반대발을 놓는 원화. 몸의 모든 부위가 같은 방향을 본다.
-    const t = s.turn;
-    const travel = t < 0.5 ? t * 2 : (1 - t) * 2;
-    const angle = Math.min(3, Math.floor(travel * 4));
-    const mirror = t < 0.5 ? s.facing === -1 : s.facing === 1;
-    const pivot = piece(35 + angle, [0, -1.8 * Math.sin(Math.PI * t) ** 2]);
-    return { hand: [0, 0] as Point, objectAngle: 0, held: -1, pieces: [pivot], mirror };
-  }
   const seat = curve(
     seatAt(s.previousCel, friend),
     seatAt(s.cel, friend),

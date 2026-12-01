@@ -1,7 +1,7 @@
 import type { FriendId } from './conversation';
 
 // 원화 속 조각의 사각형과 회전축. 회전축은 해당 사각형의 왼쪽 위를 기준으로 한다.
-type Region = [x: number, y: number, width: number, height: number, pivotX: number, pivotY: number];
+export type Region = [x: number, y: number, width: number, height: number, pivotX: number, pivotY: number];
 export const rigArtwork: Record<FriendId, Region[]> = {
   boksil: [
     [2, 2, 162, 154, 91, 131],

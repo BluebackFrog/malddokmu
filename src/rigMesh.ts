@@ -1,5 +1,6 @@
 import type { FriendId } from './conversation';
-import { rigArtwork } from './rigArtwork';
+import { smooth } from './footsteps';
+import { rigArtwork, type Region } from './rigArtwork';
 
 export type Point = [number, number];
 export type Sprite = {
@@ -9,10 +10,12 @@ export type Sprite = {
   angle: number;
   scale?: number;
   heightScale?: number;
+  widthScale?: number;
   fanOpen?: number;
   fingerBend?: number;
+  frontSleeve?: { elbowX: number; elbowY: number; upperAngle: number; lowerAngle: number };
   pawSkin?: { points: Point[]; roll: number; foreleg: boolean };
-  limb?: { joint: Point; end: Point; upper: number; lower: number; hock?: Point; pastern?: number };
+  limb?: { joint: Point; end: Point; upper: number; lower: number; bendRadius?: number; hock?: Point; pastern?: number };
 };
 
 // 손 그림 높이에 대한 손목, 손가락 뿌리, 가운데 마디, 끝의 위치와 굽힘 비율.
@@ -24,13 +27,13 @@ const puppyHindleg: Point[] = [[58, 25], [71, 61], [35, 97], [34, 127]];
 
 // 같은 소매·바지·털 그림이 어깨에서 손목, 골반에서 발목까지 이어진다.
 // 관절 근처에서만 굽혀 팔꿈치와 무릎의 양쪽 가장자리가 떨어지지 않게 한다.
-export function paintRig(friend: FriendId, pieces: Sprite[]) {
+export function paintSprites(artwork: Region[], pieces: Sprite[]) {
   'worklet';
   const vertices: { x: number; y: number }[] = [],
     textures: { x: number; y: number }[] = [],
     indices: number[] = [];
   for (const part of pieces) {
-    const [u, v, w, h, px, py] = rigArtwork[friend][part.tile];
+    const [u, v, w, h, px, py] = artwork[part.tile];
     const start = vertices.length;
     function row(cx: number, cy: number, nx: number, ny: number, texY: number) {
       'worklet';
@@ -40,6 +43,32 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
       textures.push({ x: u, y: v + texY }, { x: u + w, y: v + texY });
       const a = vertices.length - 4;
       if (a >= start) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    if (part.frontSleeve) {
+      // 원래 옷의 어깨선은 몸통에 고정한다. 팔을 들어도 깃과 겨드랑이 위로 소매 끝이 돌출되지 않는다.
+      const { elbowX, elbowY, upperAngle, lowerAngle } = part.frontSleeve;
+      const rows = 32;
+      const radius = 12;
+      const sinL = Math.sin(lowerAngle), cosL = Math.cos(lowerAngle);
+      for (let i = 0; i <= rows; i++) {
+        const texY = h * i / rows;
+        const y = (texY - py) / 2;
+        const dy = y - elbowY;
+        const t = Math.max(0, Math.min(1, (dy + radius) / (2 * radius)));
+        const upper = upperAngle * smooth((y + 2) / (elbowY - radius + 2));
+        const sinU = Math.sin(upper), cosU = Math.cos(upper);
+        const ex = elbowX * cosU - elbowY * sinU;
+        const ey = elbowX * sinU + elbowY * cosU;
+        // 팔꿈치를 둥글게 지나는 중심선의 접선에 직물 단면을 놓는다.
+        const incoming = Math.min(0, dy + radius) - radius * (1 - t) ** 2;
+        const outgoing = Math.max(0, dy - radius) + radius * t ** 2;
+        const angle = Math.atan2((1 - t) * sinU + t * sinL, (1 - t) * cosU + t * cosL);
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        row(part.x + ex - incoming * sinU - outgoing * sinL - elbowX * cos,
+          part.y + ey + incoming * cosU + outgoing * cosL - elbowX * sin,
+          0.5 * cos, 0.5 * sin, texY);
+      }
+      continue;
     }
     if (part.pawSkin) {
       const { points, roll, foreleg } = part.pawSkin;
@@ -131,8 +160,9 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
         c = z * Math.cos(part.angle),
         s = z * Math.sin(part.angle);
       const depth = part.heightScale ?? 1;
-      row(part.x + s * py * depth, part.y - c * py * depth, c, s, 0);
-      row(part.x - s * (h - py) * depth, part.y + c * (h - py) * depth, c, s, h);
+      const width = part.widthScale ?? 1;
+      row(part.x + s * py * depth, part.y - c * py * depth, c * width, s * width, 0);
+      row(part.x - s * (h - py) * depth, part.y + c * (h - py) * depth, c * width, s * width, h);
       continue;
     }
     const { joint, end, upper, lower, hock, pastern } = part.limb;
@@ -163,9 +193,10 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
         const prev = anchors[i - 1];
         const ux = (a[0] - prev[0]) / lengths[i - 1], uy = (a[1] - prev[1]) / lengths[i - 1];
         const shortest = Math.min(lengths[i - 1], lengths[i]);
-        const radius = hock ? Math.min(12, shortest * 0.46) : Math.min(10, shortest * 0.22);
-        for (let j = 0; j <= 4; j++) {
-          const t = j / 4;
+        const radius = part.limb.bendRadius ?? (hock ? Math.min(12, shortest * 0.46) : Math.min(10, shortest * 0.22));
+        const slices = part.limb.bendRadius ? 10 : 4;
+        for (let j = 0; j <= slices; j++) {
+          const t = j / slices;
           const x = a[0] - ux * radius * (1 - t) ** 2 + dx * radius * t * t;
           const y = a[1] - uy * radius * (1 - t) ** 2 + dy * radius * t * t;
           skinRow(x, y, ux + (dx - ux) * t, uy + (dy - uy) * t, depth + (2 * t - 1) * radius);
@@ -179,4 +210,9 @@ export function paintRig(friend: FriendId, pieces: Sprite[]) {
     }
   }
   return { vertices, textures, indices };
+}
+
+export function paintRig(friend: FriendId, pieces: Sprite[]) {
+  'worklet';
+  return paintSprites(rigArtwork[friend], pieces);
 }

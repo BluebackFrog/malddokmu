@@ -1,5 +1,5 @@
 import type { FriendId } from './conversation';
-import { dogWalkDistance, floorAt, floorPlans, sampleRoute } from './idleActivities';
+import { boundWalkDistance, floorAt, floorPlans, sampleRoute } from './idleActivities';
 
 type State = ReturnType<typeof sampleRoute>;
 export function smooth(t: number) {
@@ -39,16 +39,16 @@ function pulse(t: number, start: number, end: number) {
   return Math.sin(Math.PI * (t - start) / (end - start)) ** 2;
 }
 
-export function dogBound(state: State) {
+export function pairedBound(friend: 'boksil' | 'hodam', state: State) {
   'worklet';
-  const plan = floorPlans.boksil;
+  const plan = floorPlans[friend];
   const count = plan.steps / 2;
   const travel = state.facing === 1 ? state.walkTime : 1 - state.walkTime;
   const cycle = state.walking ? travel * count : 0;
   const index = Math.min(count - 1, Math.floor(cycle));
   const t = cycle - index;
-  const from = dogWalkDistance(index / count);
-  const to = dogWalkDistance((index + 1) / count);
+  const from = boundWalkDistance(index / count);
+  const to = boundWalkDistance((index + 1) / count);
   const strength = Math.min(1, (to - from) * count);
   const height = strength * (20 * pulse(t, 0.12, 0.82) - 5 * pulse(t, 0, 0.24) - 4 * pulse(t, 0.63, 0.98));
   const pitch = strength * (-0.14 * pulse(t, 0.06, 0.41) + 0.13 * pulse(t, 0.46, 0.84));
@@ -65,7 +65,7 @@ export function dogBound(state: State) {
     const clearance = pulse(t, takeoff, landing) * strength;
     return {
       x: state.facing * (foot - state.progress) * (plan.stop - plan.home),
-      y: floorAt(foot, 'boksil') - floorAt(state.progress, 'boksil') - (front ? 26 : 30) * clearance,
+      y: floorAt(foot, friend) - floorAt(state.progress, friend) - (front ? 26 : 30) * clearance,
       roll: clearance * (0.87 - 1.22 * swing),
     };
   }

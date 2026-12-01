@@ -3,6 +3,7 @@ import {
   Canvas,
   FilterMode,
   Group,
+  Image as RoomImage,
   ImageShader,
   MipmapMode,
   Rect,
@@ -10,7 +11,6 @@ import {
   useImage,
   type SkImage,
 } from '@shopify/react-native-skia';
-import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, PixelRatio, StyleSheet, View } from 'react-native';
 import {
@@ -23,6 +23,7 @@ import {
 } from 'react-native-reanimated';
 
 import { stages } from './characterMotion';
+import { greetingMesh, greetingSeconds } from './greetingMotion';
 import { companionFrame, roomItems } from './companionRig';
 import { roomShader } from './characterShader';
 import { paintRig } from './rigMesh';
@@ -30,6 +31,7 @@ import { friends, type FriendId, type Turn } from './conversation';
 import {
   activityCue,
   destinationFloor,
+  dialogueCel,
   floor,
   floorAt,
   floorPlans,
@@ -39,9 +41,16 @@ import {
   stageWidth,
 } from './idleActivities';
 
-type SceneProps = { friend: FriendId; turn: Turn; listening: boolean; speaking: boolean; paused: boolean };
+type SceneProps = {
+  friend: FriendId;
+  turn: Turn;
+  listening: boolean;
+  speaking: boolean;
+  paused: boolean;
+  actorSpace: { y: number; height: number };
+};
 
-function useMotionEnabled() {
+function useMotionPreferences() {
   const [reduced, setReduced] = useState(true);
   const [active, setActive] = useState(AppState.currentState === 'active');
   useEffect(() => {
@@ -60,12 +69,12 @@ function useMotionEnabled() {
       state.remove();
     };
   }, []);
-  return active && !reduced;
+  return { active, reduced };
 }
 
 const roomIds: Record<FriendId, number> = { boksoon: 1, deoksu: 2, boksil: 3, hodam: 4, dodam: 5 };
 const sampling = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
-type MeshProps = { mesh: DerivedValue<ReturnType<typeof paintRig>>; image: SkImage };
+type MeshProps = { mesh: DerivedValue<ReturnType<typeof paintRig>>; image: SkImage | DerivedValue<SkImage | null> };
 
 function RigDrawing({ mesh, image }: MeshProps) {
   const vertices = useDerivedValue(() => mesh.get().vertices);
@@ -78,21 +87,27 @@ function RigDrawing({ mesh, image }: MeshProps) {
   );
 }
 
-type CharacterProps = Omit<SceneProps, 'paused'> & {
+type CharacterProps = Omit<SceneProps, 'paused' | 'actorSpace'> & {
   moving: boolean;
+  reduced: boolean;
   scale: number;
-  left: number;
-  top: number;
+  width: number;
+  height: number;
+  groundY: number;
 };
 
-function Character({ friend, turn, listening, speaking, moving, scale, left, top }: CharacterProps) {
+function Character({ friend, turn, listening, speaking, moving, reduced, scale, width, height, groundY }: CharacterProps) {
+  const roomImage = useImage(friends[friend].room);
+  const greetingImage = useImage(require('../assets/friends/greetings.webp'));
   const dailyImage = useImage(friends[friend].idle);
   const props = useImage(require('../assets/friends/room-props.webp'));
   const plan = floorPlans[friend];
   const track = routes[friend];
   const stage = stages[friend];
   const roomId = props ? roomIds[friend] : 0;
-  const canIdle = moving && !listening && !speaking && !!dailyImage && !!props;
+  const ready = !!roomImage && !!dailyImage && !!greetingImage && !!props;
+  const canIdle = moving && ready && !listening && !speaking;
+  const greetingTime = useSharedValue(0);
   const quiet = useSharedValue(0);
   const routeTime = useSharedValue(0);
   const elapsed = useSharedValue(0);
@@ -104,6 +119,9 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
         if (timeSincePreviousFrame === null) return;
         const dt = Math.min(timeSincePreviousFrame, 64);
         elapsed.set(elapsed.get() + dt);
+        if (greetingTime.get() < greetingSeconds) {
+          greetingTime.set(Math.min(greetingSeconds, greetingTime.get() + dt / 1000));
+        }
         const at = routeTime.get();
         if (!canIdle || quiet.get() < plan.delay) {
           if (canIdle) quiet.set(quiet.get() + dt);
@@ -114,7 +132,7 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
         }
         routeTime.set((at + dt) % track[track.length - 1].until);
       },
-      [canIdle, elapsed, listening, speaking, plan.delay, quiet, routeTime, track],
+      [canIdle, elapsed, greetingTime, listening, speaking, plan.delay, quiet, routeTime, track],
     ),
     false,
   );
@@ -123,25 +141,31 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
     quiet.set(0);
   }, [canIdle, quiet, turn]);
   useEffect(() => {
-    clock.setActive(moving);
+    if (turn.pose === 'greet') routeTime.set(0);
+    if (turn.pose === 'greet' || turn.pose === 'wave') greetingTime.set(0);
+  }, [turn, greetingTime, routeTime]);
+  useEffect(() => {
+    clock.setActive(moving && ready);
     return () => clock.setActive(false);
-  }, [clock, moving]);
+  }, [clock, moving, ready]);
 
   // 대화 버튼을 누르거나 산책을 시작해도 손이 한 프레임 만에 다른 자세로 넘어가지 않게 한다.
   const route = useDerivedValue(() => sampleRoute(track, routeTime.get()));
   const homePose = useDerivedValue(() => {
     const state = route.get();
-    const atHome = state.progress === 0 && state.cel === -1;
+    const atHome = state.progress === 0 && state.cel === dialogueCel;
     return atHome && quiet.get() < plan.delay && !listening ? turn.pose : 'listen';
   });
-  const wave = useDerivedValue(() => withTiming(homePose.get() === 'wave' ? 1 : 0, { duration: 300 }));
+  const front = useDerivedValue(() => {
+    const state = route.get();
+    return state.cel === dialogueCel && state.progress === 0 && (turn.pose === 'greet' || turn.pose === 'wave');
+  });
   const apple = useDerivedValue(() => withTiming(homePose.get() === 'apple' ? 1 : 0, { duration: 300 }));
   const relax = useDerivedValue(() => withTiming(homePose.get() === 'relax' ? 1 : 0, { duration: 300 }));
   const frame = useDerivedValue(() => {
     const state = route.get();
     const seconds = elapsed.get() / 1000;
     const rig = companionFrame(friend, state, seconds, {
-      wave: wave.get(),
       apple: apple.get(),
       relax: relax.get(),
     });
@@ -162,7 +186,15 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
     };
   });
   const foreground = useDerivedValue(() => ({ ...roomUniforms.get(), foreground: 1 }));
-  const actorMesh = useDerivedValue(() => paintRig(friend, frame.get().rig.pieces));
+  const actorMesh = useDerivedValue(() => {
+    if (!front.get()) return paintRig(friend, frame.get().rig.pieces);
+    const greeting = homePose.get() === 'greet' || homePose.get() === 'wave';
+    // 동작 줄이기에서는 사람은 손바닥을 보이고, 동물은 발을 땅에 댄다.
+    let t = greeting ? greetingTime.get() : greetingSeconds;
+    if (greeting && reduced) t = friend === 'boksil' ? greetingSeconds : 0.8;
+    return greetingMesh(friend, t);
+  });
+  const actorImage = useDerivedValue(() => front.get() ? greetingImage : dailyImage);
   const hasItems = friend === 'deoksu' || friend === 'dodam';
   const objects = useDerivedValue(() => {
     const { rig } = frame.get();
@@ -179,61 +211,76 @@ function Character({ friend, turn, listening, speaking, moving, scale, left, top
     return [
       { translateX: plan.leftward ? stageWidth - x : x },
       { translateY: y },
-      { scaleX: roomDirection * (rig.mirror ? -1 : 1) },
+      { scaleX: front.get() ? 1 : roomDirection * (rig.mirror ? -1 : 1) },
     ];
   });
 
-  // 배경과 같은 바닥 좌표계를 사용하고, 가구가 들어 있는 무대 전체를 한 번만 그린다.
-  const magnification = Math.max(1, scale * PixelRatio.get());
-  const drawingScale = scale / magnification;
+  // 발과 가구를 같은 바닥 좌표에 두고 카메라만 따라가게 한다.
+  const camera = useDerivedValue(() => {
+    const x = frame.get().x;
+    const actorX = plan.leftward ? stageWidth - x : x;
+    return [{ translateX: width / 2 - actorX * scale }, { translateY: groundY - floor * scale }, { scale }];
+  });
+  const pathCenter = (plan.home + plan.stop) / 2;
+  const roomCenter = plan.leftward ? stageWidth - pathCenter : pathCenter;
+  const roomScale = Math.max(
+    (width / scale + Math.abs(plan.stop - plan.home) + 4) / 512,
+    groundY / (scale * stage.floorY),
+    (height - groundY) / (scale * (768 - stage.floorY)),
+  );
+  const roomBounds = {
+    x: roomCenter - 256 * roomScale, y: floor - stage.floorY * roomScale,
+    width: 512 * roomScale, height: 768 * roomScale,
+  };
+  const magnification = Math.max(1, PixelRatio.get() / 1.7);
   return (
-    <Canvas
-      colorSpace="srgb"
-      style={{
-        position: 'absolute',
-        left,
-        top,
-        width: stageWidth * drawingScale,
-        height: stageHeight * drawingScale,
-        transformOrigin: 'top left',
-        transform: [{ scale: magnification }],
-      }}
-    >
-      {dailyImage && props && (
-        <Group transform={[{ scale: drawingScale }]}>
-          <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
-            <Shader source={roomShader} uniforms={roomUniforms}>
-              <ImageShader image={props} sampling={sampling} />
-            </Shader>
-          </Rect>
-          {hasItems && (
-            <Group transform={itemPlacement}>
-              <RigDrawing mesh={objects} image={dailyImage} />
-            </Group>
-          )}
-          <Group transform={actorPlacement}>
-            <RigDrawing mesh={actorMesh} image={dailyImage} />
-          </Group>
-          {(friend === 'hodam' || friend === 'deoksu') && (
+    <Canvas colorSpace="srgb" style={{
+      position: 'absolute', left: 0, top: 0, width: width / magnification, height: height / magnification,
+      transformOrigin: 'top left', transform: [{ scale: magnification }],
+    }}>
+      {ready && (
+        <Group transform={[{ scale: 1 / magnification }]}>
+          <Group transform={camera}>
+            <RoomImage image={roomImage} {...roomBounds} fit="fill" />
+            <Rect {...roomBounds} color="rgba(32, 41, 55, 0.075)" />
             <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
-              <Shader source={roomShader} uniforms={foreground}>
+              <Shader source={roomShader} uniforms={roomUniforms}>
                 <ImageShader image={props} sampling={sampling} />
               </Shader>
             </Rect>
-          )}
+            {hasItems && (
+              <Group transform={itemPlacement}>
+                <RigDrawing mesh={objects} image={dailyImage} />
+              </Group>
+            )}
+            <Group transform={actorPlacement}>
+              <RigDrawing mesh={actorMesh} image={actorImage} />
+            </Group>
+            {(friend === 'hodam' || friend === 'deoksu') && (
+              <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
+                <Shader source={roomShader} uniforms={foreground}>
+                  <ImageShader image={props} sampling={sampling} />
+                </Shader>
+              </Rect>
+            )}
+          </Group>
         </Group>
       )}
     </Canvas>
   );
 }
 
-export function SceneArtwork({ friend, turn, listening, speaking, paused }: SceneProps) {
+export function SceneArtwork({ friend, turn, listening, speaking, paused, actorSpace }: SceneProps) {
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
-  const motionEnabled = useMotionEnabled();
+  const { active, reduced } = useMotionPreferences();
   const companion = friends[friend];
-  const scale = Math.min(height / 710, width / stageWidth);
-  const roomScale = Math.max(width / 512, height / 768);
-  const groundY = height / 2 + (stages[friend].floorY - 384) * roomScale;
+  const { frontHeight } = stages[friend];
+  const animal = friend === 'boksil' || friend === 'hodam';
+  const scale = Math.min(
+    1.5 * Math.min(height / 710, width / stageWidth) * (animal ? 1.12 : 1),
+    Math.max(0, actorSpace.height - 12) / (frontHeight + (animal ? 52 : 8)),
+  );
+  const groundY = actorSpace.y + (actorSpace.height + frontHeight * scale) / 2;
 
   return (
     <View
@@ -244,8 +291,6 @@ export function SceneArtwork({ friend, turn, listening, speaking, paused }: Scen
       style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
       onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}
     >
-      <Image source={companion.room} contentFit="cover" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(32, 41, 55, 0.075)' }]} />
       {scale > 0 && (
         <Character
           key={friend}
@@ -253,10 +298,12 @@ export function SceneArtwork({ friend, turn, listening, speaking, paused }: Scen
           turn={turn}
           listening={listening}
           speaking={speaking}
-          moving={motionEnabled && !paused}
+          moving={active && !reduced && !paused}
+          reduced={reduced}
           scale={scale}
-          left={(width - stageWidth * scale) / 2}
-          top={groundY - floor * scale}
+          width={width}
+          height={height}
+          groundY={groundY}
         />
       )}
     </View>

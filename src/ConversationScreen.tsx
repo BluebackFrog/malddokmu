@@ -9,7 +9,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatServiceError, maxChatMessages, maxInputLength, requestReply, type ChatMessage } from './chat';
-import { answer, exampleInput, friends, startTopic, type FriendId, type Topic } from './conversation';
+import { answer, exampleInput, friends, greetingTurn, startTopic, type FriendId, type Topic } from './conversation';
 import { colors, styles } from './styles';
 import { Icon } from './Icons';
 import { SceneArtwork } from './SceneArtwork';
@@ -28,7 +28,7 @@ const friendIds = Object.keys(friends) as FriendId[];
 
 export function ConversationScreen() {
   const [friend, setFriend] = useState<FriendId>('hodam');
-  const [turn, setTurn] = useState(() => startTopic('hodam', '말동무'));
+  const [turn, setTurn] = useState(() => greetingTurn('hodam'));
   const [panel, setPanel] = useState<Panel>(null);
   const [draft, setDraft] = useState('');
   const [practice, setPractice] = useState(false);
@@ -40,6 +40,7 @@ export function ConversationScreen() {
   const speechId = useRef(0);
   const { fontScale } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
+  const [actorSpace, setActorSpace] = useState({ y: 0, height: 0 });
   const companion = friends[friend];
   let text = turn.text;
   if (practice) text = '“' + exampleInput(turn) + '”';
@@ -109,7 +110,7 @@ export function ConversationScreen() {
   function selectFriend(id: FriendId) {
     resetConversation();
     setFriend(id);
-    setTurn({ ...startTopic(id, '말동무'), text: friends[id].hello, pose: 'wave' });
+    setTurn(greetingTurn(id));
     setPanel(null);
   }
 
@@ -206,7 +207,7 @@ export function ConversationScreen() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
           <View style={[styles.scene, { minHeight: 490 * Math.max(1, fontScale) + bottom }]}>
             <SceneArtwork friend={friend} turn={turn} listening={practice || !!pending}
-              speaking={speaking} paused={panel !== null} />
+              speaking={speaking} paused={panel !== null} actorSpace={actorSpace} />
             <View style={styles.bubbleArea}>
               <View style={styles.bubbleTail} />
               <View style={styles.bubble}>
@@ -229,6 +230,8 @@ export function ConversationScreen() {
                 </Pressable>
               </View>
             </View>
+            <View style={{ flex: 1, minHeight: 240, alignSelf: 'stretch' }} pointerEvents="none"
+              onLayout={({ nativeEvent: { layout } }) => setActorSpace({ y: layout.y, height: layout.height })} />
             <View style={[styles.dock, { marginBottom: Math.max(14, bottom + 4) }]}>
               <View style={styles.controls}>
                 <View style={styles.column}>{topicButton('말동무')}{topicButton('끝말잇기')}</View>

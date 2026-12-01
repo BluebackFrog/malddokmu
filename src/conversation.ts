@@ -36,8 +36,12 @@ export const friends = {
 
 export type FriendId = keyof typeof friends;
 export type Topic = '말동무' | '끝말잇기' | '건강정보' | '유머';
-export type Pose = 'listen' | 'wave' | 'apple' | 'relax';
+export type Pose = 'greet' | 'listen' | 'wave' | 'apple' | 'relax';
 export type Turn = { topic: Topic; text: string; pose: Pose; word: string; sent?: string; sources?: ChatSource[] };
+
+export function greetingTurn(friend: FriendId): Turn {
+  return { ...startTopic(friend, '말동무'), text: friends[friend].hello, pose: 'greet' };
+}
 
 export function startTopic(friend: FriendId, topic: Topic): Turn {
   const turn: Turn = { topic, text: friends[friend].opener, pose: 'listen', word: '사과' };

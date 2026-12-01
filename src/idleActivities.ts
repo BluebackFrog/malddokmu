@@ -28,7 +28,7 @@ type Facing = -1 | 1;
 type Beat = {
   until: number; cel: number; from: number; to: number; facing: Facing;
   prop?: { tile: number; start: number; end: number };
-  dogWalk?: boolean; walking: boolean; cue: Cue; startValue: number; endValue: number;
+  boundWalk?: boolean; walking: boolean; cue: Cue; startValue: number; endValue: number;
 };
 type FloorPlan = {
   home: number; stop: number; leftward: boolean; steps: number; stepMs: number;
@@ -37,10 +37,10 @@ type FloorPlan = {
 
 export const floorPlans: Record<FriendId, FloorPlan> = {
   boksoon: { home: 138, stop: 330, leftward: false, steps: 8, stepMs: 460, startsSeated: false, dialogueScale: .81, delay: 4700 },
-  deoksu: { home: 130, stop: 321, leftward: true, steps: 5, stepMs: 510, startsSeated: false, dialogueScale: .81, delay: 5100 },
+  deoksu: { home: 130, stop: 321, leftward: true, steps: 7, stepMs: 385, startsSeated: false, dialogueScale: .81, delay: 5100 },
   boksil: { home: 108, stop: 298, leftward: false, steps: 8, stepMs: 260, startsSeated: true, dialogueScale: .61, delay: 4200 },
-  hodam: { home: 128, stop: 327, leftward: true, steps: 7, stepMs: 365, startsSeated: true, dialogueScale: .62, delay: 4500 },
-  dodam: { home: 132, stop: 319, leftward: false, steps: 6, stepMs: 355, startsSeated: true, dialogueScale: .72, delay: 4800 },
+  hodam: { home: 128, stop: 327, leftward: true, steps: 8, stepMs: 405, startsSeated: true, dialogueScale: .62, delay: 4500 },
+  dodam: { home: 132, stop: 319, leftward: false, steps: 6, stepMs: 355, startsSeated: false, dialogueScale: .72, delay: 4800 },
 };
 
 type Gesture = [cel: number, ms: number, cue?: Cue, from?: number, to?: number];
@@ -91,7 +91,7 @@ function makeTrack(friend: FriendId): Beat[] {
     for (let i = 0; i < count; i++) {
       const progress = (i + 1) / count;
       add(i % 8, plan.stepMs / 4, outbound ? progress : 1 - progress);
-      if (friend === 'boksil') track[track.length - 1].dogWalk = true;
+      if (friend === 'boksil' || friend === 'hodam') track[track.length - 1].boundWalk = true;
     }
     add(stand, 230);
   }
@@ -114,11 +114,9 @@ function makeTrack(friend: FriendId): Beat[] {
 
     // 몸을 돌린 뒤 같은 길을 반대쪽으로 걸어 나온다.
     if (sits) lower(true);
-    if (friend !== 'boksoon') add(front, 540);
     facing = -1;
     add(stand, 120);
     walk(false);
-    if (friend !== 'boksoon') add(front, 540);
     facing = 1;
     if (plan.startsSeated) lower(false);
     add(dialogueCel, 320);
@@ -133,7 +131,7 @@ export const routes: Record<FriendId, Beat[]> = {
 };
 
 // 출발과 정지 때만 속도를 줄인다. 같은 거리 곡선을 몸통과 발의 착지점에 쓴다.
-export function dogWalkDistance(time: number): number {
+export function boundWalkDistance(time: number): number {
   'worklet';
   const ramp = 0.15;
   const t = Math.min(1, Math.max(0, time));
@@ -161,22 +159,19 @@ export function sampleRoute(track: Beat[], elapsed: number) {
   // 오래 머무는 자세에서는 잠시 쉰 다음 움직인다. 짧은 중간 자세들은 끊지 않고 통과한다.
   const transition = Math.min(duration, 320);
   const blend = Math.max(0, 1 - (beat.until - time) / transition);
-  // 복순은 선 자세에서 다음 박자에 바로 반전하고, 회전 원화가 있는 구간만 보간한다.
-  const turning = beat.cel === front && beat.facing !== next.facing;
-  const turn = turning ? t : 0;
   const walkTime = beat.from + (beat.to - beat.from) * t;
 
   return {
-    settling: beat.walking || turning || (beat.cel>=10 && beat.cel<15) ||
+    settling: beat.walking || (beat.cel>=10 && beat.cel<15) ||
       beat.cue === kneePat ||
       (beat.prop!==undefined && (time-beat.prop.start<950 || beat.prop.end-time<950)),
     item:beat.prop?.tile ?? -1,
     pickupTime:beat.prop ? Math.min(time-beat.prop.start,beat.prop.end-time) : 0,
     cel: beat.cel, nextCel: next.cel, previousCel: previous.cel,
-    afterCel: track[(lo + 2) % track.length].cel, blend, turning, turn, beatProgress: t, gait: (beat.cel + t) / 8,
+    afterCel: track[(lo + 2) % track.length].cel, blend, beatProgress: t, gait: (beat.cel + t) / 8,
     wasHolding: duration > transition, nextCue: next.cue,
     facing: beat.facing, walking: beat.walking,
-    walkTime, progress: beat.dogWalk ? dogWalkDistance(walkTime) : walkTime,
+    walkTime, progress: beat.boundWalk ? boundWalkDistance(walkTime) : walkTime,
     cue: beat.cue, value: beat.startValue + (beat.endValue - beat.startValue) * t,
   };
 }
