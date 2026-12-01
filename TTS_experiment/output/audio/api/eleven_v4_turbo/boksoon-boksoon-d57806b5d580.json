@@ -1,0 +1,16 @@
+{
+  "model": "eleven_v4_turbo",
+  "character": "boksoon",
+  "line_id": "boksoon",
+  "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+  "voice": "Bella",
+  "voice_id": "hpp4J3VqNfWAUOO0d1Us",
+  "request": {
+    "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+    "model_id": "eleven_v4_turbo",
+    "language_code": "ko"
+  },
+  "path": "audio/api/eleven_v4_turbo/boksoon-boksoon-d57806b5d580.wav",
+  "duration_s": 3.946,
+  "api_seconds": 0.536
+}

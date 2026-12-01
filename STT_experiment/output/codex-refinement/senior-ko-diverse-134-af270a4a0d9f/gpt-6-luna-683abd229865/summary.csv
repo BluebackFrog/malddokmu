@@ -1,0 +1,8 @@
+﻿experiment,condition,model,clips,improved,tied,worse,raw_errors,refined_errors,raw_ref_chars,refined_ref_chars,raw_cer_pct,refined_cer_pct,raw_wer_pct,refined_wer_pct,raw_jamo_error_pct,refined_jamo_error_pct,raw_exact_clips,refined_exact_clips,raw_exact_match_pct,refined_exact_match_pct,raw_empty,refined_empty
+senior-ko-diverse-134-af270a4a0d9f,한국어만,gpt-transcribe,134,3,126,5,653,656,2714,2714,24.06,24.17,44.77,43.88,17.06,17.23,8,9,5.97,6.72,0,0
+senior-ko-diverse-134-af270a4a0d9f,한국어만,nemotron,134,17,111,6,1053,1039,2714,2714,38.8,38.28,64.7,58.36,30.01,29.87,2,3,1.49,2.24,3,3
+senior-ko-diverse-134-af270a4a0d9f,한국어만,qwen3,134,6,125,3,864,860,2714,2714,31.83,31.69,57.46,56.39,22.06,22.09,4,5,2.99,3.73,0,0
+senior-ko-diverse-134-af270a4a0d9f-prompt-2603a512526c,지역 힌트,gpt-transcribe,134,2,128,4,636,641,2714,2714,23.43,23.62,43.97,43.07,16.53,16.66,10,10,7.46,7.46,0,0
+senior-ko-diverse-134-af270a4a0d9f-prompt-2603a512526c,지역 힌트,qwen3,134,9,121,4,842,836,2714,2714,31.02,30.8,56.84,54.87,21.32,21.32,4,5,2.99,3.73,0,0
+senior-ko-diverse-134-af270a4a0d9f-prompt-3a40b8ee9e43,역할 문구,gpt-transcribe,134,1,128,5,668,675,2714,2714,24.61,24.87,45.84,45.04,17.15,17.35,7,7,5.22,5.22,0,0
+senior-ko-diverse-134-af270a4a0d9f-prompt-3a40b8ee9e43,역할 문구,qwen3,134,49,80,5,2807,883,2714,2714,103.43,32.54,106.26,54.07,94.35,23.36,1,5,0.75,3.73,0,3

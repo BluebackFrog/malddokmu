@@ -1,0 +1,11 @@
+{
+  "model": "nemotron",
+  "language": "ko",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "runtime": "2.0.3",
+  "weights": "csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
+  "revision": "ab43d895f5985b1bbab8b6eac8607fcdc05343f3",
+  "device": "cpu",
+  "threads": 4
+}

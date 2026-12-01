@@ -1,0 +1,9 @@
+﻿stt_model,stt_condition,clips,raw_errors,refined_errors,raw_undecided,refined_undecided,both_judgeable,paired_raw_errors,paired_refined_errors,paired_raw_error_pct,paired_refined_error_pct,fixed,introduced,both_errors,both_no_clear_error,raw_error_to_undecided,raw_undecided_to_error,raw_no_error_to_undecided,raw_undecided_to_no_error,both_undecided
+gpt-transcribe,역할 문구,134,5,3,6,6,128,5,3,3.91,2.34,2,0,3,123,0,0,0,0,6
+gpt-transcribe,지역 힌트,134,2,1,5,5,129,2,1,1.55,0.78,1,0,1,127,0,0,0,0,5
+gpt-transcribe,한국어만,134,2,1,6,5,128,2,1,1.56,0.78,1,0,1,126,0,0,0,1,5
+nemotron,한국어만,134,7,5,24,23,110,7,5,6.36,4.55,2,0,5,103,0,0,0,1,23
+qwen3,역할 문구,134,11,9,17,17,117,11,9,9.4,7.69,2,0,9,106,0,0,0,0,17
+qwen3,지역 힌트,134,7,6,10,7,124,7,6,5.65,4.84,1,0,6,117,0,0,0,3,7
+qwen3,한국어만,134,5,5,7,7,127,5,5,3.94,3.94,0,0,5,122,0,0,0,0,7
+전체,7개 조건 합계,938,39,30,75,70,863,39,30,4.52,3.48,9,0,30,824,0,0,0,5,70

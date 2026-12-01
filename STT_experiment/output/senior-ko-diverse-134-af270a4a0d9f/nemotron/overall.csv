@@ -1,0 +1,2 @@
+﻿model,clips,errors,ref_chars,cer_pct,empty,audio_s,p50_s,p95_s,rtf,word_errors,ref_words,wer_pct,jamo_errors,ref_jamo,jamo_error_pct,exact_clips,exact_match_pct
+nemotron,134,1053,2714,38.8,3,644.73,0.555,0.671,0.1167,724,1119,64.7,1944,6478,30.01,2,1.49

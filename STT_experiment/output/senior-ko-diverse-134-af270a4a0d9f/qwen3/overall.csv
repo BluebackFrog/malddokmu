@@ -1,0 +1,2 @@
+﻿model,clips,errors,ref_chars,cer_pct,empty,audio_s,p50_s,p95_s,rtf,word_errors,ref_words,wer_pct,jamo_errors,ref_jamo,jamo_error_pct,exact_clips,exact_match_pct
+qwen3,134,864,2714,31.83,0,644.73,0.673,0.898,0.1428,643,1119,57.46,1429,6478,22.06,4,2.99

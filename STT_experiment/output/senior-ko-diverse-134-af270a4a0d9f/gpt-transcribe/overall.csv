@@ -1,0 +1,2 @@
+﻿model,clips,errors,ref_chars,cer_pct,empty,audio_s,p50_s,p95_s,rtf,word_errors,ref_words,wer_pct,jamo_errors,ref_jamo,jamo_error_pct,exact_clips,exact_match_pct
+gpt-transcribe,134,653,2714,24.06,0,644.73,0.859,1.546,0.1932,501,1119,44.77,1105,6478,17.06,8,5.97

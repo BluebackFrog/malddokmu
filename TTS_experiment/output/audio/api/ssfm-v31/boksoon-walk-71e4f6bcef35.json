@@ -1,0 +1,20 @@
+{
+  "model": "ssfm-v31",
+  "character": "boksoon",
+  "line_id": "walk",
+  "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+  "voice": "숙희",
+  "voice_id": "tc_61c2f70c343884babeed840b",
+  "request": {
+    "model": "ssfm-v31",
+    "voice_id": "tc_61c2f70c343884babeed840b",
+    "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+    "language": "kor",
+    "output": {
+      "audio_format": "wav"
+    }
+  },
+  "path": "audio/api/ssfm-v31/boksoon-walk-71e4f6bcef35.wav",
+  "duration_s": 4.6,
+  "api_seconds": 0.846
+}

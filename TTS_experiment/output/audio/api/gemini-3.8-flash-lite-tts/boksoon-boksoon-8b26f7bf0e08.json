@@ -1,0 +1,42 @@
+{
+  "model": "gemini-3.8-flash-lite-tts",
+  "character": "boksoon",
+  "line_id": "boksoon",
+  "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+  "voice": "한국어 이야기꾼 2",
+  "voice_id": "ko-kr-storyteller-2",
+  "request": {
+    "model": "gemini-3.8-flash-lite-tts",
+    "input": [
+      {
+        "type": "user_input",
+        "content": [
+          {
+            "type": "text",
+            "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+            "annotations": [
+              {
+                "type": "speech_metadata",
+                "style": "A Korean woman in her mid-seventies from Jeolla, speaking to a familiar neighbor. A mature, gently weathered, warm voice, clear syllables, relaxed conversational pace. Subtle Jeolla inflection. Keep the written Korean words exactly."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "response_format": {
+      "type": "audio",
+      "mime_type": "audio/wav"
+    },
+    "generation_config": {
+      "speech_config": [
+        {
+          "voice": "ko-kr-storyteller-2"
+        }
+      ]
+    }
+  },
+  "path": "audio/api/gemini-3.8-flash-lite-tts/boksoon-boksoon-8b26f7bf0e08.wav",
+  "duration_s": 4.74,
+  "api_seconds": 5.014
+}

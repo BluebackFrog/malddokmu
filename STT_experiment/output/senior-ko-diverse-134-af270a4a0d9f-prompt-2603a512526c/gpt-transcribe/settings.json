@@ -1,0 +1,8 @@
+{
+  "model": "gpt-transcribe",
+  "language": "ko",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "runtime": "3.60.0",
+  "prompt_template": "{region} 방언"
+}

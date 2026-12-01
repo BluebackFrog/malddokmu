@@ -1,0 +1,5 @@
+sherpa-onnx==2.0.3
+numpy==2.5.5
+huggingface-hub==1.33.0
+openai==3.60.0
+filelock==3.32.7

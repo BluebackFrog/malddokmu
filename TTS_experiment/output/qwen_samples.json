@@ -1,0 +1,76 @@
+{
+  "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit",
+  "revision": "5c390979e4b93af5f2932f90742ca99c7dd04687",
+  "seed": 42,
+  "device": "Apple GPU",
+  "voice_prompts": {
+    "boksoon": "A Korean woman in her mid-seventies from Jeolla, speaking to a familiar neighbor. A mature, gently weathered, warm voice, clear syllables, relaxed conversational pace. Subtle Jeolla inflection. Keep the written Korean words exactly.",
+    "deoksu": "A Korean man in his late seventies from Gyeongsang, speaking to a familiar neighbor. A mature, low and slightly textured voice, calm and unhurried with clear articulation. Subtle Gyeongsang inflection. Keep the written Korean words exactly."
+  },
+  "samples": [
+    {
+      "engine": "qwen3-voicedesign",
+      "model": "Qwen3-TTS VoiceDesign",
+      "weights": "MLX 4bit",
+      "voice": "boksoon",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/qwen3-voicedesign/walk-boksoon-e928a9abcad4.wav",
+      "rate_hz": 24000,
+      "duration_s": 6.48,
+      "synthesis_s": 8.504
+    },
+    {
+      "engine": "qwen3-voicedesign",
+      "model": "Qwen3-TTS VoiceDesign",
+      "weights": "MLX 4bit",
+      "voice": "boksoon",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "boksoon",
+      "label": "캐릭터 대사",
+      "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+      "path": "audio/qwen3-voicedesign/boksoon-boksoon-5c6c3ec51990.wav",
+      "rate_hz": 24000,
+      "duration_s": 5.36,
+      "synthesis_s": 3.396
+    },
+    {
+      "engine": "qwen3-voicedesign",
+      "model": "Qwen3-TTS VoiceDesign",
+      "weights": "MLX 4bit",
+      "voice": "deoksu",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/qwen3-voicedesign/walk-deoksu-749411f81d9d.wav",
+      "rate_hz": 24000,
+      "duration_s": 5.44,
+      "synthesis_s": 3.315
+    },
+    {
+      "engine": "qwen3-voicedesign",
+      "model": "Qwen3-TTS VoiceDesign",
+      "weights": "MLX 4bit",
+      "voice": "deoksu",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "deoksu",
+      "label": "캐릭터 대사",
+      "text": "급할 거 있습니꺼. 천천히 말씀해 주이소.",
+      "path": "audio/qwen3-voicedesign/deoksu-deoksu-21a712df9175.wav",
+      "rate_hz": 24000,
+      "duration_s": 4.72,
+      "synthesis_s": 2.801
+    }
+  ]
+}

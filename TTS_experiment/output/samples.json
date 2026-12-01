@@ -1,0 +1,687 @@
+{
+  "language": "ko",
+  "device": "CPU",
+  "threads": 4,
+  "speed": 1.0,
+  "supertonic_steps": 8,
+  "samples": [
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M2",
+      "characters": [
+        "hodam"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/supertonic3/walk-M2-cc788f56c784.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.23,
+      "synthesis_s": 0.763
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M2",
+      "characters": [
+        "hodam"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/supertonic3/comfort-M2-d5a480a1d553.wav",
+      "rate_hz": 44100,
+      "duration_s": 5.165,
+      "synthesis_s": 0.932
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M2",
+      "characters": [
+        "hodam"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/supertonic3/time-M2-ded795b6df79.wav",
+      "rate_hz": 44100,
+      "duration_s": 2.963,
+      "synthesis_s": 0.588
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M2",
+      "characters": [
+        "hodam"
+      ],
+      "line_id": "hodam",
+      "label": "캐릭터 대사",
+      "text": "어흥~ 놀라셨슈? 저 수다 떨러 왔어유.",
+      "path": "audio/supertonic3/hodam-M2-9b00c1e17246.wav",
+      "rate_hz": 44100,
+      "duration_s": 3.833,
+      "synthesis_s": 0.727
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F2",
+      "characters": [
+        "boksil"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/supertonic3/walk-F2-a5a13e64753f.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.05,
+      "synthesis_s": 0.75
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F2",
+      "characters": [
+        "boksil"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/supertonic3/comfort-F2-193a52bc1b1d.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.95,
+      "synthesis_s": 0.901
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F2",
+      "characters": [
+        "boksil"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/supertonic3/time-F2-acf229f8f20e.wav",
+      "rate_hz": 44100,
+      "duration_s": 2.836,
+      "synthesis_s": 0.587
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F2",
+      "characters": [
+        "boksil"
+      ],
+      "line_id": "boksil",
+      "label": "캐릭터 대사",
+      "text": "오셨어요? 오늘 이야기가 궁금해요!",
+      "path": "audio/supertonic3/boksil-F2-b696dd63802b.wav",
+      "rate_hz": 44100,
+      "duration_s": 3.147,
+      "synthesis_s": 0.581
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M1",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/supertonic3/walk-M1-81ec40734178.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.334,
+      "synthesis_s": 0.767
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M1",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/supertonic3/comfort-M1-e0e5bacabc5d.wav",
+      "rate_hz": 44100,
+      "duration_s": 5.287,
+      "synthesis_s": 0.94
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M1",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/supertonic3/time-M1-de844d7326cc.wav",
+      "rate_hz": 44100,
+      "duration_s": 3.035,
+      "synthesis_s": 0.595
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M1",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "dodam",
+      "label": "캐릭터 대사",
+      "text": "천천히 말씀하셔유. 이야기는 서두를 것 없지유.",
+      "path": "audio/supertonic3/dodam-M1-7d4626daf798.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.547,
+      "synthesis_s": 0.905
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F4",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/supertonic3/walk-F4-9511601f6117.wav",
+      "rate_hz": 44100,
+      "duration_s": 3.696,
+      "synthesis_s": 0.746
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F4",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/supertonic3/comfort-F4-3405677bcbc7.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.528,
+      "synthesis_s": 0.929
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F4",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/supertonic3/time-F4-44afd9bd24ac.wav",
+      "rate_hz": 44100,
+      "duration_s": 2.677,
+      "synthesis_s": 0.584
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "F4",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "boksoon",
+      "label": "캐릭터 대사",
+      "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+      "path": "audio/supertonic3/boksoon-F4-f2d67f417cb8.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.082,
+      "synthesis_s": 1.203
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M4",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/supertonic3/walk-M4-363646800a76.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.034,
+      "synthesis_s": 1.302
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M4",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/supertonic3/comfort-M4-180ab6f1cfb0.wav",
+      "rate_hz": 44100,
+      "duration_s": 4.937,
+      "synthesis_s": 0.999
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M4",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/supertonic3/time-M4-94431be658fe.wav",
+      "rate_hz": 44100,
+      "duration_s": 2.822,
+      "synthesis_s": 0.618
+    },
+    {
+      "engine": "supertonic3",
+      "model": "Supertonic 3",
+      "weights": "INT8",
+      "voice": "M4",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "deoksu",
+      "label": "캐릭터 대사",
+      "text": "급할 거 있습니꺼. 천천히 말씀해 주이소.",
+      "path": "audio/supertonic3/deoksu-M4-e15fd1936d03.wav",
+      "rate_hz": 44100,
+      "duration_s": 3.6,
+      "synthesis_s": 0.764
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Minjun",
+      "characters": [
+        "hodam",
+        "deoksu"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/kitten2mini/walk-Minjun-df2a8de675a0.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.75,
+      "synthesis_s": 1.976
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Minjun",
+      "characters": [
+        "hodam",
+        "deoksu"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/kitten2mini/comfort-Minjun-7f05220611c7.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.925,
+      "synthesis_s": 1.065
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Minjun",
+      "characters": [
+        "hodam",
+        "deoksu"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/kitten2mini/time-Minjun-52fd3d421f8f.wav",
+      "rate_hz": 24000,
+      "duration_s": 2.85,
+      "synthesis_s": 0.838
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Minjun",
+      "characters": [
+        "hodam"
+      ],
+      "line_id": "hodam",
+      "label": "캐릭터 대사",
+      "text": "어흥~ 놀라셨슈? 저 수다 떨러 왔어유.",
+      "path": "audio/kitten2mini/hodam-Minjun-9e0a6fdca3aa.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.2,
+      "synthesis_s": 0.913
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Seoyeon",
+      "characters": [
+        "boksil",
+        "boksoon"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/kitten2mini/walk-Seoyeon-3ad3b310fe11.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.3,
+      "synthesis_s": 0.943
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Seoyeon",
+      "characters": [
+        "boksil",
+        "boksoon"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/kitten2mini/comfort-Seoyeon-8c71003bd566.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.55,
+      "synthesis_s": 1.011
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Seoyeon",
+      "characters": [
+        "boksil",
+        "boksoon"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/kitten2mini/time-Seoyeon-a81c3e5b7177.wav",
+      "rate_hz": 24000,
+      "duration_s": 2.475,
+      "synthesis_s": 0.788
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Seoyeon",
+      "characters": [
+        "boksil"
+      ],
+      "line_id": "boksil",
+      "label": "캐릭터 대사",
+      "text": "오셨어요? 오늘 이야기가 궁금해요!",
+      "path": "audio/kitten2mini/boksil-Seoyeon-70bddfcd582f.wav",
+      "rate_hz": 24000,
+      "duration_s": 2.5,
+      "synthesis_s": 0.788
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Jihoon",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/kitten2mini/walk-Jihoon-99a8c5c3a2a6.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.825,
+      "synthesis_s": 1.027
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Jihoon",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/kitten2mini/comfort-Jihoon-3a751aec7949.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.95,
+      "synthesis_s": 1.085
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Jihoon",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/kitten2mini/time-Jihoon-6c32f634ab19.wav",
+      "rate_hz": 24000,
+      "duration_s": 2.925,
+      "synthesis_s": 0.895
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Jihoon",
+      "characters": [
+        "dodam"
+      ],
+      "line_id": "dodam",
+      "label": "캐릭터 대사",
+      "text": "천천히 말씀하셔유. 이야기는 서두를 것 없지유.",
+      "path": "audio/kitten2mini/dodam-Jihoon-55ef340deaa9.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.575,
+      "synthesis_s": 1.043
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Seoyeon",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "boksoon",
+      "label": "캐릭터 대사",
+      "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+      "path": "audio/kitten2mini/boksoon-Seoyeon-ad1043f2b7af.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.2,
+      "synthesis_s": 0.966
+    },
+    {
+      "engine": "kitten2mini",
+      "model": "Kitten TTS 2 Mini",
+      "weights": "INT4",
+      "voice": "Minjun",
+      "characters": [
+        "deoksu"
+      ],
+      "line_id": "deoksu",
+      "label": "캐릭터 대사",
+      "text": "급할 거 있습니꺼. 천천히 말씀해 주이소.",
+      "path": "audio/kitten2mini/deoksu-Minjun-a6eadc7800b3.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.2,
+      "synthesis_s": 0.941
+    },
+    {
+      "engine": "kitten-edith-original",
+      "model": "Kitten · 할머니 원음색",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/kitten-edith-original/walk-Edith-f66dfd95bb34.wav",
+      "rate_hz": 24000,
+      "duration_s": 4.075,
+      "synthesis_s": 1.848
+    },
+    {
+      "engine": "kitten-edith-original",
+      "model": "Kitten · 할머니 원음색",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/kitten-edith-original/comfort-Edith-036fd753f313.wav",
+      "rate_hz": 24000,
+      "duration_s": 4.225,
+      "synthesis_s": 1.007
+    },
+    {
+      "engine": "kitten-edith-original",
+      "model": "Kitten · 할머니 원음색",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/kitten-edith-original/time-Edith-c87989ae93e8.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.125,
+      "synthesis_s": 0.789
+    },
+    {
+      "engine": "kitten-edith-original",
+      "model": "Kitten · 할머니 원음색",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "boksoon",
+      "label": "캐릭터 대사",
+      "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+      "path": "audio/kitten-edith-original/boksoon-Edith-2d9a32c64af9.wav",
+      "rate_hz": 24000,
+      "duration_s": 4.075,
+      "synthesis_s": 0.984
+    },
+    {
+      "engine": "kitten-edith-ko",
+      "model": "Kitten · Edith와 서연 혼합",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "walk",
+      "label": "산책 이야기",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "path": "audio/kitten-edith-ko/walk-Edith-e82257ebcbf7.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.3,
+      "synthesis_s": 1.029
+    },
+    {
+      "engine": "kitten-edith-ko",
+      "model": "Kitten · Edith와 서연 혼합",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "comfort",
+      "label": "말벗의 위로",
+      "text": "그런 날도 있지요. 천천히 말씀하세요. 제가 듣고 있어요.",
+      "path": "audio/kitten-edith-ko/comfort-Edith-037f87e1b321.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.55,
+      "synthesis_s": 0.929
+    },
+    {
+      "engine": "kitten-edith-ko",
+      "model": "Kitten · Edith와 서연 혼합",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "time",
+      "label": "다음 약속",
+      "text": "그럼 내일 오후 두 시에 또 이야기해요.",
+      "path": "audio/kitten-edith-ko/time-Edith-8a26a277d5bb.wav",
+      "rate_hz": 24000,
+      "duration_s": 2.475,
+      "synthesis_s": 0.73
+    },
+    {
+      "engine": "kitten-edith-ko",
+      "model": "Kitten · Edith와 서연 혼합",
+      "weights": "INT4",
+      "voice": "Edith",
+      "characters": [
+        "boksoon"
+      ],
+      "line_id": "boksoon",
+      "label": "캐릭터 대사",
+      "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+      "path": "audio/kitten-edith-ko/boksoon-Edith-ec496a51fa1f.wav",
+      "rate_hz": 24000,
+      "duration_s": 3.2,
+      "synthesis_s": 0.892
+    }
+  ]
+}

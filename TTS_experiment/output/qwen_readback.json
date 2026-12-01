@@ -1,0 +1,29 @@
+{
+  "model": "Nemotron local Korean ASR",
+  "samples": [
+    {
+      "path": "audio/qwen3-voicedesign/walk-boksoon-e928a9abcad4.wav",
+      "transcription": "산책 다녀오셨어요?  오늘은 어디까지 걸으셨어요?",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "qwen3_asr": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?"
+    },
+    {
+      "path": "audio/qwen3-voicedesign/boksoon-boksoon-5c6c3ec51990.wav",
+      "transcription": "이야기 나누면 더 재밌지라 우리 하나씩 꺼내볼까요?",
+      "text": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?",
+      "qwen3_asr": "이야기 나누면 더 재밌지라. 우리 하나씩 꺼내볼까요?"
+    },
+    {
+      "path": "audio/qwen3-voicedesign/walk-deoksu-749411f81d9d.wav",
+      "transcription": "산책 다녀오셨어요.  오늘은 어디까지 걸으셨어요?",
+      "text": "산책 다녀오셨어요? 오늘은 어디까지 걸으셨어요?",
+      "qwen3_asr": "산책 다녀오셨어요. 오늘은 어디까지 걸으셨어요."
+    },
+    {
+      "path": "audio/qwen3-voicedesign/deoksu-deoksu-21a712df9175.wav",
+      "transcription": "급할거 있습니까?  천천히 말씀해주",
+      "text": "급할 거 있습니꺼. 천천히 말씀해 주이소.",
+      "qwen3_asr": "급할 거 있습니까? 천천히 말씀해 주 있어."
+    }
+  ]
+}
