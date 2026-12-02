@@ -38,9 +38,9 @@ const artwork: Region[] = [
 const puppy = { hindLeft: 12, hindRight: 13, chest: 14, frontLeft: 15, frontRight: 16, head: 17, belly: 26, rearPawLeft: 27, rearPawRight: 28 };
 const tiger = { tail: 18, hindLegs: 19, belly: 20, foreleg: 21, paw: 22, pad: 23, head: 24, hindFeet: 25 };
 const arms = {
-  boksoon: { body: 0, shoulder: [-36, -169.5], upper: 34, lower: 30.5, cuffX: -5.5 },
-  deoksu: { body: 4, shoulder: [-30, -191], upper: 40, lower: 39.5, cuffX: -8.5 },
-  dodam: { body: 8, shoulder: [-23, -126.5], upper: 28, lower: 24.5, cuffX: -10 },
+  boksoon: { body: 0, shoulder: [-36, -169.5], upper: 34, lower: 30.5, cuffX: -5.5, palmTurn: 0, edgeWidth: 0.22 },
+  deoksu: { body: 4, shoulder: [-30, -191], upper: 40, lower: 39.5, cuffX: -8.5, palmTurn: 0.21, edgeWidth: 0.42 },
+  dodam: { body: 8, shoulder: [-23, -126.5], upper: 28, lower: 24.5, cuffX: -10, palmTurn: 0.11, edgeWidth: 0.66 },
 };
 export const greetingSeconds = 2.65;
 
@@ -115,25 +115,34 @@ function humanGreeting(friend: keyof typeof arms, t: number): Sprite[] {
   const arm = arms[friend];
   const lift = riseAndSettle(t, 0, 0.55, 1.36, 2.06);
   const swing = Math.sin((t - 0.48) * 10) * lift;
-  const upperAngle = 0.4 * lift;
-  const lowerAngle = 2.77 * lift + 0.13 * swing;
+  const upperAngle = (friend === 'dodam' ? 0.62 : 0.4) * lift;
+  const palmForward = friend !== 'boksoon';
+  const lowerAngle = (palmForward ? 2.91 : 2.77) * lift + 0.13 * swing;
   const elbowX = arm.cuffX * 0.57;
   const elbow = fromJoint(arm.shoulder[0], arm.shoulder[1], elbowX, arm.upper, upperAngle);
   const wrist = fromJoint(elbow[0], elbow[1], arm.cuffX - elbowX, arm.lower, lowerAngle);
   // 손이 옆날을 보일 때 손바닥과 손등을 교체한다. 내려놓은 손과 소매는 반대편 원화와 대칭이다.
   const opening = smooth((lift - 0.16) / 0.42);
   const open = opening >= 0.5;
+  const wristTurn = arm.palmTurn * opening;
+  const palmAngle = wristTurn + 0.10 * swing - Math.PI;
+  const edge = 1 - Math.abs(2 * opening - 1);
+  const turnWidth = 1 - (1 - arm.edgeWidth) * edge;
   const hand: Sprite = {
     tile: arm.body + (open ? 3 : 2), x: wrist[0], y: wrist[1],
-    angle: lowerAngle + (open ? 0.10 * swing - Math.PI : 0),
-    scale: 1 + 0.12 * opening, widthScale: 0.22 + 0.78 * Math.abs(2 * opening - 1),
+    angle: lowerAngle + (open ? palmAngle : 0),
+    scale: 1 + (palmForward ? 0.04 : 0.12) * opening,
+    widthScale: turnWidth,
   };
   const sleeve: Sprite = {
     tile: arm.body + 1, x: arm.shoulder[0], y: arm.shoulder[1], angle: 0,
-    frontSleeve: { elbowX, elbowY: arm.upper, upperAngle, lowerAngle },
+    frontSleeve: {
+      elbowX, elbowY: arm.upper, upperAngle, lowerAngle, cuffX: arm.cuffX,
+      wristTaper: friend === 'dodam' ? 1 - turnWidth * (1 - 0.36 * opening) : 0,
+    },
   };
   const body: Sprite = { tile: arm.body, x: 0, y: 0, angle: 0 };
-  return open ? [hand, sleeve, body] : [sleeve, body, hand];
+  return open && friend !== 'dodam' ? [hand, sleeve, body] : [sleeve, body, hand];
 }
 
 export function greetingMesh(friend: FriendId, seconds: number) {

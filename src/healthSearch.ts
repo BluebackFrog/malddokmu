@@ -39,6 +39,18 @@ function publicSource(annotation: Annotation): ChatSource | undefined {
   return { title: annotation.title?.trim() || url.hostname, url: url.href };
 }
 
+// 근거를 압축하는 과정에서 연구 인원·시간 등의 수치가 사라지거나 새로 생기는지 확인한다.
+export function keepsReportedNumbers(original: string, shorter: string): boolean {
+  function numbers(text: string): Set<string> {
+    // 10명·15분을 15명·10분으로 바꾼 경우도 잡도록 흔한 단위를 수치와 함께 비교한다.
+    const quantities = text.match(/[+−-]?\d+(?:[.,]\d+)*(?:\s*(?:mmHg|mmol|mL|mg|kg|g|L|%|명|분|초|시간|개월|주|일|년|세|회|배))?/g) ?? [];
+    return new Set(quantities.map(quantity => quantity.replace(/\s+/g, '')));
+  }
+  const before = numbers(original);
+  const after = numbers(shorter);
+  return before.size === after.size && [...before].every(number => after.has(number));
+}
+
 export function healthAnswer(output: ModelOutput[]) {
   const unknown = { reply: '공식 자료에서 답을 확인하지 못했어요.', sources: [] };
   if (!output.some(item => item.type === 'web_search_call' && item.status === 'completed')) return unknown;
@@ -68,7 +80,7 @@ export function healthAnswer(output: ModelOutput[]) {
       if (name === cited.title || name === hostname || hostname.endsWith('.' + name) || /^\d+$/.test(name)) return '';
       return name;
     })
-    .replace(/cite[^]*|【\d+(?:[^】]*)】/gu, '')
+    .replace(/cite[^]*|【\d+(?::\d+)?(?:†[^】]*)?】/gu, '')
     .replace(/\(\s*\)|\[\s*\]/g, '')
     .replace(/\s+([.!?])/g, '$1').trim();
   if (unverifiedLink || !reply || reply === unknown.reply || /https?:\/\//i.test(reply)) return unknown;

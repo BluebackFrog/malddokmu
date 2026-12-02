@@ -104,12 +104,12 @@ function gestureAt(cel: number) {
 // 내려놓은 물건은 손에서 방 좌표로 소유권을 넘긴다. 다시 집을 때도 같은 손잡이에서 시작한다.
 const parkedItems: Partial<Record<FriendId, Sprite[]>> = {
   deoksu: [
-    { tile: 9, x: 18, y: -90, angle: -0.04, heightScale: 0.18 },
+    { tile: 9, x: -31, y: -87.3, angle: -0.04, heightScale: 0.18 },
     { tile: 10, x: 44, y: -115, angle: 0 },
   ],
   dodam: [
     { tile: 9, x: 41, y: -34, angle: 1.43, fanOpen: 0.06 },
-    { tile: 10, x: -45, y: -8, angle: 0 },
+    { tile: 10, x: -68.5, y: -4, angle: 0 },
   ],
 };
 export function roomItems(friend: FriendId, held: number) {
@@ -136,23 +136,30 @@ function human(
   dialogue: DialogueMotion,
 ) {
   'worklet';
+  const deoksu = friend === 'deoksu';
   const goblin = friend === 'dodam',
     grandma = friend === 'boksoon';
+  // 3/4 옆모습 원화에서 작아져야 하는 가슴 깊이와 머리 폭을 따로 맞춘다.
+  const trunkWidth = goblin ? 0.78 : grandma ? 0.80 : 0.83;
+  const headWidth = grandma ? 0.91 : 0.81;
   const gait = state.gait;
   const walk = Math.sin(tau * gait) * gaitWeight;
   const active = state.cel >= 16;
   const actionCel = active ? state.cel : state.nextCel;
-  const second = isSecondActivity(actionCel);
+  // 집거나 내려놓는 중간 자세에서도 손에 든 소품의 동작을 끝까지 유지한다.
+  const second = state.item >= 0 ? state.item === 10 : isSecondActivity(actionCel);
   const activityAmount =
     active && state.nextCel >= 16 ? 1 : active ? 1 - state.blend : state.nextCel >= 16 ? state.blend : 0;
-  const reading = friend === 'deoksu' && !second ? activityAmount : 0;
-  const watering = friend === 'deoksu' && second ? activityAmount : 0;
+  const reading = deoksu && !second ? activityAmount : 0;
+  const watering = deoksu && second ? activityAmount : 0;
   const breath = Math.sin(seconds * 1.6) * (grandma ? 1 - sit : 1);
   // 먼저 상체로 균형을 잡고, 엉덩이가 뒤로 빠져 걸상에 닿은 뒤 상체를 세운다.
   const fold = Math.sin(Math.PI * sit);
   const shelfReach =
     state.item >= 0 ? smooth(state.pickupTime / 360) * (1 - smooth((state.pickupTime - 580) / 540)) : 0;
-  const shelfLean = goblin && second ? -0.26 : 0.43;
+  let shelfLean = 0.43;
+  if (goblin && second) shelfLean = -0.26;
+  if (deoksu && !second) shelfLean = 0.25;
   const lean =
     0.025 +
     shelfLean * shelfReach +
@@ -181,8 +188,9 @@ function human(
       (goblin ? (second ? 3 : 0) : 10) * shelfReach,
   ];
   const plan = floorPlans[friend];
-  // 덕수의 골반은 재킷 등판 아래에 있다. 양방향 모두 발목의 디딤선도 같은 만큼 뒤로 옮긴다.
-  const legOrigin = friend === 'deoksu' ? -14 : 0;
+  // 덕수의 발은 뒤쪽 디딤선에 둔다. 허벅지 윗선은 좁아진 재킷 자락 안으로 넣는다.
+  const legOrigin = deoksu ? -14 : 0;
+  const hipOrigin = deoksu ? -8 : 0;
   const footLift = grandma ? 7 : (goblin ? 13 : 9);
   const leftStride = footstep(friend, state, 0, footLift);
   const rightStride = footstep(friend, state, 1, footLift);
@@ -201,7 +209,7 @@ function human(
   const farAnkle = ankleAt(rightStride, true);
   for (const far of [false, true]) {
     const ankle = far ? farAnkle : nearAnkle;
-    const dx = ankle[0] - hip[0] - legOrigin - (far ? 8 : -5);
+    const dx = ankle[0] - hip[0] - hipOrigin - (far ? 8 : -5);
     const height = Math.sqrt(Math.max(0, (thigh + shin - 1.3) ** 2 - dx * dx));
     hip[1] = Math.max(hip[1], ankle[1] + 2 - height);
   }
@@ -209,18 +217,19 @@ function human(
   // 옆모습에서는 가까운 어깨가 재킷의 등 쪽, 먼 어깨가 좁게 보이는 앞섶 아래에 온다.
   let nearShoulderX = goblin ? -26 : -29;
   let farShoulderX = goblin ? 17 : 23;
-  if (friend === 'deoksu') {
+  if (deoksu) {
     // 옆모습 재킷의 솔기에 양쪽 소매를 맞춘다.
     nearShoulderX = -21;
     farShoulderX = 12;
   }
-  const shoulder = offset(neck, nearShoulderX, goblin ? 19 : 23, lean);
+  const shoulder = offset(neck, nearShoulderX * trunkWidth, goblin ? 19 : 23, lean);
   function leg(far: boolean) {
     'worklet';
     const stride = far ? rightStride : leftStride;
-    const base = offset(hip, legOrigin + (far ? 8 : -5), -2);
+    const base = offset(hip, hipOrigin + (far ? 8 : -5), -2);
     const ankle = far ? farAnkle : nearAnkle;
     const leg = chain(base, ankle, thigh, shin, 1, far ? 34 : 33);
+    leg.skin.widthScale = goblin ? 0.86 : 0.90;
     if (goblin && sit > 0) {
       // 바닥에 앉을 때 두 무릎은 바깥으로 열고 발목은 몸 안쪽에 포갠다.
       const tuck = smooth(sit);
@@ -254,30 +263,30 @@ function human(
     mix(resting[0], lap[0], lapWeight) + walk * 18,
     mix(resting[1], lap[1], lapWeight) - 3 * Math.abs(walk) - 12 * reachToLap,
   ];
+  const liftOff = state.item >= 0 ? smooth((state.pickupTime - 460) / 500) : 0;
   let item = -1,
     itemAngle = 0,
     itemScale = 1;
   if (state.item >= 0) {
     const rest = parkedItems[friend]![state.item - 9];
     const reach = smooth(state.pickupTime / 460);
-    const lift = smooth((state.pickupTime - 460) / 500);
     let working: Point;
     if (goblin) {
-      working = [second ? 20 : 26 - 8 * gesture, neck[1] + (second ? 35 : 29) - gesture * (second ? 10 : 19)];
+      working = [second ? 0 : 24 - 8 * gesture, neck[1] + (second ? 35 : 29) - gesture * (second ? 10 : 19)];
       itemAngle = second ? -0.08 * gesture : -0.8 + 0.36 * gesture + 0.18 * Math.sin(seconds * 4) * gesture;
     } else {
       working = [
-        second ? 40 + gesture * 5 : 23 + 3 * gesture,
+        second ? 40 + gesture * 5 : 3 + 3 * gesture,
         second ? hip[1] + 9 + gesture * 6 : neck[1] + 55 - gesture * 12,
       ];
       itemAngle = second ? 0.62 * gesture : -0.05 + 0.065 * gesture;
     }
     grip = [
-      mix(mix(grip[0], rest.x, reach), working[0], lift),
-      mix(mix(grip[1], rest.y, reach), working[1], lift),
+      mix(mix(grip[0], rest.x, reach), working[0], liftOff),
+      mix(mix(grip[1], rest.y, reach), working[1], liftOff),
     ];
     if (state.pickupTime >= 460) item = state.item;
-    itemAngle = mix(rest.angle, itemAngle, lift);
+    itemAngle = mix(rest.angle, itemAngle, liftOff);
   } else {
     const raised = dialogue.apple;
     grip = [
@@ -289,14 +298,14 @@ function human(
       itemScale = dialogue.apple;
     }
   }
-  const farShoulder = offset(neck, farShoulderX, goblin ? 15 : 20, lean);
+  const farShoulder = offset(neck, farShoulderX * trunkWidth, goblin ? 15 : 20, lean);
+  const farKnee = farLeg[0].limb!.joint;
   const farWrist: Point = [
-    mix(farShoulder[0] + 4 - walk * 15, hip[0] + 34, sit),
-    mix(farShoulder[1] + armA + armB - 7, hip[1] - 13, sit),
+    mix(farShoulder[0] + 4 - walk * 15, goblin ? farKnee[0] + 4 : hip[0] + 34, sit),
+    mix(farShoulder[1] + armA + armB - 7, hip[1] + (goblin ? 8 : -13), sit),
   ];
   if (grandma) {
     const farRest = offset(farShoulder, 0, armA + armB - 5);
-    const farKnee = farLeg[0].limb!.joint;
     // 손을 옆구리 가까이로 들어 올린 뒤 위에서 허벅지로 내려놓는다.
     farWrist[0] = mix(farRest[0], farKnee[0] - 12, lapWeight) - 17 * reachToLap;
     farWrist[1] = mix(farRest[1], farKnee[1] - 16, lapWeight) - 55 * reachToLap;
@@ -311,12 +320,13 @@ function human(
     reading * 0.2 +
     watering * 0.21 -
     0.04 * dialogue.relax;
-  if (reading || (goblin && active && second)) {
+  const twoHanded = state.item >= 0 && ((deoksu && !second) || (goblin && second));
+  const support = twoHanded ? liftOff : 0;
+  if (twoHanded) {
     // 펼친 신문과 종이배를 양손으로 받친다.
-    const span = reading ? 42 : 23;
-    const hold = smooth((state.pickupTime - 460) / 500);
-    farWrist[0] = mix(farWrist[0], grip[0] - span, hold);
-    farWrist[1] = mix(farWrist[1], grip[1] - 5, hold);
+    const edge = offset(grip, goblin ? 26 : 55, goblin ? 0 : -1, itemAngle);
+    farWrist[0] = mix(farWrist[0], edge[0], support);
+    farWrist[1] = mix(farWrist[1], edge[1], support);
   } else if (watering) {
     farWrist[0] = mix(farWrist[0], hip[0] + 19, watering);
     farWrist[1] = mix(farWrist[1], hip[1] + 20, watering);
@@ -342,8 +352,18 @@ function human(
   const carrying = item >= 0;
   // 손에 든 물건의 손잡이는 손바닥 안쪽에 놓는다.
   const handAngle = carrying ? -0.7 : -0.07;
-  const wrist = offset(grip, -3, -5, handAngle);
-  const nearArm = chain(shoulder, wrist, armA, armB, -1, 31);
+  // 주먹 원화는 손목에서 손가락까지 옆으로 그려져 있다. 손가락이 손잡이에 닿도록 길이를 포함해 푼다.
+  const grasp = grandma ? 0 : state.item >= 0 ? smooth(state.pickupTime / 320) : dialogue.apple;
+  const palmLength = 7.5 * grasp;
+  const wrist = offset(grip, -3 * (1 - grasp), -5 * (1 - grasp), handAngle);
+  // 종이를 가슴 앞으로 당길 때 전완 일부가 화면 안쪽을 향한다.
+  const forearmDepth = reading * support;
+  const nearArm = chain(shoulder, wrist, armA, armB * (1 - 0.25 * forearmDepth) + palmLength, -1, 31);
+  if (palmLength > 0) {
+    nearArm.end = offset(nearArm.end, 0, -palmLength, nearArm.forearmAngle);
+    nearArm.skin.limb!.end = nearArm.end;
+    nearArm.skin.limb!.lower = armB;
+  }
   swingWalkingArm(nearArm, -nearFootLead, standing * (1 - dialogue.apple));
   const lift = kneePatLift(state);
   const patAngle = -0.28 * lift;
@@ -363,25 +383,46 @@ function human(
   }
   const freeWrist = nearArm.forearmAngle + mix(0.04, 0.23, lapWeight);
   const wristAngle = carrying ? nearArm.forearmAngle : freeWrist + patAngle;
-  const actualGrip = offset(nearArm.end, 3, 5, wristAngle);
-  const trunk = piece(1, hip, lean);
+  const actualGrip = offset(nearArm.end, 3 * (1 - grasp), mix(5, 7.5, grasp), wristAngle);
+  const trunk = { ...piece(1, hip, lean), widthScale: trunkWidth };
+  const head = { ...piece(0, headAt, headAngle), widthScale: headWidth };
   // 물을 주거나 종이배를 받칠 때 팔꿈치가 옮겨지므로 마지막 전완 방향에서 손목을 정한다.
   const farElbow = farArm.skin.limb!.joint;
   const rearWrist = Math.atan2(farElbow[0] - farArm.end[0], farArm.end[1] - farElbow[1]);
-  const rearHand = piece(13, farArm.end, rearWrist + mix(0.04, 0.25, lapWeight));
+  const bracingEdge = carrying && support > 0.5;
+  if (support > 0) {
+    farArm.end = offset(farArm.end, 0, -7.5 * support, rearWrist);
+    farArm.skin.limb!.end = farArm.end;
+  }
+  const rearHand = piece(bracingEdge ? 17 : 13, farArm.end, rearWrist);
+  if (bracingEdge) {
+    rearHand.angle -= Math.PI / 2;
+    rearHand.widthScale = -1;
+  } else {
+    rearHand.angle += mix(0.04, goblin ? 0 : 0.25, lapWeight);
+    rearHand.fingerBend = grandma ? mix(0.26, 0.48, lapWeight) : 0.18;
+    if (!grandma) rearHand.widthScale = 0.85;
+  }
   const folded = goblin ? smooth((sit - 0.52) / 0.48) : 0;
   const parked = state.item >= 0 ? parkedItems[friend]![state.item - 9] : undefined;
-  const thickness = mix(parked?.heightScale ?? 1, 1, smooth((state.pickupTime - 460) / 500));
+  const thickness = mix(parked?.heightScale ?? 1, 1, liftOff);
+  // 가구에서 손으로 넘어가는 프레임에는 소품 중심이 같은 위치에 있어야 한다.
+  const heldAt: Point = parked
+    ? [mix(grip[0], actualGrip[0], liftOff), mix(grip[1], actualGrip[1], liftOff)]
+    : actualGrip;
   const itemSprite: Sprite = {
-    ...piece(item >= 0 ? item : 24, actualGrip, itemAngle),
+    ...piece(item >= 0 ? item : 24, heldAt, itemAngle),
     scale: itemScale,
     heightScale: thickness,
   };
   if (goblin && item === 9)
-    itemSprite.fanOpen = mix(0.06, 0.65 + 0.34 * gesture, smooth((state.pickupTime - 460) / 500));
+    itemSprite.fanOpen = mix(0.06, 0.65 + 0.34 * gesture, liftOff);
   const hand = piece(carrying ? 8 : 4, nearArm.end, wristAngle);
-  rearHand.fingerBend = mix(0.26, 0.48, lapWeight);
-  if (!carrying) hand.fingerBend = mix(0.32, 0.58, lapWeight);
+  if (carrying && !grandma) hand.angle += Math.PI / 2;
+  if (!carrying) {
+    hand.fingerBend = grandma ? mix(0.32, 0.58, lapWeight) : 0.17;
+    if (!grandma) hand.widthScale = 0.95;
+  }
   if (grandma) {
     // 앞뒤를 바꿀 때도 소매가 손목을 덮고, 먼팔은 가까운 허벅지와 조끼 뒤를 지난다.
     const nearHand = carrying ? [itemSprite, hand] : [hand];
@@ -392,23 +433,27 @@ function human(
       hand: actualGrip, objectAngle: itemAngle, held: item,
       pieces: [
         ...farSide, ...nearLeg,
-        trunk, piece(0, headAt, headAngle), ...nearHand, nearArm.skin,
+        trunk, head, ...nearHand, nearArm.skin,
       ],
     };
   }
-  const paper = reading > 0 && item === 9;
-  const frontHands: Sprite[] = [];
-  if (carrying) frontHands.push(itemSprite);
-  if (paper) frontHands.push(rearHand);
-  frontHands.push(hand, nearArm.skin);
+  const frontHands: Sprite[] = [hand, nearArm.skin];
   const legs = [...farLeg, ...nearLeg];
-  if (goblin) legs.push({ ...piece(39, hip), scale: folded });
-  const back = paper ? [...legs, farArm.skin] : [rearHand, farArm.skin, ...legs];
+  if (goblin) legs.push({ ...piece(39, hip), scale: folded, widthScale: 0.94 });
+  const back = [rearHand, farArm.skin, ...legs];
+  if (carrying && twoHanded) {
+    frontHands.push(itemSprite);
+    const gripThumb = goblin ? 'dodam' : 'deoksu';
+    if (bracingEdge) frontHands.push({ ...rearHand, gripThumb });
+    frontHands.push({ ...hand, gripThumb });
+  } else if (carrying) {
+    frontHands.unshift(itemSprite);
+  }
   return {
     hand: actualGrip,
     pieces: [
       ...back,
-      trunk, piece(0, neck, headAngle),
+      trunk, head,
       ...frontHands,
     ],
     objectAngle: itemAngle,

@@ -13,13 +13,23 @@ export type Sprite = {
   widthScale?: number;
   fanOpen?: number;
   fingerBend?: number;
-  frontSleeve?: { elbowX: number; elbowY: number; upperAngle: number; lowerAngle: number };
+  gripThumb?: 'deoksu' | 'dodam';
+  frontSleeve?: {
+    elbowX: number; elbowY: number; upperAngle: number; lowerAngle: number;
+    cuffX: number; wristTaper: number;
+  };
   pawSkin?: { points: Point[]; roll: number; foreleg: boolean };
   limb?: { joint: Point; end: Point; upper: number; lower: number; bendRadius?: number; hock?: Point; pastern?: number };
 };
 
 // 손 그림 높이에 대한 손목, 손가락 뿌리, 가운데 마디, 끝의 위치와 굽힘 비율.
 const fingerJoints: Point[] = [[0, 0], [0.50, 0], [0.73, 0.55], [1, 1]];
+
+// 소품 앞에 보이는 엄지의 윤곽. 주먹 원화 안에서 왼쪽부터 [x, 윗선, 아랫선]을 짚는다.
+const gripThumbs: Record<'deoksu' | 'dodam', [number, number, number][]> = {
+  deoksu: [[7, 3, 14], [13, 2, 18], [18, 0, 17], [22, 0, 12], [26, 3, 15], [31, 7, 18], [34, 10, 16], [35, 13, 14]],
+  dodam: [[11, 9, 19], [15, 5, 21], [20, 3, 21], [23, 4, 17], [27, 6, 18], [30, 10, 16], [31, 12, 14]],
+};
 
 // 원화에서 어깨/골반, 팔꿈치/무릎, 발목 관절, 발바닥으로 이어지는 위치.
 const puppyForeleg: Point[] = [[37, 22], [34, 59], [43, 100], [39, 124]];
@@ -44,11 +54,26 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
       const a = vertices.length - 4;
       if (a >= start) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
+    if (part.gripThumb) {
+      // 손과 소매를 먼저 그리고 종이를 올린 뒤, 같은 손의 엄지만 같은 위치에 다시 그린다.
+      const c = 0.5 * Math.cos(part.angle), s = 0.5 * Math.sin(part.angle);
+      for (const [x, top, bottom] of gripThumbs[part.gripThumb]) {
+        const dx = (x - px) * (part.widthScale ?? 1);
+        for (const y of [top, bottom]) {
+          const dy = y - py;
+          vertices.push({ x: part.x + c * dx - s * dy, y: part.y + s * dx + c * dy });
+          textures.push({ x: u + x, y: v + y });
+        }
+        const a = vertices.length - 4;
+        if (a >= start) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      continue;
+    }
     if (part.frontSleeve) {
       // 원래 옷의 어깨선은 몸통에 고정한다. 팔을 들어도 깃과 겨드랑이 위로 소매 끝이 돌출되지 않는다.
-      const { elbowX, elbowY, upperAngle, lowerAngle } = part.frontSleeve;
+      const { elbowX, elbowY, upperAngle, lowerAngle, cuffX, wristTaper } = part.frontSleeve;
       const rows = 32;
-      const radius = 12;
+      const radius = 12 + 13 * wristTaper;
       const sinL = Math.sin(lowerAngle), cosL = Math.cos(lowerAngle);
       for (let i = 0; i <= rows; i++) {
         const texY = h * i / rows;
@@ -64,9 +89,13 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
         const outgoing = Math.max(0, dy - radius) + radius * t ** 2;
         const angle = Math.atan2((1 - t) * sinU + t * sinL, (1 - t) * cosU + t * cosL);
         const cos = Math.cos(angle), sin = Math.sin(angle);
-        row(part.x + ex - incoming * sinU - outgoing * sinL - elbowX * cos,
-          part.y + ey + incoming * cosU + outgoing * cosL - elbowX * sin,
-          0.5 * cos, 0.5 * sin, texY);
+        // 도담이의 맨팔이 돌아가면 손목도 좁아진다. 회전 중심을 소매 끝에 두어 손바닥과 잇는다.
+        const wristProgress = smooth((texY / h - 0.72) / 0.26);
+        const taper = wristTaper * wristProgress;
+        const center = cuffX * taper - elbowX;
+        row(part.x + ex - incoming * sinU - outgoing * sinL + center * cos,
+          part.y + ey + incoming * cosU + outgoing * cosL + center * sin,
+          0.5 * (1 - taper) * cos, 0.5 * (1 - taper) * sin, texY);
       }
       continue;
     }
@@ -137,6 +166,7 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
     }
     if (part.fingerBend !== undefined) {
       // 손목과 손바닥은 소매를 따라가고, 손가락 마디에서만 가볍게 굽힌다.
+      const halfWidth = (part.widthScale ?? 0.78) * 0.5;
       let y = 0;
       let x = part.x + 0.5 * py * Math.sin(part.angle);
       let centerY = part.y - 0.5 * py * Math.cos(part.angle);
@@ -149,7 +179,7 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
         x -= length * Math.sin(direction);
         centerY += length * Math.cos(direction);
         // 옆에서 보는 손바닥의 폭을 줄이고, 손목과 소매의 중심은 일치시킨다.
-        row(x, centerY, 0.39 * Math.cos(next), 0.39 * Math.sin(next), endY);
+        row(x, centerY, halfWidth * Math.cos(next), halfWidth * Math.sin(next), endY);
         y = endY;
         angle = next;
       }
@@ -179,7 +209,8 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
     function skinRow(x: number, y: number, dx: number, dy: number, depth: number) {
       'worklet';
       const norm = Math.max(0.001, Math.hypot(dx, dy));
-      row(x, y, dy / (2 * norm), -dx / (2 * norm), Math.max(0, Math.min(h, py + 2 * depth)));
+      const halfWidth = (part.widthScale ?? 1) * 0.5;
+      row(x, y, halfWidth * dy / norm, -halfWidth * dx / norm, Math.max(0, Math.min(h, py + 2 * depth)));
     }
     let depth = 0;
     for (let i = 0; i < lengths.length; i++) {

@@ -44,12 +44,14 @@ const source = Skia.RuntimeEffect.Make(`
     if (action.x != 5.0) return half4(0);
     float t = min(action.y, 1.0);
     float after = max(0.0, action.y - 1.0);
-    float2 palm = after > 0.0 ? float2(84,-84) : hand;
-    float2 center = mix(float2(115,-308), palm, t);
-    center.x += sin(t * 11.0) * (1.0-t)*15.0 + 25.0 * after;
-    center.y += 86.0 * after;
+    // 잎이 출발하는 곳은 호담이의 실제 발끝이다. 앞발을 내리면 잎이 바닥 쪽으로 떨어진다.
+    float2 center = mix(float2(115,-308), hand, t);
+    center.x += sin(t * 11.0) * (1.0-t)*15.0;
+    center = mix(center, float2(109,-5), after);
+    center.x += 6.0 * sin(after * 6.283);
     float angle = (1.0-t)*sin(t*11.0) + after;
-    return prop(6.0, unrotate(p, center, angle), center - float2(12,11), float2(24,22));
+    half4 leaf = prop(6.0, unrotate(p, center, angle), center - float2(12,11), float2(24,22));
+    return leaf * (1.0 - smoothstep(0.80, 1.0, after));
   }
   half4 main(float2 screen) {
     float2 p = screen;
