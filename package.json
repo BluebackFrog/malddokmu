@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/react-native-skia": "2.14.0",
-    "expo": "~58.0.26",
-    "expo-image": "~58.0.18",
+    "expo": "~58.1.0",
+    "expo-image": "~58.0.19",
+    "expo-intent-launcher": "~58.0.3",
     "expo-speech": "~58.0.4",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
@@ -24,8 +26,13 @@
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
+    "android:model": "node tools/start-android-model.cjs",
+    "model:setup": "node tools/local-model/setup.mjs",
+    "model:start": "node tools/local-model/server.mjs",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "lint": "expo lint",
+    "test": "node --test tests/*.test.cjs"
   },
   "private": true
 }
