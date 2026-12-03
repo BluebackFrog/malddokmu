@@ -36,6 +36,8 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
+- 사용자가 다른 브랜치를 명시적으로 지정하지 않으면 작업, 실행, 커밋, 푸시는 모두 `main`에서 한다. 새 브랜치를 만들지 않는다. 작업 전에 현재 브랜치와 작업 폴더가 `main`에 연결되어 있는지 확인한다.
+
 - Write all Git commit messages in English, including the subject and any body.
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.

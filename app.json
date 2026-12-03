@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.malddokmu.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +25,18 @@
     },
     "plugins": [
       "expo-image",
-      "expo-router"
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#fffcf7",
+          "image": "./assets/brand-launch.png",
+          "imageWidth": 216,
+          "android": {
+            "imageWidth": 184
+          }
+        }
+      ]
     ],
     "scheme": "malddokmu"
   }

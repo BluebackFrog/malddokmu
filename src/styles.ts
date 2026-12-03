@@ -58,7 +58,6 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.green, borderColor: '#bed0af', borderWidth: 3, gap: 5,
   },
   wideMic: { width: '100%', minHeight: 54, borderRadius: 16, flexDirection: 'row' },
-  micActive: { backgroundColor: '#35533b', borderColor: '#93aa78' },
   micLabel: { color: '#fff', fontWeight: '600', fontSize: 14, textAlign: 'center' },
   keyboardButton: {
     alignSelf: 'center', minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
@@ -69,6 +68,10 @@ export const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
   composerOverlay: { justifyContent: 'center', paddingHorizontal: 16 },
   composer: { borderRadius: 24, paddingBottom: 16 },
+  dockActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  sentToggle: { minHeight: 48, gap: 6, flexDirection: 'row', alignItems: 'center' },
+  characterCount: { color: colors.green, fontSize: 15, marginTop: 4, textAlign: 'right' },
+  composeActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8, marginTop: 10 },
   composerScroll: { flexGrow: 0, flexShrink: 1 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(25,35,27,0.42)' },
   sheet: {
@@ -91,7 +94,7 @@ export const styles = StyleSheet.create({
     minHeight: 88, maxHeight: 148, padding: 12, borderWidth: 1, borderColor: '#8d9e76',
     borderRadius: 12, fontSize: 20, color: colors.ink, backgroundColor: '#fff', textAlignVertical: 'top',
   },
-  submit: { backgroundColor: colors.green, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, marginTop: 10 },
+  submit: { flexGrow: 1, paddingHorizontal: 12, backgroundColor: colors.green, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   submitLabel: { color: '#fff', fontSize: 18, fontWeight: '600' },
   disabled: { backgroundColor: '#737c6e' },
 });

@@ -548,11 +548,17 @@ function animal(
     if (front) {
       paw[0] += nap * (far ? 21 : 29) + sniff * 5;
       if (lift > 0) {
-        const cheek = offset(neck, 21, -14, nod);
-        const reachX = catchLeaf > 0 ? 78 : cheek[0];
-        const reachY = catchLeaf > 0 ? -78 : cheek[1];
-        paw[0] = mix(paw[0], reachX, lift);
-        paw[1] = mix(paw[1], reachY, lift);
+        let target: Point;
+        if (dog) {
+          // 사과를 든 앞발이 얼굴 뒤로 숨지 않도록 턱 아래로 가져온다.
+          target = offset(neck, 36, 21, nod);
+        } else if (catchLeaf > 0) {
+          target = [78, -78];
+        } else {
+          target = offset(neck, 21, -14, nod);
+        }
+        paw[0] = mix(paw[0], target[0], lift);
+        paw[1] = mix(paw[1], target[1], lift);
       }
     } else {
       paw[0] += 9 * sit + nap * 10;

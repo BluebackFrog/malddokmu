@@ -1,0 +1,98 @@
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const test = require('node:test');
+const { runInNewContext } = require('node:vm');
+const ts = require('typescript');
+
+const archiveKey = 'malddokmu.conversations.v2';
+const legacyKey = 'malddokmu.conversations.v1';
+const preferred = 'malddokmu.preferredFriend';
+
+function moduleFrom(path, dependencies = {}) {
+  const filename = require.resolve(path);
+  const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  runInNewContext(outputText, { exports, require(name) {
+    if (!Object.hasOwn(dependencies, name)) throw new Error('Unexpected dependency: ' + name);
+    return dependencies[name];
+  } }, { filename });
+  return exports;
+}
+
+const health = moduleFrom('../src/healthEducation.ts');
+const profiles = moduleFrom('../src/companionProfiles.ts');
+function open(rows) {
+  const storage = { getItem: async key => rows.get(key) ?? null, setItem: async (key, value) => { rows.set(key, value); } };
+  return moduleFrom('../src/conversationStorage.ts', {
+    '@react-native-async-storage/async-storage': { __esModule: true, default: storage },
+    './companionProfiles': profiles, './healthEducation': health,
+  });
+}
+
+function exchange(id, reply = `답변 ${id}`) {
+  return { id: String(id), sent: `질문 ${id}`, reply };
+}
+
+test('선택한 친구와 실제 문답만 복원하고, 새 앱에서 시작한 뒤에도 v1의 건강 출처를 유지한다', async () => {
+  const rows = new Map([[preferred, 'boksoon']]);
+  const storage = open(rows);
+  assert.equal((await storage.loadConversation()).friend, 'boksoon');
+  const fact = health.healthFact('손은 언제 씻으면 좋아요?', '');
+  const chats = { 'deoksu/건강정보': {
+    turn: { topic: '건강정보', text: '진행 중이던 화면' }, source: 'device',
+    exchanges: [{ sent: '손을 언제 씻어요?', reply: fact.text, useAsContext: false },
+      { sent: '물을 왜 마시죠?', reply: '답변', useAsContext: false, healthSource: 'water' },
+      { sent: '그다음에는요?', reply: fact.text + '!', useAsContext: false }],
+  } };
+  const legacy = JSON.stringify({ friend: 'deoksu', topics: { deoksu: '건강정보' }, chats });
+  rows.set(legacyKey, legacy);
+  const migrated = await storage.loadConversation();
+  assert.deepEqual(Object.keys(migrated).sort(), ['chats', 'friend']);
+  assert.equal(migrated.friend, 'deoksu');
+  const entries = migrated.chats['deoksu/건강정보'];
+  assert.equal(entries.length, 3);
+  assert.equal(entries[0].healthSource, fact.healthSource);
+  assert.equal(entries[1].healthSource, 'water');
+  assert.equal(entries[2].healthSource, undefined);
+  await storage.savePreferredFriend('boksil');
+  const reopened = await open(rows).loadConversation();
+  assert.equal(reopened.friend, 'boksil');
+  assert.equal(reopened.chats['deoksu/건강정보'][0].id, entries[0].id);
+  assert.equal(rows.get(legacyKey), legacy);
+});
+
+test('동시 저장, 같은 기록 갱신, 친구 변경은 순서대로 적용하고 친구·주제마다 최근 30개만 보존한다', async () => {
+  const rows = new Map();
+  const storage = open(rows);
+  const tasks = Array.from({ length: 31 }, (_, index) => storage.saveExchange('hodam', '말동무', exchange(index)));
+  const sources = [{ title: '질병관리청', url: 'https://kdca.go.kr/' }];
+  tasks.push(storage.savePreferredFriend('boksil'), storage.saveExchange('hodam', '건강정보', { ...exchange('cloud'), sources }),
+    storage.saveExchange('boksil', '말동무', exchange(30)), storage.saveExchange('hodam', '말동무', exchange(30, '바뀐 답변')));
+  const afterWrites = storage.loadConversation();
+  await Promise.all(tasks);
+  const archive = await afterWrites;
+  assert.equal(archive.friend, 'boksil');
+  assert.equal(archive.chats['hodam/말동무'].length, 30);
+  assert.equal(archive.chats['hodam/말동무'][0].id, '1');
+  assert.equal(archive.chats['hodam/말동무'][29].reply, '바뀐 답변');
+  assert.equal(archive.chats['boksil/말동무'][0].reply, '답변 30');
+  assert.deepEqual(JSON.parse(JSON.stringify(archive.chats['hodam/건강정보'][0].sources)), sources);
+  assert.deepEqual(JSON.stringify(await open(rows).loadConversation()), JSON.stringify(archive));
+});
+
+test('깨진 기기 기록은 읽기·추가·친구 변경으로 덮어쓰지 않으며 수정된 뒤에는 다시 저장할 수 있다', async () => {
+  for (const [key, broken] of [[legacyKey, '{"friend":"boksoon","topics":{},"chats":{}}'], [archiveKey, 'bad-json'],
+    [archiveKey, JSON.stringify({ friend: 'boksil', chats: { 'boksil/건강정보': [{ ...exchange(1), sources: [{}] }] } })]]) {
+    const rows = new Map([[key, broken]]);
+    const storage = open(rows);
+    await assert.rejects(storage.loadConversation());
+    await assert.rejects(storage.saveExchange('boksil', '말동무', exchange(1)));
+    await assert.rejects(storage.savePreferredFriend('boksil'));
+    assert.deepEqual([...rows], [[key, broken]]);
+    rows.delete(key);
+    const saved = await storage.saveExchange('boksil', '말동무', exchange(2));
+    assert.equal(saved.chats['boksil/말동무'][0].id, '2');
+  }
+});

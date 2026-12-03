@@ -1,3 +1,4 @@
+import { countGraphemes } from 'unicode-segmenter/grapheme';
 import type { FriendId, Topic } from './conversation';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -17,7 +18,7 @@ export type ChatAnswer = { reply: string; sources?: ChatSource[] };
 
 // 말풍선과 입력 길이를 같은 기준으로 센다. 일반 이모지도 한 글자다.
 export function chatTextLength(text: string): number {
-  return Array.from(text).length;
+  return countGraphemes(text);
 }
 
 export class ChatServiceError extends Error {}
