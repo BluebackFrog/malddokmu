@@ -11,7 +11,7 @@ import {
   useImage,
   type SkImage,
 } from '@shopify/react-native-skia';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, AppState, PixelRatio, StyleSheet, View } from 'react-native';
 import {
   useDerivedValue,
@@ -25,7 +25,8 @@ import {
 import { stages } from './characterMotion';
 import { greetingMesh, greetingSeconds } from './greetingMotion';
 import { companionFrame, roomItems } from './companionRig';
-import { roomShader } from './characterShader';
+import { eyelidShader, outlineShader, roomShader } from './characterShader';
+import { eyeUniforms } from './profileArtwork';
 import { paintRig } from './rigMesh';
 import { friends, type FriendId, type Turn } from './conversation';
 import {
@@ -76,14 +77,22 @@ const roomIds: Record<FriendId, number> = { boksoon: 1, deoksu: 2, boksil: 3, ho
 const sampling = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
 type MeshProps = { mesh: DerivedValue<ReturnType<typeof paintRig>>; image: SkImage | DerivedValue<SkImage | null> };
 
-function RigDrawing({ mesh, image }: MeshProps) {
+function RigDrawing({ mesh, image, eyes }: MeshProps & { eyes?: DerivedValue<ReturnType<typeof eyeUniforms> & { closed: number }> }) {
   const vertices = useDerivedValue(() => mesh.get().vertices);
   const textures = useDerivedValue(() => mesh.get().textures);
   const indices = useDerivedValue(() => mesh.get().indices);
+  const texture = <ImageShader image={image} sampling={sampling} />;
   return (
-    <Vertices mode="triangles" vertices={vertices} textures={textures} indices={indices}>
-      <ImageShader image={image} sampling={sampling} />
-    </Vertices>
+    <>
+      {eyes && (
+        <Vertices mode="triangles" vertices={vertices} textures={textures} indices={indices}>
+          <Shader source={outlineShader}>{texture}</Shader>
+        </Vertices>
+      )}
+      <Vertices mode="triangles" vertices={vertices} textures={textures} indices={indices}>
+        {eyes ? <Shader source={eyelidShader} uniforms={eyes}>{texture}</Shader> : texture}
+      </Vertices>
+    </>
   );
 }
 
@@ -195,6 +204,8 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
     return greetingMesh(friend, t);
   });
   const actorImage = useDerivedValue(() => front.get() ? greetingImage : dailyImage);
+  const eyeShape = useMemo(() => eyeUniforms(friend), [friend]);
+  const eyes = useDerivedValue(() => ({ ...eyeShape, closed: front.get() ? 0 : frame.get().rig.blink }));
   const hasItems = friend === 'deoksu' || friend === 'dodam';
   const objects = useDerivedValue(() => {
     const { rig } = frame.get();
@@ -254,7 +265,7 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
               </Group>
             )}
             <Group transform={actorPlacement}>
-              <RigDrawing mesh={actorMesh} image={actorImage} />
+              <RigDrawing mesh={actorMesh} image={actorImage} eyes={eyes} />
             </Group>
             {(friend === 'hodam' || friend === 'deoksu') && (
               <Rect x={0} y={0} width={stageWidth} height={stageHeight}>

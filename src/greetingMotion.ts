@@ -88,24 +88,28 @@ function tigerGreeting(t: number): Sprite[] {
   const wave = riseAndSettle(t, 0.84, 1.01, 1.55, 1.79) * Math.sin((t - 0.92) * 13);
   const chest = -32 * rise;
   // 뒷발 바닥은 고정한다. 양 어깨가 가슴과 함께 올라간 뒤 안쪽 발목만 좌우로 흔든다.
-  const farAngle = 2.83 * pawUp;
-  const nearAngle = -0.49 * rise;
-  const length = 1 - 0.23 * rise;
-  const farWrist = fromJoint(-28, -56.5 + chest, 15, 39.5 * length, farAngle);
-  const nearWrist = fromJoint(28, -56.5 + chest, -15, 39.5 * length, nearAngle);
+  const farAngle = 3.02 * pawUp;
+  const nearAngle = -farAngle;
+  const length = 1 + 0.12 * pawUp;
+  const shoulderX = 28 + 4 * pawUp;
+  const farWrist = fromJoint(-shoulderX, -56.5 + chest, 15, 39.5 * length, farAngle);
+  const nearWrist = fromJoint(shoulderX, -56.5 + chest, -15, 39.5 * length, nearAngle);
   const palm = smooth((pawUp - 0.33) / 0.36);
   const showPad = palm >= 0.5;
-  const wristAngle = farAngle + 0.34 * wave - (showPad ? Math.PI : 0);
+  const wristAngle = farAngle - (showPad ? Math.PI : 0);
+  const pawWidth = 0.45 + 0.55 * Math.abs(2 * palm - 1);
+  const pawHeight = showPad ? 0.78 : 1;
   return [
     { tile: tiger.tail, x: -25, y: -25, angle: -0.37 + rise * 0.15 },
     { tile: tiger.hindLegs, x: 0, y: -17.5, angle: 0, widthScale: 0.74, heightScale: 1 + 0.49 * rise },
     { tile: tiger.hindFeet, x: 0, y: 0, angle: 0, widthScale: 0.74 },
     { tile: tiger.belly, x: 0, y: -20 - 11 * rise, angle: 0, heightScale: 1 + 0.41 * rise },
-    { tile: tiger.foreleg, x: -28, y: -56.5 + chest, angle: farAngle, heightScale: length },
-    { tile: showPad ? tiger.pad : tiger.paw, x: farWrist[0], y: farWrist[1], angle: wristAngle,
-      widthScale: 0.26 + 0.74 * Math.abs(2 * palm - 1), heightScale: showPad ? 0.72 : 1 },
-    { tile: tiger.foreleg, x: 28, y: -56.5 + chest, angle: nearAngle, widthScale: -1, heightScale: length },
-    { tile: tiger.paw, x: nearWrist[0], y: nearWrist[1], angle: nearAngle + 0.20 * rise, widthScale: -1 },
+    { tile: tiger.foreleg, x: -shoulderX, y: -56.5 + chest, angle: farAngle, heightScale: length },
+    { tile: showPad ? tiger.pad : tiger.paw, x: farWrist[0], y: farWrist[1], angle: wristAngle + 0.32 * wave,
+      widthScale: pawWidth, heightScale: pawHeight },
+    { tile: tiger.foreleg, x: shoulderX, y: -56.5 + chest, angle: nearAngle, widthScale: -1, heightScale: length },
+    { tile: showPad ? tiger.pad : tiger.paw, x: nearWrist[0], y: nearWrist[1], angle: -wristAngle,
+      widthScale: -pawWidth, heightScale: pawHeight },
     { tile: tiger.head, x: 0, y: -63 + chest, angle: 0.045 * rise },
   ];
 }

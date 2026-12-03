@@ -1,3 +1,4 @@
+import { drawProfile } from './profileArtwork';
 import type { FriendId } from './conversation';
 import { smooth } from './footsteps';
 import { rigArtwork, type Region } from './rigArtwork';
@@ -12,6 +13,7 @@ export type Sprite = {
   heightScale?: number;
   widthScale?: number;
   fanOpen?: number;
+  profile?: { friend: 'boksoon' | 'deoksu' | 'dodam'; headTurn: number };
   fingerBend?: number;
   gripThumb?: 'deoksu' | 'dodam';
   frontSleeve?: {
@@ -19,7 +21,7 @@ export type Sprite = {
     cuffX: number; wristTaper: number;
   };
   pawSkin?: { points: Point[]; roll: number; foreleg: boolean };
-  limb?: { joint: Point; end: Point; upper: number; lower: number; bendRadius?: number; hock?: Point; pastern?: number };
+  limb?: { joint: Point; end: Point; upper: number; lower: number; bendRadius?: number; shoulderAngle?: number; hock?: Point; pastern?: number };
 };
 
 // 손 그림 높이에 대한 손목, 손가락 뿌리, 가운데 마디, 끝의 위치와 굽힘 비율.
@@ -44,11 +46,16 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
     indices: number[] = [];
   for (const part of pieces) {
     const [u, v, w, h, px, py] = artwork[part.tile];
+    if (part.profile) {
+      drawProfile({ vertices, textures, indices }, artwork[part.tile], part, part.profile);
+      continue;
+    }
     const start = vertices.length;
-    function row(cx: number, cy: number, nx: number, ny: number, texY: number) {
+    function row(cx: number, cy: number, nx: number, ny: number, texY: number, innerRadius = Infinity, turn = 0) {
       'worklet';
-      const left = -px,
-        right = w - px;
+      const limit = innerRadius === Infinity ? Infinity : innerRadius / Math.max(0.001, Math.hypot(nx, ny));
+      const left = turn > 0 ? Math.max(-px, -limit) : -px;
+      const right = turn < 0 ? Math.min(w - px, limit) : w - px;
       vertices.push({ x: cx + nx * left, y: cy + ny * left }, { x: cx + nx * right, y: cy + ny * right });
       textures.push({ x: u, y: v + texY }, { x: u + w, y: v + texY });
       const a = vertices.length - 4;
@@ -93,9 +100,12 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
         const wristProgress = smooth((texY / h - 0.72) / 0.26);
         const taper = wristTaper * wristProgress;
         const center = cuffX * taper - elbowX;
+        const turn = Math.sin(lowerAngle - upper);
+        const tangent = Math.hypot((1 - t)*sinU + t*sinL, (1 - t)*cosU + t*cosL);
+        const inside = t > 0 && t < 1 ? 1.85*radius*tangent**3 / Math.max(0.001, Math.abs(turn)) : Infinity;
         row(part.x + ex - incoming * sinU - outgoing * sinL + center * cos,
           part.y + ey + incoming * cosU + outgoing * cosL + center * sin,
-          0.5 * (1 - taper) * cos, 0.5 * (1 - taper) * sin, texY);
+          0.5 * (1 - taper) * cos, 0.5 * (1 - taper) * sin, texY, inside, turn);
       }
       continue;
     }
@@ -206,11 +216,11 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
 
     // 한 줄의 털·소매 그림을 관절 앞뒤에서만 부드럽게 굽힌다.
     // 그림 속 뼈 길이를 기준으로 피부를 배분해 먼팔의 원근 단축도 유지한다.
-    function skinRow(x: number, y: number, dx: number, dy: number, depth: number) {
+    function skinRow(x: number, y: number, dx: number, dy: number, depth: number, radius = Infinity, turn = 0) {
       'worklet';
       const norm = Math.max(0.001, Math.hypot(dx, dy));
       const halfWidth = (part.widthScale ?? 1) * 0.5;
-      row(x, y, halfWidth * dy / norm, -halfWidth * dx / norm, Math.max(0, Math.min(h, py + 2 * depth)));
+      row(x, y, halfWidth * dy / norm, -halfWidth * dx / norm, Math.max(0, Math.min(h, py + 2 * depth)), radius, turn);
     }
     let depth = 0;
     for (let i = 0; i < lengths.length; i++) {
@@ -218,8 +228,15 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
       const dx = (b[0] - a[0]) / lengths[i], dy = (b[1] - a[1]) / lengths[i];
       if (i === 0) {
         const top = -py / 2;
-        skinRow(a[0] + dx * top, a[1] + dy * top, dx, dy, top);
-        skinRow(a[0], a[1], dx, dy, 0);
+        const anchor = part.limb.shoulderAngle;
+        const sx = anchor === undefined ? dx : -Math.sin(anchor);
+        const sy = anchor === undefined ? dy : Math.cos(anchor);
+        skinRow(a[0] + sx * top, a[1] + sy * top, sx, sy, top);
+        skinRow(a[0], a[1], sx, sy, 0);
+        if (anchor !== undefined) {
+          const cap = Math.min(13, lengths[i] * 0.4);
+          skinRow(a[0] + dx*cap, a[1] + dy*cap, dx, dy, cap);
+        }
       } else {
         const prev = anchors[i - 1];
         const ux = (a[0] - prev[0]) / lengths[i - 1], uy = (a[1] - prev[1]) / lengths[i - 1];
@@ -230,7 +247,11 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
           const t = j / slices;
           const x = a[0] - ux * radius * (1 - t) ** 2 + dx * radius * t * t;
           const y = a[1] - uy * radius * (1 - t) ** 2 + dy * radius * t * t;
-          skinRow(x, y, ux + (dx - ux) * t, uy + (dy - uy) * t, depth + (2 * t - 1) * radius);
+          const tx = ux + (dx - ux) * t, ty = uy + (dy - uy) * t;
+          const turn = ux*dy - uy*dx;
+          // 굽힌 관절 안쪽의 천이 곡률 중심을 넘으면 삼각형이 뒤집혀 선이 튀어나온다.
+          const inner = 1.85 * radius * Math.hypot(tx, ty)**3 / Math.max(0.001, Math.abs(turn));
+          skinRow(x, y, tx, ty, depth + (2*t - 1)*radius, inner, turn);
         }
       }
       depth += lengths[i];

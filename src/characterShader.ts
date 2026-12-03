@@ -32,7 +32,7 @@ const source = Skia.RuntimeEffect.Make(`
       return prop(0.0, p, float2(-3.0 - size.x, -size.y), size);
     }
     if (room.x == 2.0) {
-      half4 stand = prop(0.0,p,float2(-45,-92),float2(132,92));
+      half4 stand = prop(0.0,p,float2(-40,-134),float2(149,134));
       return over(prop(5.0,p,float2(66,-66),float2(45,66)), stand);
     }
     if (room.x == 5.0) return prop(0.0,p,float2(27,-36),float2(74,36));
@@ -79,3 +79,48 @@ const source = Skia.RuntimeEffect.Make(`
 `);
 if (!source) throw new Error('방의 소품을 표시할 수 없습니다.');
 export const roomShader = source;
+
+// 동공과 하이라이트는 원래 자리에 둔다. 같은 얼굴 텍스처 안에서 눈꺼풀만 덮어 잔상을 없앤다.
+const eyes = Skia.RuntimeEffect.Make(`
+  uniform shader atlas;
+  uniform float closed;
+  uniform float4 eyeA, paintA, eyeB, paintB;
+  half4 lid(half4 base, float2 uv, float4 eye, float4 paint) {
+    float2 d = uv - eye.xy;
+    float2 p = float2(dot(d, paint.zw), dot(d, float2(-paint.w, paint.z)));
+    float2 q = p / eye.zw;
+    float rim = dot(q,q);
+    if (rim >= 1.0) return base;
+    float arch = sqrt(max(0.0,1.0-q.x*q.x));
+    float shut = 0.22 * eye.w * arch;
+    float top = mix(-eye.w*arch, shut, closed);
+    float bottom = mix(eye.w*arch, shut, closed);
+    float cover = 1.0-smoothstep(top-0.65,top+0.65,p.y) + smoothstep(bottom-0.65,bottom+0.65,p.y);
+    float line = (1.0-smoothstep(0.38,1.25,abs(p.y-top))) * arch * smoothstep(0.0,0.27,closed);
+    half3 skin = atlas.eval(paint.xy + float2(q.x*1.5,q.y)).rgb;
+    half3 color = mix(skin,half3(0.22,0.15,0.13),line);
+    float mask = (1.0-smoothstep(0.84,1.0,rim)) * max(cover,line);
+    return half4(mix(base.rgb,color*base.a,mask),base.a);
+  }
+  half4 main(float2 p) {
+    half4 base = atlas.eval(p);
+    if (closed <= 0.0 || base.a == 0.0) return base;
+    return lid(lid(base,p,eyeA,paintA),p,eyeB,paintB);
+  }`);
+if (!eyes) throw new Error('캐릭터 눈꺼풀을 표시할 수 없습니다.');
+export const eyelidShader = eyes;
+
+// 같은 메시를 먼저 잉크색으로 한 번 그린다. 모든 조각의 원화를 그 위에 올려 겹친 관절에 이중 선이 남지 않는다.
+const outline = Skia.RuntimeEffect.Make(`
+  uniform shader atlas;
+  half4 main(float2 p) {
+    half a = atlas.eval(p).a;
+    if (a < 0.98) {
+      float r = 1.25;
+      a = max(a,max(atlas.eval(p+float2(r,0)).a,atlas.eval(p-float2(r,0)).a));
+      a = max(a,max(atlas.eval(p+float2(0,r)).a,atlas.eval(p-float2(0,r)).a));
+    }
+    return half4(0.23,0.17,0.15,1.0) * (a * 0.60);
+  }`);
+if (!outline) throw new Error('캐릭터 윤곽을 표시할 수 없습니다.');
+export const outlineShader = outline;
