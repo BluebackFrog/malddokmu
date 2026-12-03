@@ -26,6 +26,7 @@
     "plugins": [
       "expo-image",
       "expo-router",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       [
         "expo-splash-screen",
         {

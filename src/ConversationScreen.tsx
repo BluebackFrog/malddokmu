@@ -47,8 +47,9 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   const wideControls = width / fontScale < 290;
   const companion = friends[friend];
   const text = pending ? companion.name + '의 답변을 기다리고 있어요…' : turn.text;
-  const { speechStatus, readBubble, stopReading } = useBubbleSpeech(text);
-  const readLabel = { idle: '말풍선 읽어주기', preparing: '읽기 준비 취소', speaking: '읽기 중지' }[speechStatus];
+  const { speechStatus, muted, toggleMute, stopReading, speechError } = useBubbleSpeech(
+    conversation.spokenReply, initialArchive.speechMuted === true, panel === null,
+  );
   const key = friend + '/' + turn.topic;
   const draft = drafts[key] ?? '';
 
@@ -199,11 +200,14 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                     onPress={() => void send('힌트 주세요.')} style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
                     <Text style={styles.keyboardLabel}>힌트 보기</Text>
                   </Pressable>}
+                  {!!speechError && <Text accessibilityRole="alert" style={styles.notice}>{speechError}</Text>}
                   {notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={readLabel} disabled={!!pending} onPress={readBubble}
+                <Pressable accessibilityRole="switch" accessibilityLabel="답변 음성" aria-checked={!muted}
+                  accessibilityHint={muted ? '다음 답변부터 음성을 켭니다.' : '음소거하고 재생 중인 답변을 멈춥니다.'}
+                  onPress={() => conversation.rememberMute(toggleMute())}
                   style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-                  <Icon name={speechStatus === 'idle' ? 'speaker' : 'stop'} color={colors.green} />
+                  <Icon name={muted ? 'muted' : 'speaker'} color={colors.green} />
                 </Pressable>
               </View>
             </View>
@@ -240,7 +244,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
           <Pressable accessible={false} style={styles.backdrop} onPress={closePanel} />
           <View style={[styles.sheet, panel === 'keyboard' ? styles.composer : { paddingBottom: Math.max(bottom, 16) }]}>
             <View style={styles.sheetHeader}>
-              <Text accessibilityRole="header" style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{panel === null ? '' : panelTitles[panel]}</Text>
+              <Text accessibilityRole="header" style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{panel === 'history' ? turn.topic + ' · 이전 대화' : panelTitles[panel]}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={closePanel} style={styles.iconButton}>
                 <Icon name="close" color={colors.ink} />
               </Pressable>
@@ -256,7 +260,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                   {id === friend && <Icon name="check" color={colors.green} />}
                 </Pressable>
               ))}
-            </ScrollView> : panel === 'history' ? <ConversationHistory archive={archive} friend={friend} pending={conversation.pendingExchange} /> : (
+            </ScrollView> : panel === 'history' ? <ConversationHistory archive={archive} friend={friend} topic={turn.topic} pending={conversation.pendingExchange} /> : (
               <MessageComposer draft={draft} onChange={changeDraft} onSend={() => void send(draft)}
                 notice={sendError || inputNotice}
                 onDeviceReply={sendError && draft.trim() ? () => void send(draft, true) : undefined}

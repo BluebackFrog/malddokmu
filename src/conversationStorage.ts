@@ -18,7 +18,7 @@ export type StoredExchange = {
   sources?: ChatSource[];
   healthSource?: HealthSource;
 };
-export type ConversationArchive = { friend: FriendId; chats: Record<string, StoredExchange[]> };
+export type ConversationArchive = { friend: FriendId; speechMuted?: boolean; chats: Record<string, StoredExchange[]> };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -76,7 +76,7 @@ function decodeArchive(raw: string, legacy: boolean): ConversationArchive {
       return { id, sent, reply, sources, healthSource };
     }).slice(-historyLimit);
   }
-  return { friend: data.friend, chats };
+  return data.speechMuted === true ? { friend: data.friend, speechMuted: true, chats } : { friend: data.friend, chats };
 }
 
 async function readArchive(userId?: string): Promise<ConversationArchive> {
@@ -104,6 +104,10 @@ function updateArchive(update: (archive: ConversationArchive) => ConversationArc
   });
   writeQueue = write.then(() => {}, () => {});
   return write;
+}
+
+export function saveSpeechMuted(speechMuted: boolean, userId?: string): Promise<ConversationArchive> {
+  return updateArchive(archive => ({ ...archive, speechMuted }), userId);
 }
 
 export function savePreferredFriend(friend: FriendId, userId?: string): Promise<ConversationArchive> {

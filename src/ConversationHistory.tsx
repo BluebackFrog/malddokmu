@@ -1,16 +1,16 @@
 import * as Linking from 'expo-linking';
-import { useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { companionProfiles } from './companionProfiles';
 import type { FriendId, Topic } from './conversation';
-import { historyLimit, historyTopics, type ConversationArchive, type StoredExchange } from './conversationStorage';
+import { historyLimit, type ConversationArchive, type StoredExchange } from './conversationStorage';
 import { healthSources } from './healthEducation';
 import { colors } from './styles';
 
 type HistoryProps = {
   archive: ConversationArchive;
   friend: FriendId;
+  topic: Topic;
   pending?: { topic: Topic; sent: string; id?: string };
 };
 
@@ -38,49 +38,33 @@ function SourceLinks({ exchange }: { exchange: StoredExchange }) {
   ));
 }
 
-export function ConversationHistory({ archive, friend, pending }: HistoryProps) {
-  const [selectedTopic, setSelectedTopic] = useState<Topic | undefined>(pending?.topic);
+export function ConversationHistory({ archive, friend, topic, pending }: HistoryProps) {
   const friendName = companionProfiles[friend].name;
-  const topics = historyTopics.filter(topic => topic === pending?.topic || archive.chats[`${friend}/${topic}`]?.length);
-  const topic = selectedTopic && topics.includes(selectedTopic) ? selectedTopic : pending?.topic ?? topics[0];
-  if (!topic) return <Text style={styles.note}>{friendName}와 나눈 대화가 여기에 쌓여요.</Text>;
   const exchanges = archive.chats[`${friend}/${topic}`] ?? [];
   const waiting = pending?.topic === topic && !exchanges.some(item => item.id === pending.id);
+  if (!exchanges.length && !waiting) {
+    return <Text style={styles.note}>{friendName}와 함께한 {topic} 기록이 아직 없어요.</Text>;
+  }
   return (
-    <>
-      <View style={styles.topicRow}>
-        {topics.map(option => (
-          <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: topic === option }}
-            onPress={() => setSelectedTopic(option)}
-            style={({ pressed }) => [styles.topic, topic === option && styles.selected, pressed && styles.pressed]}>
-            <Text style={styles.topicLabel}>{option}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <FlatList key={`${friend}/${topic}`} style={styles.list} data={[...exchanges].reverse()} keyExtractor={item => item.id}
-        ListHeaderComponent={waiting ? (
-          <View style={styles.exchange}>
-            <Message sender="나" text={pending.sent} mine />
-            <Message sender={friendName} text="답변을 생각하고 있어요…" />
-          </View>
-        ) : undefined}
-        ListFooterComponent={exchanges.length >= historyLimit ? <Text style={styles.note}>이 주제의 대화는 최근 {historyLimit}번까지 남아요.</Text> : undefined}
-        renderItem={({ item }) => (
-          <View style={styles.exchange}>
-            <Message sender="나" text={item.sent} mine />
-            <Message sender={friendName} text={item.reply} />
-            <SourceLinks exchange={item} />
-          </View>
-        )} />
-    </>
+    <FlatList key={`${friend}/${topic}`} style={styles.list} data={[...exchanges].reverse()} keyExtractor={item => item.id}
+      ListHeaderComponent={waiting ? (
+        <View style={styles.exchange}>
+          <Message sender="나" text={pending.sent} mine />
+          <Message sender={friendName} text="답변을 생각하고 있어요…" />
+        </View>
+      ) : undefined}
+      ListFooterComponent={exchanges.length >= historyLimit ? <Text style={styles.note}>이 주제의 대화는 최근 {historyLimit}번까지 남아요.</Text> : undefined}
+      renderItem={({ item }) => (
+        <View style={styles.exchange}>
+          <Message sender="나" text={item.sent} mine />
+          <Message sender={friendName} text={item.reply} />
+          <SourceLinks exchange={item} />
+        </View>
+      )} />
   );
 }
 
 const styles = StyleSheet.create({
-  topicRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  topic: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderRadius: 12, borderColor: colors.line, borderWidth: 1 },
-  selected: { backgroundColor: '#e6ecd7', borderColor: '#899b74' },
-  topicLabel: { color: colors.green, fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.68 },
   list: { flexGrow: 0, flexShrink: 1 },
   note: { paddingVertical: 12, color: colors.green, fontSize: 16 },

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ChatServiceError, chatTextLength, maxInputLength } from './chat';
 import { greetingTurn, startTopic, type Exchange, type FriendId, type Topic, type Turn } from './conversation';
 import { conversationReply } from './conversationReplies';
-import { saveExchange, savePreferredFriend, withExchange, type ConversationArchive } from './conversationStorage';
+import { saveExchange, savePreferredFriend, saveSpeechMuted, withExchange, type ConversationArchive } from './conversationStorage';
+import type { SpokenReply } from './replyAudio';
 import { newHistoryId } from './history/device';
 import type { ConversationRecord } from './history/types';
 import { useHistorySync } from './history/useHistorySync';
@@ -20,6 +21,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
   const [chat, setChat] = useState(() => newChat(greetingTurn(initial.friend)));
   const [pendingExchange, setPendingExchange] = useState<{ id: string; sent: string; topic: Topic }>();
   const pending = pendingExchange?.sent ?? '';
+  const [spokenReply, setSpokenReply] = useState<SpokenReply>();
   const [localNotice, setLocalNotice] = useState('');
   const { historyNotice, saveRecord } = useHistorySync(userId);
   const chats = useRef(new Map<string, Chat>());
@@ -32,6 +34,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
   }, []);
 
   function cancel() {
+    setSpokenReply(undefined);
     currentRequest.current?.abort();
     currentRequest.current = null;
     setPendingExchange(undefined);
@@ -84,6 +87,10 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       chats.current.set(key, updated);
       topics.current.set(friend, next.topic);
       setChat(updated);
+      setSpokenReply({
+        id: base.id, friend, text: next.text,
+        deviceOnly: deviceOnly || process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || !!process.env.EXPO_PUBLIC_LOCAL_MODEL_URL,
+      });
       setArchive(current => withExchange(current, friend, next.topic, exchange));
       if (!readFailed) remember(saveExchange(friend, next.topic, exchange, userId));
       void saveRecord({ ...base, conversationId: updated.id, topic: next.topic, status: '완료', reply: next.text });
@@ -105,6 +112,10 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     }
   }
 
+  function rememberMute(muted: boolean) {
+    if (!readFailed) remember(saveSpeechMuted(muted, userId));
+  }
+
   const notice = readFailed ? '이전 대화를 불러오지 못했어요. 기기에 남아 있는 기록은 보존됩니다.' : localNotice || historyNotice || chat.replyNotice;
-  return { friend, turn: chat.turn, archive, pending, pendingExchange, notice, selectFriend, selectTopic: (topic: Topic) => select(friend, topic), send, cancel };
+  return { friend, turn: chat.turn, archive, pending, pendingExchange, spokenReply, rememberMute, notice, selectFriend, selectTopic: (topic: Topic) => select(friend, topic), send, cancel };
 }

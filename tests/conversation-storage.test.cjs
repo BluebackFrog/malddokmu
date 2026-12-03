@@ -111,3 +111,14 @@ test('깨진 기기 기록은 읽기·추가·친구 변경으로 덮어쓰지 �
     assert.equal(saved.chats['boksil/말동무'][0].id, '2');
   }
 });
+
+test('음소거는 같은 회원의 다음 세션에 복원되고 친구·기능과 관계없이 유지된다', async () => {
+  const rows = new Map();
+  const storage = open(rows);
+  await Promise.all([storage.saveSpeechMuted(true, 'a'), storage.savePreferredFriend('dodam', 'a'),
+    storage.saveExchange('dodam', '끝말잇기', exchange(1), 'a')]);
+  assert.equal((await open(rows).loadConversation('a')).speechMuted, true);
+  assert.equal((await storage.loadConversation('b')).speechMuted, undefined);
+  await storage.saveSpeechMuted(false, 'a');
+  assert.equal(Boolean((await storage.loadConversation('a')).speechMuted), false);
+});

@@ -1,37 +1,31 @@
-import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Platform } from 'react-native';
-
-async function openAndroidVoiceSettings() {
-  try {
-    await Linking.sendIntent('android.speech.tts.engine.INSTALL_TTS_DATA');
-  } catch {
-    Alert.alert('설정에서 한국어 음성을 찾아 주세요',
-      '휴대전화 설정에서 ‘텍스트 음성 변환’을 검색해 한국어 음성 데이터를 설치해 주세요. 앱으로 돌아와 읽기 버튼을 다시 누르면 돼요.',
-      [{ text: '닫기' }]);
-  }
-}
+import { AppState } from 'react-native';
+import { playReply, type SpokenReply } from './replyAudio';
 
 type SpeechStatus = 'idle' | 'preparing' | 'speaking';
-type ReadRequest = { submitted: boolean; started: boolean; timer?: ReturnType<typeof setTimeout> };
 
-export function useBubbleSpeech(text: string) {
+export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: boolean, visible: boolean) {
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>('idle');
-  const active = useRef<ReadRequest | null>(null);
-  const pendingStop = useRef<Promise<void> | undefined>(undefined);
+  const [muted, setMuted] = useState(initialMuted);
+  const [speechError, setSpeechError] = useState('');
+  const muteRef = useRef(initialMuted);
+  const handled = useRef<string | undefined>(undefined);
+  const active = useRef<AbortController | null>(null);
 
   const stopReading = useCallback(() => {
     const request = active.current;
-    if (!request) return;
-    clearTimeout(request.timer);
     active.current = null;
+    request?.abort();
     setSpeechStatus('idle');
-    if (request.submitted) {
-      pendingStop.current = Speech.stop().catch(() => {
-        // The native speech engine may already have shut down with the activity.
-      });
-    }
+    setSpeechError('');
   }, []);
+
+  function toggleMute() {
+    muteRef.current = !muteRef.current;
+    setMuted(muteRef.current);
+    if (muteRef.current) stopReading();
+    return muteRef.current;
+  }
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -43,77 +37,37 @@ export function useBubbleSpeech(text: string) {
     };
   }, [stopReading]);
 
-  async function readBubble() {
-    if (active.current) {
-      stopReading();
-      return;
-    }
-    const request: ReadRequest = { submitted: false, started: false };
+  useEffect(() => {
+    if (!reply || handled.current === reply.id) return;
+    // 음소거되었거나 화면이 닫혀 있던 답변도 처리한 것으로 남겨, 나중에 다시 합성하지 않는다.
+    handled.current = reply.id;
+    stopReading();
+    if (!visible || muteRef.current || (AppState.currentState && AppState.currentState !== 'active')) return;
+
+    const request = new AbortController();
     active.current = request;
     setSpeechStatus('preparing');
-
-    // 음성 엔진이 응답하지 않을 때만 준비를 취소한다. 실제 낭독 시간은 제한하지 않는다.
-    request.timer = setTimeout(() => {
-      if (active.current !== request || request.started) return;
+    const timer = setTimeout(() => {
+      if (active.current !== request) return;
       stopReading();
-      Alert.alert('읽기를 시작하지 못했어요', '기기 음성의 준비가 늦어지고 있어요. 잠시 뒤 읽기 버튼을 다시 눌러 주세요.',
-        [{ text: '닫기' }]);
-    }, 90_000);
+      setSpeechError('음성 준비가 늦어지고 있어요. 답변은 글로 확인해 주세요.');
+    }, 45_000);
 
-    function markSpeaking() {
-      if (active.current !== request || request.started) return;
-      request.started = true;
-      clearTimeout(request.timer);
+    function onStart() {
+      if (request.signal.aborted) return;
+      clearTimeout(timer);
       setSpeechStatus('speaking');
     }
-
-    function finish() {
+    request.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    void playReply(reply, request.signal, onStart).catch(error => {
+      if (!request.signal.aborted) setSpeechError(error instanceof Error ? error.message : '답변을 읽지 못했어요.');
+    }).finally(() => {
+      clearTimeout(timer);
       if (active.current !== request) return;
-      clearTimeout(request.timer);
       active.current = null;
       setSpeechStatus('idle');
-    }
+    });
+  }, [reply, visible, stopReading]);
 
-    function reportError() {
-      if (active.current !== request) return;
-      finish();
-      if (Platform.OS === 'android') {
-        Alert.alert('한국어로 읽을 수 없어요',
-          '음성 설정에서 한국어 음성을 설치한 뒤, 돌아와서 읽기 버튼을 다시 눌러 주세요.',
-          [
-            { text: '닫기', style: 'cancel' },
-            { text: '음성 설정 열기', onPress: openAndroidVoiceSettings },
-          ]);
-      } else {
-        Alert.alert('한국어로 읽을 수 없어요', '기기의 음성 설정에서 한국어 읽기 음성을 확인한 뒤 다시 눌러 주세요.',
-          [{ text: '닫기' }]);
-      }
-    }
-
-    try {
-      await pendingStop.current;
-      if (active.current !== request) return;
-      const options: Speech.SpeechOptions = { language: 'ko-KR' };
-      if (Platform.OS === 'android') {
-        const voices = await Speech.getAvailableVoicesAsync();
-        if (active.current !== request) return;
-        const korean = voices.filter(voice => /^ko(?:[-_]|$)/i.test(voice.language));
-        const voice = korean.find(item => item.identifier.endsWith('-local')) ?? korean[0];
-        if (!voice) {
-          reportError();
-          return;
-        }
-        // SDK 58's Android implementation passes this field to Locale.Builder.setLanguage.
-        options.language = 'ko';
-        options.voice = voice.identifier;
-      }
-
-      request.submitted = true;
-      Speech.speak(text, { ...options, onStart: markSpeaking, onBoundary: markSpeaking, onDone: finish, onStopped: finish, onError: reportError });
-    } catch {
-      reportError();
-    }
-  }
-
-  return { speechStatus, readBubble, stopReading };
+  return { speechStatus, speechError, muted, toggleMute, stopReading };
 }

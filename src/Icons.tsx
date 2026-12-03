@@ -1,8 +1,9 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 
-type IconName = 'mic' | 'speaker' | 'stop' | 'keyboard' | 'down' | 'check' | 'close';
+type IconName = 'mic' | 'speaker' | 'muted' | 'stop' | 'keyboard' | 'down' | 'check' | 'close';
 const paths = {
   speaker: 'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14',
+  muted: 'M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6',
   keyboard: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6 10h.1 M10 10h.1 M14 10h.1 M18 10h.1 M8 15h8',
   down: 'm6 9 6 6 6-6', check: 'm4 12 5 5L20 6', close: 'm6 6 12 12 M18 6 6 18',
 };

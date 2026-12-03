@@ -5,72 +5,100 @@ const { runInNewContext } = require('node:vm');
 const ts = require('typescript');
 
 const source = readFileSync(require.resolve('../src/useBubbleSpeech.ts'), 'utf8');
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+const { outputText } = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+});
+const reply = id => ({ id, friend: 'hodam', text: '반가워유.', deviceOnly: false });
 
-function simulateReading() {
-  const statuses = [];
-  const requests = [];
-  const alerts = [];
-  const timers = new Map();
-  let nextTimer = 0;
-  const stop = test.mock.fn(async () => {});
+function screen(initialMuted = false) {
+  const hooks = [];
+  const calls = [];
+  const appState = { currentState: 'active', addEventListener: (_, callback) => {
+    appState.change = callback;
+    return { remove() {} };
+  } };
+  let cursor = 0;
+  function ref(value) {
+    const index = cursor++;
+    return hooks[index] ??= { current: value };
+  }
+  function memo(deps, create) {
+    const slot = ref(undefined);
+    if (!slot.current || deps.some((value, index) => value !== slot.current.deps[index])) {
+      slot.current = { deps, value: create() };
+    }
+    return slot.current.value;
+  }
   const modules = {
     react: {
-      useRef: current => ({ current }),
-      useState: initial => [initial, value => statuses.push(value)],
-      useCallback: callback => callback,
-      useEffect: callback => callback(),
+      useRef: ref,
+      useState(initial) {
+        const slot = ref(initial);
+        return [slot.current, value => { slot.current = value; }];
+      },
+      useEffect: (effect, deps) => memo(deps, effect),
+      useCallback: (callback, deps) => memo(deps, () => callback),
     },
-    'react-native': {
-      Platform: { OS: 'ios' },
-      Alert: { alert: title => alerts.push(title) },
-      AppState: { addEventListener: () => ({ remove() {} }) },
-    },
-    'expo-speech': { speak: (text, options) => requests.push(options), stop },
+    'react-native': { AppState: appState },
+    './replyAudio': { playReply: (turn, signal, onStart) => new Promise((finish, fail) => {
+      calls.push({ turn, signal, onStart, finish, fail });
+      signal.addEventListener('abort', finish);
+    }) },
   };
-  const context = {
-    exports: {},
-    require: name => modules[name],
-    setTimeout(callback) {
-      const id = ++nextTimer;
-      timers.set(id, callback);
-      return id;
-    },
-    clearTimeout: id => timers.delete(id),
-  };
+  const context = { exports: {}, require: name => modules[name], AbortController, setTimeout, clearTimeout };
   runInNewContext(outputText, context);
-  const { readBubble, stopReading } = context.exports.useBubbleSpeech('기기 낭독');
-  return { readBubble, stopReading, statuses, requests, alerts, timers, stop };
+  return { calls, appState, render(turn, visible = true) {
+    cursor = 0;
+    return context.exports.useBubbleSpeech(turn, initialMuted, visible);
+  } };
 }
 
-test('shows preparation until the device starts, with no deadline on an active reading', async () => {
-  const speech = simulateReading();
-  await speech.readBubble();
-  assert.deepEqual(speech.statuses, ['preparing']);
-  assert.equal(speech.timers.size, 1);
-  speech.requests[0].onStart();
-  speech.requests[0].onBoundary();
-  assert.equal(speech.timers.size, 0);
-  speech.requests[0].onDone();
-  assert.deepEqual(speech.statuses, ['preparing', 'speaking', 'idle']);
-  assert.deepEqual(speech.alerts, []);
+test('새 답변은 한 번만 낭독하고 시작 전·재생 중 모두 즉시 취소한다', async () => {
+  const ui = screen();
+  ui.render();
+  assert.equal(ui.calls.length, 0);
+  const first = reply('first');
+  let controls = ui.render(first);
+  assert.equal(ui.calls.length, 1);
+  assert.equal(controls.toggleMute(), true);
+  assert.equal(ui.calls[0].signal.aborted, true);
+  ui.calls[0].onStart();
+  controls = ui.render(first);
+  assert.equal(controls.speechStatus, 'idle');
+  const second = reply('second');
+  ui.render(second);
+  assert.equal(ui.calls.length, 1);
+  assert.equal(controls.toggleMute(), false);
+  ui.render(second);
+  assert.equal(ui.calls.length, 1);
+  const third = reply('third');
+  ui.render(third);
+  ui.calls[1].onStart();
+  controls = ui.render(third);
+  assert.equal(controls.speechStatus, 'speaking');
+  controls.toggleMute();
+  assert.equal(ui.calls[1].signal.aborted, true);
+  await Promise.resolve();
+  assert.equal(ui.render(third).speechStatus, 'idle');
 });
 
-test('a timed-out or canceled request cannot interrupt a later reading', async () => {
-  const speech = simulateReading();
-  await speech.readBubble();
-  const lateTimer = [...speech.timers.values()][0];
-  lateTimer();
-  assert.equal(speech.stop.mock.callCount(), 1);
-  assert.deepEqual(speech.alerts, ['읽기를 시작하지 못했어요']);
-  await speech.readBubble();
-  speech.requests[0].onStart();
-  speech.requests[0].onDone();
-  lateTimer();
-  assert.deepEqual(speech.statuses, ['preparing', 'idle', 'preparing']);
-  speech.stopReading();
-  speech.requests[1].onBoundary();
-  assert.equal(speech.timers.size, 0);
-  assert.equal(speech.alerts.length, 1);
-  assert.equal(speech.statuses.at(-1), 'idle');
+test('저장한 음소거, 기록 화면 및 백그라운드에서는 요청하지 않고 이전 답변을 재생하지 않는다', () => {
+  const ui = screen(true);
+  const first = reply('one');
+  const controls = ui.render(first);
+  assert.equal(controls.muted, true);
+  controls.toggleMute();
+  const hidden = reply('history');
+  ui.render(hidden, false);
+  ui.render(hidden, true);
+  ui.appState.currentState = 'background';
+  ui.render(reply('background'));
+  assert.equal(ui.calls.length, 0);
+  ui.appState.currentState = 'active';
+  const sameText = reply('fresh');
+  ui.render(sameText);
+  ui.render(sameText);
+  assert.equal(ui.calls.length, 1);
+  ui.appState.change('inactive');
+  assert.equal(ui.calls[0].signal.aborted, true);
 });

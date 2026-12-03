@@ -33,6 +33,7 @@ export function AccountPanel({ user }: { user: Member }) {
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(false)} style={styles.button}><Text style={styles.label}>로그아웃</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(true)} style={styles.button}><Text style={styles.label}>회원 탈퇴</Text></Pressable>
     </>}
+    <Text style={styles.description}>캐릭터 음성 제공 · 타입캐스트 (typecast.ai)</Text>
     {busy && <ActivityIndicator color={colors.green} />}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
   </View>;
