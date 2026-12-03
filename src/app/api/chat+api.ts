@@ -1,3 +1,5 @@
+import { requireMember } from '../../server/auth';
+import { apiError } from '../../server/sheets';
 import { chatTextLength, maxChatMessages, maxHistoryReplyLength, maxInputLength, replyCharacterLimit, type ChatAnswer, type ChatRequest } from '../../chat';
 import { conversationInstructions, healthRoutingInstructions, sourcedHealthInstructions } from '../../chatPrompts';
 import { companionProfiles } from '../../companionProfiles';
@@ -122,6 +124,10 @@ function spokenReply(text: string): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  try {
+    const member = await requireMember(request);
+    if (member.deleting) return errorResponse(401, '회원 탈퇴를 완료해 주세요.');
+  } catch (error) { return apiError(error); }
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
     return errorResponse(415, 'JSON 형식의 대화가 필요해요.');
   }

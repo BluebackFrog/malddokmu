@@ -1,28 +1,36 @@
-import { useEffect, useState } from 'react';
-
-import { ConversationScreen } from '../ConversationScreen';
-import { loadConversation, type ConversationArchive } from '../conversationStorage';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AccountPanel } from '../auth/AccountPanel';
+import { restoreSession } from '../auth/client';
+import { LoginScreen } from '../auth/LoginScreen';
+import { getSession, subscribeSession } from '../auth/state';
+import { MemberHome } from '../auth/MemberHome';
 import { StartupScreen } from '../StartupScreen';
-
-const minimumLogoDurationMs = 900;
-type Launch = { archive: ConversationArchive; readFailed: boolean };
+import { colors } from '../styles';
 
 export default function Home() {
-  const [launch, setLaunch] = useState<Launch>();
-  const [logoShown, setLogoShown] = useState(false);
+  const session = useSyncExternalStore(subscribeSession, getSession, () => null);
+  const [ready, setReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState('');
+
   useEffect(() => {
     let mounted = true;
-    const timer = setTimeout(() => setLogoShown(true), minimumLogoDurationMs);
-    void loadConversation().then(
-      archive => { if (mounted) setLaunch({ archive, readFailed: false }); },
-      () => { if (mounted) setLaunch({ archive: { friend: 'hodam', chats: {} }, readFailed: true }); },
-    );
-    return () => {
-      mounted = false;
-      clearTimeout(timer);
-    };
-  }, []);
+    const logo = new Promise(resolve => setTimeout(resolve, 900));
+    void Promise.all([restoreSession(), logo]).catch(error => {
+      if (mounted) setNotice(error instanceof Error ? error.message : '로그인 상태를 확인하지 못했어요.');
+    }).finally(() => { if (mounted) setReady(true); });
+    return () => { mounted = false; };
+  }, [attempt]);
 
-  if (!launch || !logoShown) return <StartupScreen />;
-  return <ConversationScreen initialArchive={launch.archive} readFailed={launch.readFailed} />;
+  function retry() {
+    setReady(false);
+    setNotice('');
+    setAttempt(value => value + 1);
+  }
+
+  if (!ready) return <StartupScreen />;
+  if (!session) return <LoginScreen notice={notice} onRetry={retry} />;
+  if (session.user.deleting) return <SafeAreaView style={{ flex: 1, padding: 24, backgroundColor: colors.paper }}><AccountPanel user={session.user} /></SafeAreaView>;
+  return <MemberHome key={session.user.id} user={session.user} />;
 }

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { afterEach, test } = require('node:test');
+const { afterEach, beforeEach, test } = require('node:test');
 const fs = require('node:fs');
 const ts = require('typescript');
 
@@ -15,6 +15,8 @@ require.extensions['.webp'] = module => { module.exports = 1; };
 const { conversationReply } = require('../src/conversationReplies.ts');
 const { greetingTurn, startTopic } = require('../src/conversation.ts');
 
+const { setSession } = require('../src/auth/state.ts');
+beforeEach(() => setSession({ user: { id: 'test-member' }, token: 'a'.repeat(64), expiresAt: Date.now() + 60000 }));
 const originalFetch = global.fetch;
 const env = ['EXPO_PUBLIC_CHAT_MODE', 'EXPO_PUBLIC_LOCAL_MODEL_URL', 'EXPO_PUBLIC_LOCAL_MODEL_NAME'];
 const original = env.map(key => process.env[key]);

@@ -41,3 +41,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Skia 웹 런타임: npm install/ci의 postinstall로 생성
+/public/canvaskit.wasm

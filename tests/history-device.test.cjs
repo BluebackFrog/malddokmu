@@ -13,7 +13,7 @@ function record(prompt) {
 }
 
 // 같은 로컬 저장소로 앱을 다시 열되, 실제 기기나 운영 시트는 사용하지 않는다.
-function openDevice(storage, fetch) {
+function openDevice(storage, fetch, userId = 'member-a') {
   const filename = require.resolve('../src/history/device.ts');
   const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -22,6 +22,10 @@ function openDevice(storage, fetch) {
   vm.runInNewContext(outputText, {
     exports, fetch, AbortController, setTimeout, clearTimeout,
     require: name => {
+      if (name === '../auth/state') return {
+        getSession: () => ({ user: { id: userId } }), invalidateSession: () => {},
+        sessionHeaders: owner => { assert.equal(owner, userId); return { Authorization: 'Bearer test-' + userId }; },
+      };
       if (name === 'expo') return { uuid: { v4: () => crypto.randomUUID() } };
       if (name === '@react-native-async-storage/async-storage') return { __esModule: true, default: storage };
       throw new Error('Unexpected dependency: ' + name);
@@ -113,7 +117,7 @@ test('예전 앱의 긴 초안 한 건이 거절돼도 뒤 대화는 저장되�
   const storage = localStorage();
   const old = record('가'.repeat(194));
   const valid = record('다시 이야기할까요?');
-  const pendingPrefix = 'malddokmu.history.pending.';
+  const pendingPrefix = 'malddokmu.history.pending.member-a.';
   for (const row of [old, valid]) await storage.setItem(pendingPrefix + row.id, JSON.stringify(row));
   const attempts = [];
   const device = openDevice(storage, async (_url, options) => {
@@ -126,7 +130,34 @@ test('예전 앱의 긴 초안 한 건이 거절돼도 뒤 대화는 저장되�
   assert.equal(await device.syncHistory(), 'retained');
   assert.deepEqual(attempts, [old.id, valid.id]);
   assert.equal(await storage.getItem(pendingPrefix + old.id), null);
-  assert.deepEqual(JSON.parse(await storage.getItem('malddokmu.history.retained.' + old.id)), old);
+  assert.deepEqual(JSON.parse(await storage.getItem('malddokmu.history.retained.member-a.' + old.id)), old);
   assert.equal(await device.syncHistory(), 'saved');
   assert.deepEqual(attempts, [old.id, valid.id]);
+});
+
+test('다른 계정으로 로그인해도 이전 계정의 미전송 기록을 가져가거나 지우지 않는다', async () => {
+  const storage = localStorage();
+  const first = record('회원 A의 질문');
+  const deviceA = openDevice(storage, async () => { throw new Error('offline'); }, 'member-a');
+  await assert.rejects(deviceA.saveHistory(first));
+  const sent = [];
+  const deviceB = openDevice(storage, async (_url, options) => {
+    sent.push(JSON.parse(options.body).id);
+    return Response.json({ saved: true });
+  }, 'member-b');
+  await deviceB.syncHistory();
+  assert.deepEqual(sent, []);
+  const second = record('회원 B의 질문');
+  await deviceB.saveHistory(second);
+  await deviceB.clearHistory('member-b');
+  assert.deepEqual(sent, [second.id]);
+  assert.ok(await storage.getItem('malddokmu.history.pending.member-a.' + first.id));
+});
+
+test('탈퇴 후 늦게 도착한 대화 취소 기록은 저장소를 다시 만들지 않는다', async () => {
+  const storage = localStorage();
+  const device = openDevice(storage, () => assert.fail('탈퇴 후 업로드 금지'));
+  await device.clearHistory('member-a');
+  await assert.rejects(device.saveHistory(record('늦은 취소 기록')), /탈퇴/);
+  assert.deepEqual(await storage.getAllKeys(), []);
 });

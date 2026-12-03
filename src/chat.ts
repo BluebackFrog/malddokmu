@@ -1,3 +1,4 @@
+import { invalidateSession, sessionHeaders } from './auth/state';
 import { countGraphemes } from 'unicode-segmenter/grapheme';
 import type { FriendId, Topic } from './conversation';
 
@@ -24,12 +25,14 @@ export function chatTextLength(text: string): number {
 export class ChatServiceError extends Error {}
 
 export async function requestReply(chat: ChatRequest, signal: AbortSignal): Promise<ChatAnswer> {
+  const authorization = sessionHeaders();
   const response = await fetch('/api/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authorization },
     body: JSON.stringify(chat),
     signal,
   });
+  if (response.status === 401) invalidateSession(authorization.Authorization);
   // 게이트웨이 오류는 앱 서버의 JSON 대신 HTML이나 빈 본문을 보낼 수 있다.
   let body;
   try {

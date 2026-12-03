@@ -13,6 +13,8 @@ import { Icon } from './Icons';
 import { MessageComposer } from './MessageComposer';
 import { SceneArtwork } from './SceneArtwork';
 import { colors, styles } from './styles';
+import { AccountPanel } from './auth/AccountPanel';
+import type { Member } from './auth/types';
 import { useBubbleSpeech } from './useBubbleSpeech';
 import { useConversation } from './useConversation';
 
@@ -25,12 +27,13 @@ function TopicButton({ topic, selected, wide, onSelect }: { topic: Topic; select
   );
 }
 
-type Panel = 'friends' | 'keyboard' | 'history' | null;
-type ScreenProps = { initialArchive: ConversationArchive; readFailed: boolean };
+type Panel = 'friends' | 'keyboard' | 'history' | 'account' | null;
+const panelTitles = { friends: '말동무 선택', keyboard: '글자로 쓰기', history: '이전 대화', account: '내 계정' };
+type ScreenProps = { initialArchive: ConversationArchive; readFailed: boolean; user: Member };
 const friendIds = Object.keys(friends) as FriendId[];
 
-export function ConversationScreen({ initialArchive, readFailed }: ScreenProps) {
-  const conversation = useConversation(initialArchive, readFailed);
+export function ConversationScreen({ initialArchive, readFailed, user }: ScreenProps) {
+  const conversation = useConversation(initialArchive, readFailed, user.id);
   const { friend, turn, archive, pending, notice } = conversation;
   const [panel, setPanel] = useState<Panel>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -75,6 +78,7 @@ export function ConversationScreen({ initialArchive, readFailed }: ScreenProps) 
     stopReading();
     setInputNotice(instruction);
     setSendError('');
+    if (next === 'account') conversation.cancel();
     setPanel(next);
   }
 
@@ -222,6 +226,9 @@ export function ConversationScreen({ initialArchive, readFailed }: ScreenProps) 
                   style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
                   <Text style={styles.keyboardLabel}>이전 대화</Text>
                 </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => openPanel('account')} style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
+                  <Text style={styles.keyboardLabel}>내 계정</Text>
+                </Pressable>
               </View>
             </View>
           </View>
@@ -233,12 +240,13 @@ export function ConversationScreen({ initialArchive, readFailed }: ScreenProps) 
           <Pressable accessible={false} style={styles.backdrop} onPress={closePanel} />
           <View style={[styles.sheet, panel === 'keyboard' ? styles.composer : { paddingBottom: Math.max(bottom, 16) }]}>
             <View style={styles.sheetHeader}>
-              <Text accessibilityRole="header" style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{panel === 'friends' ? '말동무 선택' : panel === 'history' ? '이전 대화' : '글자로 쓰기'}</Text>
+              <Text accessibilityRole="header" style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{panel === null ? '' : panelTitles[panel]}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={closePanel} style={styles.iconButton}>
                 <Icon name="close" color={colors.ink} />
               </Pressable>
             </View>
-            {panel === 'friends' ? <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
+            {panel === 'account' && <ScrollView><AccountPanel user={user} /></ScrollView>}
+            {panel !== 'account' && (panel === 'friends' ? <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
               {friendIds.map(id => (
                 <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: id === friend }}
                   onPress={() => changeFriend(id)} style={({ pressed }) => [styles.friendRow, pressed && styles.pressed]}>
@@ -256,7 +264,7 @@ export function ConversationScreen({ initialArchive, readFailed }: ScreenProps) 
                 onNewRound={turn.topic === '끝말잇기' && (turn.usedWords?.length ?? 0) > 1 && !draft.trim() ? () => void send('새 판') : undefined}
                 placeholder={turn.topic === '끝말잇기' ? wordChainStartPhrase(turn.word) + ' 시작하는 단어' : '하고 싶은 이야기를 써 주세요.'}
               />
-            )}
+            ))}
           </View>
         </KeyboardAvoidingView>}
     </>

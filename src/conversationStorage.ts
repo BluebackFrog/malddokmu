@@ -79,9 +79,10 @@ function decodeArchive(raw: string, legacy: boolean): ConversationArchive {
   return { friend: data.friend, chats };
 }
 
-async function readArchive(): Promise<ConversationArchive> {
-  const current = await AsyncStorage.getItem(archiveKey);
+async function readArchive(userId?: string): Promise<ConversationArchive> {
+  const current = await AsyncStorage.getItem(userId ? `${archiveKey}.${userId}` : archiveKey);
   if (current !== null) return decodeArchive(current, false);
+  if (userId) return { friend: 'hodam', chats: {} };
   const previous = await AsyncStorage.getItem(legacySessionKey);
   if (previous !== null) return decodeArchive(previous, true);
   const friend = await AsyncStorage.getItem(legacyFriendKey);
@@ -90,23 +91,23 @@ async function readArchive(): Promise<ConversationArchive> {
 
 let writeQueue = Promise.resolve();
 
-export function loadConversation(): Promise<ConversationArchive> {
-  return writeQueue.then(readArchive);
+export function loadConversation(userId?: string): Promise<ConversationArchive> {
+  return writeQueue.then(() => readArchive(userId));
 }
 
-function updateArchive(update: (archive: ConversationArchive) => ConversationArchive): Promise<ConversationArchive> {
+function updateArchive(update: (archive: ConversationArchive) => ConversationArchive, userId?: string): Promise<ConversationArchive> {
   // 기록을 읽은 뒤 쓰는 과정 전체를 순서대로 실행한다. 읽기가 실패하면 기존 저장값을 보존한다.
   const write = writeQueue.then(async () => {
-    const archive = update(await readArchive());
-    await AsyncStorage.setItem(archiveKey, JSON.stringify(archive));
+    const archive = update(await readArchive(userId));
+    await AsyncStorage.setItem(userId ? `${archiveKey}.${userId}` : archiveKey, JSON.stringify(archive));
     return archive;
   });
   writeQueue = write.then(() => {}, () => {});
   return write;
 }
 
-export function savePreferredFriend(friend: FriendId): Promise<ConversationArchive> {
-  return updateArchive(archive => ({ ...archive, friend }));
+export function savePreferredFriend(friend: FriendId, userId?: string): Promise<ConversationArchive> {
+  return updateArchive(archive => ({ ...archive, friend }), userId);
 }
 
 export function withExchange(archive: ConversationArchive, friend: FriendId, topic: Topic, exchange: StoredExchange): ConversationArchive {
@@ -119,6 +120,11 @@ export function withExchange(archive: ConversationArchive, friend: FriendId, top
   return { ...archive, chats: { ...archive.chats, [key]: exchanges.slice(-historyLimit) } };
 }
 
-export function saveExchange(friend: FriendId, topic: Topic, exchange: StoredExchange): Promise<ConversationArchive> {
-  return updateArchive(archive => withExchange(archive, friend, topic, exchange));
+export function saveExchange(friend: FriendId, topic: Topic, exchange: StoredExchange, userId?: string): Promise<ConversationArchive> {
+  return updateArchive(archive => withExchange(archive, friend, topic, exchange), userId);
+}
+
+export async function clearConversation(userId: string): Promise<void> {
+  await writeQueue;
+  await AsyncStorage.removeItem(`${archiveKey}.${userId}`);
 }

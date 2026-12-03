@@ -14,14 +14,14 @@ function newChat(turn: Turn): Chat {
   return { turn, opener: turn.text, id: newHistoryId(), recent: [] };
 }
 
-export function useConversation(initial: ConversationArchive, readFailed: boolean) {
+export function useConversation(initial: ConversationArchive, readFailed: boolean, userId?: string) {
   const [archive, setArchive] = useState(initial);
   const [friend, setFriend] = useState(initial.friend);
   const [chat, setChat] = useState(() => newChat(greetingTurn(initial.friend)));
   const [pendingExchange, setPendingExchange] = useState<{ id: string; sent: string; topic: Topic }>();
   const pending = pendingExchange?.sent ?? '';
   const [localNotice, setLocalNotice] = useState('');
-  const { historyNotice, saveRecord } = useHistorySync();
+  const { historyNotice, saveRecord } = useHistorySync(userId);
   const chats = useRef(new Map<string, Chat>());
   const topics = useRef(new Map<FriendId, Topic>());
   const currentRequest = useRef<AbortController | null>(null);
@@ -51,7 +51,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     if (nextFriend !== friend) {
       setFriend(nextFriend);
       setArchive(current => ({ ...current, friend: nextFriend }));
-      if (!readFailed) remember(savePreferredFriend(nextFriend));
+      if (!readFailed) remember(savePreferredFriend(nextFriend, userId));
     }
   }
 
@@ -85,7 +85,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       topics.current.set(friend, next.topic);
       setChat(updated);
       setArchive(current => withExchange(current, friend, next.topic, exchange));
-      if (!readFailed) remember(saveExchange(friend, next.topic, exchange));
+      if (!readFailed) remember(saveExchange(friend, next.topic, exchange, userId));
       void saveRecord({ ...base, conversationId: updated.id, topic: next.topic, status: '완료', reply: next.text });
     } catch (error) {
       if (currentRequest.current !== controller) {

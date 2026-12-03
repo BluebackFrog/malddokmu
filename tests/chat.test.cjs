@@ -1,5 +1,5 @@
 // 서버 경로를 그대로 실행하고, 유료 모델 응답만 고정해 검증한다.
-const { afterEach, test } = require('node:test');
+const { afterEach, beforeEach, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -14,6 +14,13 @@ require.extensions['.ts'] = (module, file) => {
 
 const { POST } = require('../src/app/api/chat+api.ts');
 const { requestReply } = require('../src/chat.ts');
+const auth = require('../src/server/auth.ts');
+const { setSession } = require('../src/auth/state.ts');
+beforeEach(t => {
+  const user = { id: 'test-member', provider: 'kakao', name: '가상 사용자' };
+  t.mock.method(auth, 'requireMember', async () => user);
+  setSession({ user, token: 'a'.repeat(64), expiresAt: Date.now() + 60000 });
+});
 const originalFetch = global.fetch;
 const originalKey = process.env.OPENAI_API_KEY;
 afterEach(() => {

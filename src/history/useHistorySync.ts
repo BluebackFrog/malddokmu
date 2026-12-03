@@ -7,28 +7,28 @@ const retainedNotice = '보내지 못한 대화 기록은 이 기기에 따로 �
 const pendingUpload = '대화 기록 전송을 확인하지 못했어요. 잠시 후 다시 시도할게요.';
 const pendingDevice = '이 기기에 대화 기록을 저장하지 못했어요. 앱을 열어 두면 다시 시도해요.';
 
-export function useHistorySync() {
+export function useHistorySync(userId?: string) {
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   const [active, setActive] = useState(AppState.currentState !== 'background');
 
   const report = useCallback((operation: ReturnType<typeof syncHistory>): Promise<void> => {
     return operation.then(
       result => {
-        if (hasUnwrittenHistory()) setHistoryNotice(pendingDevice);
+        if (hasUnwrittenHistory(userId)) setHistoryNotice(pendingDevice);
         else setHistoryNotice(result === 'retained' ? retainedNotice : null);
       },
-      () => setHistoryNotice(hasUnwrittenHistory() ? pendingDevice : pendingUpload),
+      () => setHistoryNotice(hasUnwrittenHistory(userId) ? pendingDevice : pendingUpload),
     );
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => setActive(state === 'active'));
     return () => listener.remove();
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (active) void report(syncHistory());
-  }, [active, report]);
+    if (active) void report(syncHistory(userId));
+  }, [active, report, userId]);
 
   useEffect(() => {
     if (!active || !historyNotice || historyNotice === retainedNotice) return;
@@ -38,7 +38,7 @@ export function useHistorySync() {
     let timer = setTimeout(retry, delay);
 
     async function retry() {
-      await report(syncHistory());
+      await report(syncHistory(userId));
       if (cancelled) return;
       delay = Math.min(delay * 2, 60000);
       timer = setTimeout(retry, delay);
@@ -47,10 +47,10 @@ export function useHistorySync() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, historyNotice, report]);
+  }, [active, historyNotice, report, userId]);
 
   function saveRecord(record: ConversationRecord): Promise<void> {
-    return report(saveHistory(record));
+    return report(saveHistory(record, userId));
   }
 
   return { historyNotice, saveRecord };

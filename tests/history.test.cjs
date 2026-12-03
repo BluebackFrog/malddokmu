@@ -11,7 +11,7 @@ require.extensions['.ts'] = (module, file) => {
   module._compile(outputText, file);
 };
 const { POST } = require('../src/app/api/history+api.ts');
-const token = crypto.randomUUID();
+const token = 'a'.repeat(64);
 const item = {
   id: crypto.randomUUID(), conversationId: crypto.randomUUID(), sentAt: new Date().toISOString(),
   friend: 'hodam', topic: '말동무', mode: '일반', status: '완료', prompt: '=그대로', reply: '반가워유.',
@@ -23,15 +23,18 @@ function send(body, auth = token) {
   }));
 }
 
-test('쓰기 허용 필드, 설치 토큰 분리, 실제 저장 확인', async t => {
+test('쓰기 허용 필드, 회원 토큰 분리, 실제 저장 확인', async t => {
   t.mock.method(global, 'fetch', async (_url, options) => {
-    const { writer, row } = JSON.parse(options.body);
+    const { writer, row, sessionHash, action } = JSON.parse(options.body);
     assert.equal(writer, 'only-for-test');
     assert.equal(row.length, 10);
-    assert.match(row[1], /^[0-9a-f]{64}$/);
+    assert.match(sessionHash, /^[0-9a-f]{64}$/);
+    assert.notEqual(sessionHash, token);
+    assert.equal(row[1], '');
+    assert.equal(action, 'history.append');
     assert.equal(row[8], '=그대로');
     assert.ok(!row.includes(token));
-    return Response.json({ saved: true });
+    return Response.json({ ok: true, saved: true });
   });
   process.env.CHAT_SHEETS_URL = 'https://script.invalid/test';
   process.env.CHAT_SHEETS_KEY = 'only-for-test';
@@ -43,7 +46,7 @@ test('쓰기 허용 필드, 설치 토큰 분리, 실제 저장 확인', async t
 });
 
 test('대화 서버가 수락한 160자 이모지 발화는 같은 길이 기준으로 기록한다', async t => {
-  t.mock.method(global, 'fetch', async () => Response.json({ saved: true }));
+  t.mock.method(global, 'fetch', async () => Response.json({ ok: true, saved: true }));
   process.env.CHAT_SHEETS_URL = 'https://script.invalid/test';
   process.env.CHAT_SHEETS_KEY = 'only-for-test';
   const prompt = '가'.repeat(159) + '🌱';

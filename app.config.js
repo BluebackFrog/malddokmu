@@ -1,10 +1,15 @@
-// 로컬 시뮬레이터의 배포용 미리보기에는 같은 Mac에서 실행 중인 API 서버를 연결한다.
 module.exports = ({ config }) => {
-  if (process.env.MALDDOKMU_SIMULATOR_PREVIEW !== '1') return config;
+  const nativeKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim();
+  const origin = process.env.MALDDOKMU_SIMULATOR_PREVIEW === '1'
+    ? 'http://127.0.0.1:8091' : process.env.AUTH_PUBLIC_URL?.trim();
+  const plugins = config.plugins.map(plugin => plugin === 'expo-router' && origin ? [plugin, { origin }] : plugin);
+  plugins.push('expo-secure-store', 'expo-apple-authentication', 'expo-web-browser');
+  plugins.push(['expo-build-properties', { android: { extraMavenRepos: ['https://devrepo.kakao.com/nexus/content/groups/public/'] } }]);
+  if (nativeKey) plugins.push(['@react-native-seoul/kakao-login', { kakaoAppKey: nativeKey }]);
   return {
     ...config,
-    plugins: config.plugins.map(plugin => plugin === 'expo-router'
-      ? [plugin, { origin: 'http://127.0.0.1:8091' }]
-      : plugin),
+    ios: { ...config.ios, usesAppleSignIn: true },
+    android: { ...config.android, package: 'com.malddokmu.app' },
+    plugins,
   };
 };

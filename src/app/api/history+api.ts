@@ -1,3 +1,5 @@
+import { sessionHash } from '../../server/auth';
+import { apiError, sheets } from '../../server/sheets';
 import { chatTextLength, maxInputLength } from '../../chat';
 import { companionProfiles } from '../../companionProfiles';
 import type { ConversationRecord } from '../../history/types';
@@ -20,30 +22,16 @@ function validRecord(value: unknown): value is ConversationRecord {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const auth = request.headers.get('authorization') || '';
-  if (!auth.startsWith('Bearer ') || !uuid.test(auth.slice(7))) return Response.json({ saved: false }, { status: 401 });
-  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
-    return Response.json({ saved: false }, { status: 415 });
-  }
-  const field = await request.json().catch(() => null);
-  if (!validRecord(field)) return Response.json({ saved: false }, { status: 400 });
-  const url = process.env.CHAT_SHEETS_URL;
-  const writer = process.env.CHAT_SHEETS_KEY;
-  if (!url || !writer) return Response.json({ saved: false }, { status: 503 });
-
-  // 기기 토큰 원문은 시트로 보내지 않는다. 임의의 추가 필드도 전송하지 않는다.
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(auth.slice(7)));
-  const user = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
-  const { id, conversationId, sentAt, friend, topic, mode, status, prompt, reply } = field;
-  const row = [id, user, conversationId, sentAt, companionProfiles[friend].name, topic, mode, status, prompt, reply];
   try {
-    const response = await fetch(url, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ writer, row }), signal: AbortSignal.timeout(12000),
-    });
-    if (response.ok && (await response.json()).saved === true) return Response.json({ saved: true });
-  } catch {
-    // 원문이나 서버 키를 로그에 포함하지 않는다. 앱은 같은 기록을 다시 보낸다.
-  }
-  return Response.json({ saved: false }, { status: 502 });
+    const digest = await sessionHash(request);
+    if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+      return Response.json({ saved: false }, { status: 415 });
+    }
+    const field = await request.json().catch(() => null);
+    if (!validRecord(field)) return Response.json({ saved: false }, { status: 400 });
+    const { id, conversationId, sentAt, friend, topic, mode, status, prompt, reply } = field;
+    const row = [id, '', conversationId, sentAt, companionProfiles[friend].name, topic, mode, status, prompt, reply];
+    await sheets('history.append', { sessionHash: digest, row });
+    return Response.json({ saved: true });
+  } catch (error) { return apiError(error); }
 }

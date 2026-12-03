@@ -24,7 +24,7 @@ function moduleFrom(path, dependencies = {}) {
 const health = moduleFrom('../src/healthEducation.ts');
 const profiles = moduleFrom('../src/companionProfiles.ts');
 function open(rows) {
-  const storage = { getItem: async key => rows.get(key) ?? null, setItem: async (key, value) => { rows.set(key, value); } };
+  const storage = { removeItem: async key => { rows.delete(key); }, getItem: async key => rows.get(key) ?? null, setItem: async (key, value) => { rows.set(key, value); } };
   return moduleFrom('../src/conversationStorage.ts', {
     '@react-native-async-storage/async-storage': { __esModule: true, default: storage },
     './companionProfiles': profiles, './healthEducation': health,
@@ -80,6 +80,21 @@ test('동시 저장, 같은 기록 갱신, 친구 변경은 순서대로 적용�
   assert.equal(archive.chats['boksil/말동무'][0].reply, '답변 30');
   assert.deepEqual(JSON.parse(JSON.stringify(archive.chats['hodam/건강정보'][0].sources)), sources);
   assert.deepEqual(JSON.stringify(await open(rows).loadConversation()), JSON.stringify(archive));
+});
+
+test('회원별 기록과 로그인 전 기록을 섞지 않고 선택한 회원만 지운다', async () => {
+  const rows = new Map();
+  const storage = open(rows);
+  await storage.saveExchange('boksil', '말동무', exchange('legacy'));
+  await storage.saveExchange('hodam', '말동무', exchange('a'), 'member-a');
+  await storage.saveExchange('boksoon', '말동무', exchange('b'), 'member-b');
+  assert.equal(Object.keys((await storage.loadConversation('member-a')).chats).length, 1);
+  assert.equal((await storage.loadConversation('member-a')).chats['hodam/말동무'][0].id, 'a');
+  assert.equal(Object.keys((await storage.loadConversation('member-c')).chats).length, 0);
+  await storage.clearConversation('member-a');
+  assert.equal(Object.keys((await storage.loadConversation('member-a')).chats).length, 0);
+  assert.equal((await storage.loadConversation('member-b')).chats['boksoon/말동무'][0].id, 'b');
+  assert.equal((await storage.loadConversation()).chats['boksil/말동무'][0].id, 'legacy');
 });
 
 test('깨진 기기 기록은 읽기·추가·친구 변경으로 덮어쓰지 않으며 수정된 뒤에는 다시 저장할 수 있다', async () => {
