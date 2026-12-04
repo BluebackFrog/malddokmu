@@ -190,6 +190,30 @@ export async function requireMember(request: Request): Promise<Member> {
   return result.user;
 }
 
+type PaidService = 'chat' | 'tts';
+
+export async function authorizeProviderRequest<T>(request: Request, prepare: () => Promise<{ value: T; service?: PaidService }>): Promise<T> {
+  const digest = await sessionHash(request);
+  request.signal.throwIfAborted();
+  let prepared;
+  let validationError;
+  try { prepared = await prepare(); } catch (error) { validationError = error; }
+  request.signal.throwIfAborted();
+  const service = prepared?.service;
+  const setting = service && (service === 'chat' ? process.env.CHAT_DAILY_LIMIT : process.env.TTS_DAILY_LIMIT)?.trim();
+  if (setting && (!/^[1-9]\d*$/.test(setting) || !Number.isSafeInteger(Number(setting)))) {
+    throw new ApiError(503, '하루 이용 횟수 설정을 확인하고 있어요. 잠시 후 다시 시도해 주세요.');
+  }
+  // 잘못된 입력에는 횟수를 쓰지 않는다. 정상 요청은 한 번의 시트 왕복으로 회원과 한도를 함께 확인한다.
+  const result = setting
+    ? await sheets<{ user: Member }>('usage.reserve', { sessionHash: digest, service, limit: Number(setting) })
+    : await sheets<{ user: Member }>('auth.session', { sessionHash: digest });
+  if (result.user.deleting) throw new ApiError(401, '회원 탈퇴를 완료해 주세요.');
+  if (!prepared) throw validationError;
+  request.signal.throwIfAborted();
+  return prepared.value;
+}
+
 export async function deleteMember(request: Request): Promise<void> {
   const digest = await sessionHash(request);
   // 삭제 중 표시를 먼저 기록해 동시 로그인이나 대화 저장으로 데이터가 다시 생기지 않도록 한다.

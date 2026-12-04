@@ -22,15 +22,14 @@ import {
   type FrameInfo,
 } from 'react-native-reanimated';
 
-import { stages } from './characterMotion';
-import { greetingMesh, greetingSeconds } from './greetingMotion';
+import { fitCharacter, followCharacter, stages } from './characterMotion';
+import { greetingEyeUniforms, greetingMesh, greetingSeconds, puppyGreetingClearance } from './greetingMotion';
 import { companionFrame, roomItems } from './companionRig';
 import { eyelidShader, outlineShader, roomShader } from './characterShader';
 import { eyeUniforms } from './profileArtwork';
 import { paintRig } from './rigMesh';
 import { friends, type FriendId, type Turn } from './conversation';
 import {
-  activityCue,
   destinationFloor,
   dialogueCel,
   floor,
@@ -75,7 +74,7 @@ function useMotionPreferences() {
 
 const roomIds: Record<FriendId, number> = { boksoon: 1, deoksu: 2, boksil: 3, hodam: 4, dodam: 5 };
 const sampling = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
-type MeshProps = { mesh: DerivedValue<ReturnType<typeof paintRig>>; image: SkImage | DerivedValue<SkImage | null> };
+type MeshProps = { mesh: DerivedValue<ReturnType<typeof paintRig>>; image: SkImage | DerivedValue<SkImage> };
 
 function RigDrawing({ mesh, image, eyes }: MeshProps & { eyes?: DerivedValue<ReturnType<typeof eyeUniforms> & { closed: number }> }) {
   const vertices = useDerivedValue(() => mesh.get().vertices);
@@ -96,7 +95,10 @@ function RigDrawing({ mesh, image, eyes }: MeshProps & { eyes?: DerivedValue<Ret
   );
 }
 
-type CharacterProps = Omit<SceneProps, 'paused' | 'actorSpace'> & {
+type CompanionArt = { friend: FriendId; turn: Turn; roomImage: SkImage; dailyImage: SkImage };
+type CharacterProps = Pick<SceneProps, 'listening' | 'speaking'> & CompanionArt & {
+  greetingImage: SkImage;
+  roomProps: SkImage;
   moving: boolean;
   reduced: boolean;
   scale: number;
@@ -105,21 +107,33 @@ type CharacterProps = Omit<SceneProps, 'paused' | 'actorSpace'> & {
   groundY: number;
 };
 
-function Character({ friend, turn, listening, speaking, moving, reduced, scale, width, height, groundY }: CharacterProps) {
+function CompanionAssets({ friend, turn, onReady }: Pick<SceneProps, 'friend' | 'turn'> & { onReady: (art: CompanionArt) => void }) {
   const roomImage = useImage(friends[friend].room);
-  const greetingImage = useImage(require('../assets/friends/greetings.webp'));
   const dailyImage = useImage(friends[friend].idle);
-  const props = useImage(require('../assets/friends/room-props.webp'));
+  useEffect(() => {
+    if (roomImage && dailyImage) onReady({ friend, turn, roomImage, dailyImage });
+  }, [friend, turn, roomImage, dailyImage, onReady]);
+  return null;
+}
+
+function Character({
+  friend, turn, listening, speaking, moving, reduced, scale, width, height, groundY,
+  roomImage, dailyImage, greetingImage, roomProps,
+}: CharacterProps) {
   const plan = floorPlans[friend];
   const track = routes[friend];
   const stage = stages[friend];
-  const roomId = props ? roomIds[friend] : 0;
-  const ready = !!roomImage && !!dailyImage && !!greetingImage && !!props;
-  const canIdle = moving && ready && !listening && !speaking;
+  const roomId = roomIds[friend];
+  const canIdle = !listening && !speaking;
+  const showApple = turn.pose === 'apple' && !listening;
+  const greeting = turn.pose === 'greet' || turn.pose === 'wave';
   const greetingTime = useSharedValue(0);
   const quiet = useSharedValue(0);
   const routeTime = useSharedValue(0);
   const elapsed = useSharedValue(0);
+  const cameraCenter = useSharedValue(plan.home);
+  const maxCameraLag = Math.min(24, width * 0.075 / scale);
+  const route = useDerivedValue(() => sampleRoute(track, routeTime.get(), greeting));
 
   const clock = useFrameCallback(
     useCallback(
@@ -132,45 +146,59 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
           greetingTime.set(Math.min(greetingSeconds, greetingTime.get() + dt / 1000));
         }
         const at = routeTime.get();
+        const state = route.get();
+        const target = plan.home + (plan.stop - plan.home) * state.progress;
+        const center = cameraCenter.get();
+        if (center !== target) cameraCenter.set(followCharacter(center, target, dt, maxCameraLag));
         if (!canIdle || quiet.get() < plan.delay) {
-          if (canIdle) quiet.set(quiet.get() + dt);
-          const state = sampleRoute(track, at);
-          // 대화를 시작하면 디디던 발을 놓고, 치던 손장단은 한 박자만 마무리한다.
-          const finishPat = state.cue === activityCue.kneePat;
-          if (!finishPat && !((listening || speaking) && state.settling)) return;
+          // 산책 중 끝말잇기를 시작하면 발을 딛고 소품을 놓은 뒤부터 사과를 보여 준다.
+          if (!showApple || state.handsFreeAtRest) {
+            if (canIdle) quiet.set(quiet.get() + dt);
+            if (!state.settling) return;
+          }
         }
         routeTime.set((at + dt) % track[track.length - 1].until);
       },
-      [canIdle, elapsed, greetingTime, listening, speaking, plan.delay, quiet, routeTime, track],
+      [cameraCenter, canIdle, elapsed, greetingTime, maxCameraLag, plan, quiet, route, routeTime, showApple, track],
     ),
     false,
   );
 
   useEffect(() => {
     quiet.set(0);
-  }, [canIdle, quiet, turn]);
+  }, [canIdle, quiet, reduced, turn]);
   useEffect(() => {
-    if (turn.pose === 'greet') routeTime.set(0);
+    // 동작 줄이기를 켠 순간 발이나 소품이 공중에 멈추지 않도록 대화 자세로 돌아간다.
+    if (reduced || turn.pose === 'greet') {
+      routeTime.set(0);
+      cameraCenter.set(plan.home);
+    }
     if (turn.pose === 'greet' || turn.pose === 'wave') greetingTime.set(0);
-  }, [turn, greetingTime, routeTime]);
+  }, [turn, cameraCenter, greetingTime, plan.home, routeTime, reduced]);
   useEffect(() => {
-    clock.setActive(moving && ready);
+    clock.setActive(moving);
     return () => clock.setActive(false);
-  }, [clock, moving, ready]);
+  }, [clock, moving]);
 
   // 대화 버튼을 누르거나 산책을 시작해도 손이 한 프레임 만에 다른 자세로 넘어가지 않게 한다.
-  const route = useDerivedValue(() => sampleRoute(track, routeTime.get()));
-  const homePose = useDerivedValue(() => {
+  const dialoguePose = useDerivedValue(() => {
     const state = route.get();
     const atHome = state.progress === 0 && state.cel === dialogueCel;
-    return atHome && quiet.get() < plan.delay && !listening ? turn.pose : 'listen';
+    if (showApple && state.handsFreeAtRest && quiet.get() < plan.delay - 300) return 'apple';
+    return atHome && !showApple && quiet.get() < plan.delay && !listening ? turn.pose : 'listen';
   });
   const front = useDerivedValue(() => {
     const state = route.get();
-    return state.cel === dialogueCel && state.progress === 0 && (turn.pose === 'greet' || turn.pose === 'wave');
+    return greeting && state.cel === dialogueCel && state.progress === 0;
   });
-  const apple = useDerivedValue(() => withTiming(homePose.get() === 'apple' ? 1 : 0, { duration: 300 }));
-  const relax = useDerivedValue(() => withTiming(homePose.get() === 'relax' ? 1 : 0, { duration: 300 }));
+  const apple = useDerivedValue(() => {
+    const target = dialoguePose.get() === 'apple' ? 1 : 0;
+    return reduced ? target : withTiming(target, { duration: 300 });
+  });
+  const relax = useDerivedValue(() => {
+    const target = dialoguePose.get() === 'relax' ? 1 : 0;
+    return reduced ? target : withTiming(target, { duration: 300 });
+  });
   const frame = useDerivedValue(() => {
     const state = route.get();
     const seconds = elapsed.get() / 1000;
@@ -186,7 +214,7 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
     const { state, rig, x, y } = frame.get();
     return {
       room: [roomId, plan.stop, plan.leftward ? -1 : 1, stage.shadowWidth * plan.dialogueScale * 0.46],
-      actor: [x, y],
+      actor: [x, y, front.get() && friend === 'boksil' && !reduced ? puppyGreetingClearance(greetingTime.get()) : rig.clearance],
       hand: rig.hand,
       watering: [rig.held === 10 && friend === 'deoksu' ? rig.objectAngle : 0, 0],
       action: [state.cue, state.value],
@@ -197,15 +225,19 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
   const foreground = useDerivedValue(() => ({ ...roomUniforms.get(), foreground: 1 }));
   const actorMesh = useDerivedValue(() => {
     if (!front.get()) return paintRig(friend, frame.get().rig.pieces);
-    const greeting = homePose.get() === 'greet' || homePose.get() === 'wave';
+    const greeting = dialoguePose.get() === 'greet' || dialoguePose.get() === 'wave';
     // 동작 줄이기에서는 사람은 손바닥을 보이고, 동물은 발을 땅에 댄다.
     let t = greeting ? greetingTime.get() : greetingSeconds;
-    if (greeting && reduced) t = friend === 'boksil' ? greetingSeconds : 0.8;
+    if (greeting && reduced) t = friend === 'boksil' || friend === 'hodam' ? greetingSeconds : 0.8;
     return greetingMesh(friend, t);
   });
   const actorImage = useDerivedValue(() => front.get() ? greetingImage : dailyImage);
   const eyeShape = useMemo(() => eyeUniforms(friend), [friend]);
-  const eyes = useDerivedValue(() => ({ ...eyeShape, closed: front.get() ? 0 : frame.get().rig.blink }));
+  const frontEyes = useMemo(() => greetingEyeUniforms(friend), [friend]);
+  const eyes = useDerivedValue(() => ({
+    ...(front.get() ? frontEyes : eyeShape),
+    closed: front.get() && reduced ? 0 : frame.get().rig.blink,
+  }));
   const hasItems = friend === 'deoksu' || friend === 'dodam';
   const objects = useDerivedValue(() => {
     const { rig } = frame.get();
@@ -228,9 +260,9 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
 
   // 발과 가구를 같은 바닥 좌표에 두고 카메라만 따라가게 한다.
   const camera = useDerivedValue(() => {
-    const x = frame.get().x;
-    const actorX = plan.leftward ? stageWidth - x : x;
-    return [{ translateX: width / 2 - actorX * scale }, { translateY: groundY - floor * scale }, { scale }];
+    const center = cameraCenter.get();
+    const x = plan.leftward ? stageWidth - center : center;
+    return [{ translateX: width / 2 - x * scale }, { translateY: groundY - floor * scale }, { scale }];
   });
   const pathCenter = (plan.home + plan.stop) / 2;
   const roomCenter = plan.leftward ? stageWidth - pathCenter : pathCenter;
@@ -243,55 +275,44 @@ function Character({ friend, turn, listening, speaking, moving, reduced, scale, 
     x: roomCenter - 256 * roomScale, y: floor - stage.floorY * roomScale,
     width: 512 * roomScale, height: 768 * roomScale,
   };
-  const magnification = Math.max(1, PixelRatio.get() / 1.7);
   return (
-    <Canvas colorSpace="srgb" style={{
-      position: 'absolute', left: 0, top: 0, width: width / magnification, height: height / magnification,
-      transformOrigin: 'top left', transform: [{ scale: magnification }],
-    }}>
-      {ready && (
-        <Group transform={[{ scale: 1 / magnification }]}>
-          <Group transform={camera}>
-            <RoomImage image={roomImage} {...roomBounds} fit="fill" />
-            <Rect {...roomBounds} color="rgba(32, 41, 55, 0.075)" />
-            <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
-              <Shader source={roomShader} uniforms={roomUniforms}>
-                <ImageShader image={props} sampling={sampling} />
-              </Shader>
-            </Rect>
-            {hasItems && (
-              <Group transform={itemPlacement}>
-                <RigDrawing mesh={objects} image={dailyImage} />
-              </Group>
-            )}
-            <Group transform={actorPlacement}>
-              <RigDrawing mesh={actorMesh} image={actorImage} eyes={eyes} />
-            </Group>
-            {(friend === 'hodam' || friend === 'deoksu') && (
-              <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
-                <Shader source={roomShader} uniforms={foreground}>
-                  <ImageShader image={props} sampling={sampling} />
-                </Shader>
-              </Rect>
-            )}
-          </Group>
+    <Group transform={camera}>
+      <RoomImage image={roomImage} {...roomBounds} fit="fill" />
+      <Rect {...roomBounds} color="rgba(32, 41, 55, 0.075)" />
+      <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
+        <Shader source={roomShader} uniforms={roomUniforms}>
+          <ImageShader image={roomProps} sampling={sampling} />
+        </Shader>
+      </Rect>
+      {hasItems && (
+        <Group transform={itemPlacement}>
+          <RigDrawing mesh={objects} image={dailyImage} />
         </Group>
       )}
-    </Canvas>
+      <Group transform={actorPlacement}>
+        <RigDrawing mesh={actorMesh} image={actorImage} eyes={eyes} />
+      </Group>
+      {(friend === 'hodam' || friend === 'deoksu') && (
+        <Rect x={0} y={0} width={stageWidth} height={stageHeight}>
+          <Shader source={roomShader} uniforms={foreground}>
+            <ImageShader image={roomProps} sampling={sampling} />
+          </Shader>
+        </Rect>
+      )}
+    </Group>
   );
 }
 
 export function SceneArtwork({ friend, turn, listening, speaking, paused, actorSpace }: SceneProps) {
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
+  const [art, setArt] = useState<CompanionArt>();
+  const greetingImage = useImage(require('../assets/friends/greetings.webp'));
+  const roomProps = useImage(require('../assets/friends/room-props.webp'));
   const { active, reduced } = useMotionPreferences();
-  const companion = friends[friend];
-  const { frontHeight } = stages[friend];
-  const animal = friend === 'boksil' || friend === 'hodam';
-  const scale = Math.min(
-    1.5 * Math.min(height / 710, width / stageWidth) * (animal ? 1.12 : 1),
-    Math.max(0, actorSpace.height - 12) / (frontHeight + (animal ? 52 : 8)),
-  );
-  const groundY = actorSpace.y + (actorSpace.height + frontHeight * scale) / 2;
+  const visibleFriend = art?.friend ?? friend;
+  const companion = friends[visibleFriend];
+  const { scale, groundY } = fitCharacter(visibleFriend, width, height, actorSpace);
+  const magnification = Math.max(1, PixelRatio.get() / 1.7);
 
   return (
     <View
@@ -302,20 +323,29 @@ export function SceneArtwork({ friend, turn, listening, speaking, paused, actorS
       style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
       onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}
     >
-      {scale > 0 && (
-        <Character
-          key={friend}
-          friend={friend}
-          turn={turn}
-          listening={listening}
-          speaking={speaking}
-          moving={active && !reduced && !paused}
-          reduced={reduced}
-          scale={scale}
-          width={width}
-          height={height}
-          groundY={groundY}
-        />
+      <CompanionAssets key={friend} friend={friend} turn={turn} onReady={setArt} />
+      {art && greetingImage && roomProps && scale > 0 && (
+        <Canvas colorSpace="srgb" style={{
+          position: 'absolute', left: 0, top: 0, width: width / magnification, height: height / magnification,
+          transformOrigin: 'top left', transform: [{ scale: magnification }],
+        }}>
+          <Group transform={[{ scale: 1 / magnification }]}>
+            <Character
+              key={art.friend}
+              {...art}
+              greetingImage={greetingImage}
+              roomProps={roomProps}
+              listening={listening}
+              speaking={speaking}
+              moving={active && !reduced && !paused && art.friend === friend}
+              reduced={reduced}
+              scale={scale}
+              width={width}
+              height={height}
+              groundY={groundY}
+            />
+          </Group>
+        </Canvas>
       )}
     </View>
   );

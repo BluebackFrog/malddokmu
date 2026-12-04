@@ -41,7 +41,7 @@ export async function dictateKorean(): Promise<string | null> {
       },
     });
   } catch {
-    throw new DictationError('unavailable', '이 기기에서 음성 입력을 열 수 없어요.');
+    throw new DictationError('unavailable', '음성 입력을 열 수 없어요. 입력칸에 글로 써 주세요.');
   }
 
   if (result.resultCode === launcher.ResultCode.Canceled) return null;

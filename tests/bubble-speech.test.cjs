@@ -102,3 +102,56 @@ test('저장한 음소거, 기록 화면 및 백그라운드에서는 요청하�
   ui.appState.change('inactive');
   assert.equal(ui.calls[0].signal.aborted, true);
 });
+
+test('캐릭터 음성 실패 후 선택한 답변만 기기 음성으로 읽고 중복 탭·기기 음성 실패를 구분한다', async () => {
+  const ui = screen();
+  const turn = reply('cloud-limit');
+  ui.render(turn);
+  ui.calls[0].fail(new Error('캐릭터 음성 한도'));
+  await new Promise(resolve => setImmediate(resolve));
+  const alternative = ui.render(turn).readOnDevice;
+  assert.equal(typeof alternative, 'function');
+  alternative();
+  alternative();
+  assert.equal(ui.calls.length, 2);
+  assert.equal(ui.calls[1].turn.deviceOnly, true);
+  assert.equal(ui.calls[1].turn.text, turn.text);
+  ui.calls[1].fail(new Error('기기 음성 준비 실패'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.render(turn).deviceSpeechFailed, true);
+  ui.appState.currentState = 'background';
+  ui.appState.change('background');
+  ui.render(turn).readOnDevice();
+  assert.equal(ui.calls.length, 2);
+  ui.appState.currentState = 'active';
+  ui.appState.change('active');
+  const returned = ui.render(turn);
+  assert.equal(returned.deviceSpeechFailed, true);
+  assert.equal(ui.calls.length, 2);
+  returned.readOnDevice();
+  assert.equal(ui.calls.length, 3);
+  assert.deepEqual(ui.calls.map(call => call.turn.deviceOnly), [false, true, true]);
+  assert.equal(ui.calls[2].turn.id, turn.id);
+  ui.calls[2].finish();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.render(turn).readOnDevice, undefined);
+});
+
+test('새 답변이나 음소거로 바꾸면 이전 기기 음성 실패가 남지 않는다', async () => {
+  const ui = screen();
+  const first = { ...reply('device'), deviceOnly: true };
+  ui.render(first);
+  ui.calls[0].fail(new Error('음성 없음'));
+  await new Promise(resolve => setImmediate(resolve));
+  const retry = ui.render(first).readOnDevice;
+  assert.equal(ui.render(first, false).readOnDevice, undefined);
+  const second = reply('new');
+  ui.render(second);
+  ui.calls[1].finish();
+  await new Promise(resolve => setImmediate(resolve));
+  retry();
+  assert.equal(ui.calls.length, 2);
+  const controls = ui.render(second);
+  controls.toggleMute();
+  assert.equal(ui.render(second).deviceSpeechFailed, false);
+});

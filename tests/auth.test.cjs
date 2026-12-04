@@ -18,6 +18,7 @@ const completeRoute = require('../src/app/api/auth/complete+api.ts');
 const sessionRoute = require('../src/app/api/auth/session+api.ts');
 const historyRoute = require('../src/app/api/history+api.ts');
 const chatRoute = require('../src/app/api/chat+api.ts');
+const speechRoute = require('../src/app/api/tts+api.ts');
 
 // 실제 Apps Script 로직에 메모리 시트를 연결한다. 운영 DB·소셜 계정·유료 API는 사용하지 않는다.
 function database() {
@@ -39,7 +40,10 @@ function database() {
             return range;
           },
           setNumberFormat: () => range, setBackground: () => range, setFontColor: () => range, setFontWeight: () => range,
-          createTextFinder: id => ({ matchEntireCell: () => ({ findNext: () => rows.slice(1).find(value => value[0] === id) }) }),
+          createTextFinder: value => ({ matchEntireCell: () => ({ findNext() {
+            const index = rows.slice(row - 1, row - 1 + height).findIndex(cells => cells[column - 1] === value);
+            return index < 0 ? null : { getRow: () => row + index };
+          } }) }),
         };
         return range;
       },
@@ -49,9 +53,12 @@ function database() {
     getSheetByName: name => tables.get(name),
     insertSheet(name) { const result = sheet(); tables.set(name, result); return result; },
   };
-  const context = { Utilities: { getUuid: () => crypto.randomUUID() } };
+  let now;
+  const context = { Utilities: { getUuid: () => crypto.randomUUID() }, Date: class extends Date {
+    static now() { return now ?? Date.now(); }
+  } };
   vm.runInNewContext(readFileSync(require.resolve('../backend/apps-script/Code.gs'), 'utf8'), context);
-  return { tables, call: input => context.memberAction(book, input) };
+  return { tables, call: input => context.memberAction(book, input), setTime: time => { now = time; } };
 }
 
 const verifier = 'b'.repeat(64);
@@ -193,6 +200,66 @@ test('대화 소유자는 세션으로 결정하며 무인증·로그아웃·만
   const next = await login();
   db.tables.get('로그인 세션').rows[1][2] = String(Date.now() - 1);
   assert.equal((await sessionRoute.GET(request('auth/session', next.token, undefined, 'GET'))).status, 401);
+});
+
+test('하루 한도는 같은 회원의 기기가 공유하며 음성과 대화는 따로 세고 한국 자정에 갱신한다', async t => {
+  const services = { chat: 0, tts: 0 };
+  const regularFetch = global.fetch;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (url === 'https://api.openai.com/v1/responses') {
+      services.chat++;
+      return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: '반가워요.' }] }] });
+    }
+    if (String(url).startsWith('https://api.typecast.ai/')) { services.tts++; return new Response('audio'); }
+    return regularFetch(url, options);
+  });
+  const settings = { CHAT_DAILY_LIMIT: '2', TTS_DAILY_LIMIT: '1', OPENAI_API_KEY: 'local-test', TYPECAST_API_KEY: 'local-test' };
+  for (const [key, value] of Object.entries(settings)) {
+    const previous = process.env[key];
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    process.env[key] = value;
+  }
+  const a = await login(), b = await login();
+  const today = new Date();
+  const midnightKorea = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1, 15);
+  db.setTime(midnightKorea - 1000);
+  const chat = (token, content = '안녕하세요?') => chatRoute.POST(request('chat', token, {
+    friend: 'boksil', topic: '말동무', messages: [{ role: 'user', content }],
+  }));
+  const speak = token => speechRoute.POST(request('tts', token, { friend: 'boksil', text: '반가워요.' }));
+  assert.equal((await chatRoute.POST(request('chat', a.token, {}))).status, 400);
+  assert.equal((await chat(a.token, '나는 큰 병을 아는 적은 없어.')).status, 200);
+  assert.equal(services.chat, 0);
+  assert.equal(db.tables.has('회원별 이용 횟수'), false);
+  const concurrent = await Promise.all([chat(a.token), chat(b.token), chat(a.token)]);
+  assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 200, 429]);
+  const chatLimit = await concurrent.find(r => r.status === 429).json();
+  assert.equal(chatLimit.code, 'daily_limit');
+  assert.match(chatLimit.error, /기기 답변/);
+  assert.equal((await speak(b.token)).status, 200);
+  const capped = await speak(a.token);
+  assert.equal(capped.status, 429);
+  assert.match((await capped.json()).error, /글로/);
+  assert.deepEqual(services, { chat: 2, tts: 1 });
+  kakaoSubject = 987;
+  const other = await login();
+  assert.equal((await speak(other.token)).status, 200);
+  const rows = db.tables.get('회원별 이용 횟수').rows;
+  assert.equal(rows.length, 3);
+  db.setTime(midnightKorea);
+  assert.equal((await chat(a.token)).status, 200);
+  assert.deepEqual(Array.from(rows.find(row => row[0] === a.user.id)).slice(2), ['1', '0']);
+  assert.equal((await sessionRoute.DELETE(request('auth/session', a.token, undefined, 'DELETE'))).status, 200);
+  assert.deepEqual(rows.slice(1).map(row => row[0]), [other.user.id]);
+  assert.equal((await chat(b.token)).status, 401);
+  assert.equal(services.chat, 3);
+  process.env.CHAT_DAILY_LIMIT = '잘못된 값';
+  assert.equal((await chat(other.token)).status, 503);
+  assert.equal(services.chat, 3);
+  delete process.env.CHAT_DAILY_LIMIT;
+  assert.equal((await chat(other.token)).status, 200);
+  assert.equal(services.chat, 4);
+  assert.deepEqual(Array.from(rows[1]).slice(2), ['0', '1']);
 });
 
 for (const provider of ['kakao', 'apple']) {

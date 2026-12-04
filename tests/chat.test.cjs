@@ -18,7 +18,7 @@ const auth = require('../src/server/auth.ts');
 const { setSession } = require('../src/auth/state.ts');
 beforeEach(t => {
   const user = { id: 'test-member', provider: 'kakao', name: '가상 사용자' };
-  t.mock.method(auth, 'requireMember', async () => user);
+  t.mock.method(auth, 'authorizeProviderRequest', async (_request, prepare) => (await prepare()).value);
   setSession({ user, token: 'a'.repeat(64), expiresAt: Date.now() + 60000 });
 });
 const originalFetch = global.fetch;
@@ -142,6 +142,21 @@ test('앱 요청 함수가 서버의 본문과 링크를 함께 전달', async (
   const answer = { reply: '확인했어요.', sources: [{ url, title: '질병관리청' }] };
   global.fetch = async () => Response.json(answer);
   assert.deepEqual(await requestReply({}, new AbortController().signal), answer);
+});
+
+test('회원의 하루 한도를 공급자의 일시적인 요청 제한과 구분한다', async () => {
+  for (const [status, code, expected] of [[429, 'daily_limit', 'daily_limit'], [429], [503, 'daily_limit'], [429, 'temporary']]) {
+    global.fetch = async () => Response.json({ error: '이용 안내', code }, { status });
+    await assert.rejects(requestReply({}, new AbortController().signal), error => error.message === '이용 안내' && error.code === expected);
+  }
+});
+
+test('불완전한 출처가 온 건강 답변은 화면이나 기록에 넘기기 전에 재시도를 안내한다', async () => {
+  for (const sources of [{ url }, [null], [{ title: {}, url }], [{ title: '출처', url: 'https://' }],
+    [{ title: '출처', url: 'https://name:password@example.test' }], [{ title: '출처', url: 'tel:1234' }]]) {
+    global.fetch = async () => Response.json({ reply: '아래 출처를 확인해 주세요.', sources });
+    await assert.rejects(requestReply({}, new AbortController().signal), /출처/);
+  }
 });
 
 test('인용 링크 안에 든 답변 내용과 부정 표현을 보존', async () => {

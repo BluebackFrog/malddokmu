@@ -6,7 +6,7 @@ import type { Point, Sprite } from './rigMesh';
 type Profile = 'boksoon' | 'deoksu' | 'dodam';
 type Mesh = { vertices: { x: number; y: number }[]; textures: { x: number; y: number }[]; indices: number[] };
 type Row = [y: number, left: number, right: number, flank?: number];
-type Eye = { center: Point; rx: number; ry: number; tilt: number; skin: Point };
+export type Eye = { center: Point; rx: number; ry: number; tilt: number; skin: Point };
 
 // 옆모습 원화의 머리·목·옷깃은 한 장으로 둔다. 소매와 바지에 가려진 옆선만 잘라낸다.
 const profiles: Record<Profile, {
@@ -52,7 +52,10 @@ export function eyeUniforms(friend: FriendId) {
   else if (friend === 'hodam') eyes = tigerEyes;
   else eyes = profiles[friend].eyes;
   const tile = animal ? 0 : profileTile(friend);
-  const [u, v] = rigArtwork[friend][tile];
+  return atlasEyeUniforms(rigArtwork[friend][tile], eyes);
+}
+
+export function atlasEyeUniforms([u, v]: Region, eyes: Eye[]) {
   function eye({ center, rx, ry, tilt, skin }: Eye) {
     return {
       shape: [u + center[0], v + center[1], rx, ry],

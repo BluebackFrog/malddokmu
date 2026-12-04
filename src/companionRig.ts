@@ -8,7 +8,7 @@ export type DialogueMotion = { apple: number; relax: number };
 
 type RouteState = ReturnType<typeof sampleRoute>;
 type RigFrame = {
-  pieces: Sprite[]; hand: Point; held: number; objectAngle: number; mirror: boolean; blink: number;
+  pieces: Sprite[]; hand: Point; held: number; objectAngle: number; mirror: boolean; blink: number; clearance: number;
 };
 type Chain = { skin: Sprite; end: Point; forearmAngle: number };
 const tau = Math.PI * 2;
@@ -155,6 +155,7 @@ function human(
   const fold = Math.sin(Math.PI * sit);
   const newspaper = deoksu && state.item === 9;
   const paperReach = newspaper ? smooth(state.pickupTime / 560) : 0;
+  const paperOpen = newspaper ? smooth((state.pickupTime - 560) / 380) : 0;
   const shelfReach =
     state.item >= 0 && !newspaper ? smooth(state.pickupTime / 360) * (1 - smooth((state.pickupTime - 580) / 540)) : 0;
   let shelfLean = 0.43;
@@ -261,7 +262,7 @@ function human(
     itemScale = 1;
   if (newspaper) {
     // 탁자 앞에서 먼저 두 손을 내민다. 신문은 손이나 몸을 가로질러 이동하지 않는다.
-    grip = [mix(grip[0], 18, paperReach), mix(grip[1], -122, paperReach)];
+    grip = [mix(grip[0], 18, paperReach), mix(grip[1], mix(-109, -122, paperOpen), paperReach)];
     if (paperReach >= 1) item = 9;
   } else if (state.item >= 0) {
     const rest = parkedItems[friend]![state.item - 9];
@@ -316,7 +317,7 @@ function human(
   const support = twoHanded ? liftOff : 0;
   if (twoHanded) {
     // 펼친 신문과 종이배를 양손으로 받친다.
-    const edge: Point = newspaper ? [66, -126] : offset(grip, 26, 0, itemAngle);
+    const edge: Point = newspaper ? [mix(44, 66, paperOpen), mix(-111, -126, paperOpen)] : offset(grip, 26, 0, itemAngle);
     farWrist[0] = mix(farWrist[0], edge[0], support);
     farWrist[1] = mix(farWrist[1], edge[1], support);
   } else if (watering) {
@@ -415,8 +416,8 @@ function human(
     itemSprite.x = rest.x;
     itemSprite.y = rest.y;
     itemSprite.angle = rest.angle;
-    itemSprite.widthScale = 0.88;
-    itemSprite.heightScale = 1.02;
+    itemSprite.widthScale = mix(rest.widthScale!, 0.88, paperOpen);
+    itemSprite.heightScale = mix(rest.heightScale!, 1.02, paperOpen);
   }
   if (goblin && item === 9)
     itemSprite.fanOpen = mix(0.06, 0.65 + 0.34 * gesture, liftOff);
@@ -433,7 +434,7 @@ function human(
     // 조끼가 손을 가리는 순간에만 먼 허벅지와의 순서를 바꾼다.
     const farSide = lapWeight >= 0.5 ? [...farLeg, ...farSleeve] : [...farSleeve, ...farLeg];
     return {
-      hand: actualGrip, objectAngle: itemAngle, held: item,
+      hand: actualGrip, objectAngle: itemAngle, held: item, clearance: 0,
       pieces: [
         ...farSide, ...nearLeg,
         trunk, ...nearHand, nearArm.skin,
@@ -460,6 +461,7 @@ function human(
       ...frontHands,
     ],
     objectAngle: itemAngle,
+    clearance: 0,
     held: item,
   };
 }
@@ -552,9 +554,9 @@ function animal(
       paw[0] += nap * (far ? 21 : 29) + sniff * 20;
       if (lift > 0) {
         let target: Point;
-        if (dog) {
-          // 사과를 든 앞발이 얼굴 뒤로 숨지 않도록 턱 아래로 가져온다.
-          target = offset(neck, 36, 21, nod);
+        if (dialogue.apple > 0) {
+          // 과일은 턱 아래 앞으로 내민다. 세수할 때처럼 눈 옆에 가져가지 않는다.
+          target = offset(neck, dog ? 36 : 46, dog ? 21 : 20, nod);
         } else if (catchLeaf > 0) {
           target = [78, -78];
         } else {
@@ -612,6 +614,7 @@ function animal(
       // 관절은 짧게 두고 원화의 줄무늬와 발목이 새 위치까지 이어지게 한다.
       bone.skin.limb!.upper = front ? 32 : 35;
       bone.skin.limb!.lower = front ? 35 : 36;
+      bone.skin.limb!.skinBlendRadius = 20;
       return { pieces: [bone.skin, foot], foot };
     }
     const limb = bone.skin.limb!;
@@ -639,7 +642,7 @@ function animal(
   const tail = piece(
     2,
     offset(rump, -12, -3, tilt),
-    -0.19 - nap * 0.62 + Math.sin(seconds * (dog ? 3.3 : 1.9)) * (dog ? 0.14 : 0.09) * (1 - 0.85 * nap),
+    -0.19 - nap * 0.62 + bound.tailSwing + Math.sin(seconds * (dog ? 3.3 : 1.9)) * (dog ? 0.14 : 0.09) * (1 - 0.85 * nap),
   );
   const snout = piece(0, neck, nod);
   const body = piece(1, offset(rump, 31, -1, tilt), tilt);
@@ -653,6 +656,7 @@ function animal(
   return {
     hand,
     objectAngle: 0,
+    clearance: bound.clearance,
     held: -1,
     pieces: [
       tail, ...rearFar.pieces, ...frontFar.pieces,
@@ -669,6 +673,23 @@ function animal(
 
 export function companionFrame(friend: FriendId, s: RouteState, seconds: number, dialogue: DialogueMotion): RigFrame {
   'worklet';
+  if (s.pivotView !== undefined) {
+    // 35~38번은 각 말동무의 옆모습부터 정면까지 그린 원화다.
+    const side = 1 - s.pivotView / 3;
+    const animal = friend === 'boksil' || friend === 'hodam';
+    const pose = piece(35 + s.pivotView, [0, friend === 'dodam' ? 5 : 3]);
+    if (animal) {
+      pose.heightScale = 0.92;
+      pose.widthScale = 1 + 0.17 * side;
+    } else {
+      // 같은 바닥에서 돌아설 때 원화의 키와 어깨 너비를 걷는 자세에 맞춘다.
+      pose.heightScale = friend === 'boksoon' ? 0.90 : friend === 'deoksu' ? 0.99 : 1;
+      pose.widthScale = friend === 'boksoon' ? 0.90 : 0.93;
+    }
+    // 정면에 멈춘 동안 가르마나 옷섶이 반대쪽으로 튀지 않도록 방의 좌우 반전을 상쇄한다.
+    const mirror = !animal && s.pivotView === 3 ? floorPlans[friend].leftward : s.facing === -1;
+    return { pieces: [pose], hand: [0, 0], held: -1, objectAngle: 0, clearance: 0, blink: 0, mirror };
+  }
   const seat = curve(
     seatAt(s.previousCel, friend),
     seatAt(s.cel, friend),

@@ -1,5 +1,6 @@
 import type { FriendId } from './conversation';
 import { smooth } from './footsteps';
+import { atlasEyeUniforms, type Eye } from './profileArtwork';
 import type { Region } from './rigArtwork';
 import { paintSprites, type Point, type Sprite } from './rigMesh';
 
@@ -44,6 +45,35 @@ const arms = {
 };
 export const greetingSeconds = 2.65;
 
+// 정면 원화에서 잰 눈의 중심과 피부색 위치. 안경테와 눈썹은 마스크 바깥에 둔다.
+const frontEyes: Record<FriendId, [Eye, Eye]> = {
+  boksoon: [
+    { center: [75.5, 88.5], rx: 12.3, ry: 6.5, tilt: -0.04, skin: [76, 78] },
+    { center: [118, 88.5], rx: 12.3, ry: 6.5, tilt: 0.05, skin: [118, 78] },
+  ],
+  deoksu: [
+    { center: [58.5, 86.5], rx: 11.7, ry: 6.8, tilt: -0.14, skin: [60, 79] },
+    { center: [100.5, 86], rx: 11.5, ry: 6.8, tilt: 0.08, skin: [99, 78] },
+  ],
+  dodam: [
+    { center: [64.5, 108.5], rx: 15.3, ry: 11.1, tilt: 0.12, skin: [66, 95] },
+    { center: [115.5, 108], rx: 15.2, ry: 11.3, tilt: -0.12, skin: [115, 95] },
+  ],
+  boksil: [
+    { center: [111, 87.5], rx: 14.9, ry: 14.8, tilt: -0.14, skin: [112, 70] },
+    { center: [161, 85.5], rx: 14.4, ry: 14.7, tilt: 0.14, skin: [160, 68] },
+  ],
+  hodam: [
+    { center: [72, 74], rx: 16.1, ry: 16.6, tilt: -0.05, skin: [72, 55] },
+    { center: [128, 74], rx: 16.1, ry: 16.6, tilt: 0.05, skin: [129, 55] },
+  ],
+};
+
+export function greetingEyeUniforms(friend: FriendId) {
+  const tile = friend === 'boksil' ? puppy.head : friend === 'hodam' ? tiger.head : arms[friend].body;
+  return atlasEyeUniforms(artwork[tile], frontEyes[friend]);
+}
+
 function fromJoint(x: number, y: number, dx: number, dy: number, angle: number): Point {
   'worklet';
   return [x + dx * Math.cos(angle) - dy * Math.sin(angle), y + dx * Math.sin(angle) + dy * Math.cos(angle)];
@@ -54,13 +84,23 @@ function riseAndSettle(t: number, start: number, peak: number, release: number, 
   return smooth((t - start) / (peak - start)) * (1 - smooth((t - release) / (end - release)));
 }
 
-function puppyGreeting(t: number): Sprite[] {
+function puppyJump(t: number) {
   'worklet';
   const front = riseAndSettle(t, 0.15, 0.48, 0.51, 0.85);
   const hind = riseAndSettle(t, 0.32, 0.57, 0.62, 1.04);
+  return { front, hind, frontPaw: -34 * front, hindPaw: -28 * hind };
+}
+
+export function puppyGreetingClearance(t: number) {
+  'worklet';
+  const { frontPaw, hindPaw } = puppyJump(t);
+  return -Math.max(frontPaw, hindPaw);
+}
+
+function puppyGreeting(t: number): Sprite[] {
+  'worklet';
+  const { front, hind, frontPaw, hindPaw } = puppyJump(t);
   const crouch = 4 * (riseAndSettle(t, 0, 0.10, 0.11, 0.26) + riseAndSettle(t, 0.83, 0.96, 1.01, 1.19));
-  const frontPaw = -34 * front;
-  const hindPaw = -28 * hind;
   const chest = crouch - 21 * front - 7 * hind;
   const hips = hindPaw * 0.88 - 2 * front + 0.55 * crouch;
   // 발끝 높이를 먼저 정한다. 앞발이 뜬 뒤 뒷발이 밀고, 앞발을 짚은 뒤 뒷발이 내려온다.

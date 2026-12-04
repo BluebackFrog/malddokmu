@@ -1,5 +1,5 @@
 import type { FriendId } from '../../conversation';
-import { requireMember } from '../../server/auth';
+import { authorizeProviderRequest } from '../../server/auth';
 import { ApiError, apiError, readJson } from '../../server/sheets';
 
 const voices: Record<FriendId, string> = {
@@ -12,21 +12,22 @@ const voices: Record<FriendId, string> = {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const member = await requireMember(request);
-    if (member.deleting) throw new ApiError(401, '회원 탈퇴를 완료해 주세요.');
-    const { friend, text } = await readJson(request);
-    if (typeof friend !== 'string' || !Object.hasOwn(voices, friend) ||
-        typeof text !== 'string' || !text.trim() || text.length > 1400) {
-      throw new ApiError(400, '말동무와 읽을 답변을 확인해 주세요.');
-    }
-    const key = process.env.TYPECAST_API_KEY?.trim();
-    if (!key) throw new ApiError(503, '캐릭터 음성 연결을 준비하고 있어요.');
+    const { voiceId, text, key } = await authorizeProviderRequest(request, async () => {
+      const { friend, text } = await readJson(request);
+      if (typeof friend !== 'string' || !Object.hasOwn(voices, friend) ||
+          typeof text !== 'string' || !text.trim() || text.length > 1400) {
+        throw new ApiError(400, '말동무와 읽을 답변을 확인해 주세요.');
+      }
+      const key = process.env.TYPECAST_API_KEY?.trim();
+      if (!key) throw new ApiError(503, '캐릭터 음성 연결을 준비하고 있어요.');
+      return { value: { voiceId: voices[friend as FriendId], text, key }, service: 'tts' };
+    });
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
     signal.throwIfAborted();
     const response = await fetch('https://api.typecast.ai/v1/text-to-speech/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-KEY': key },
-      body: JSON.stringify({ model: 'ssfm-v31', voice_id: voices[friend as FriendId], language: 'kor', text,
+      body: JSON.stringify({ model: 'ssfm-v31', voice_id: voiceId, language: 'kor', text,
         output: { audio_format: 'mp3' } }),
       signal,
     });

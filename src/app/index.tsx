@@ -1,12 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AccountPanel } from '../auth/AccountPanel';
+import { PendingDeletionScreen } from '../auth/AccountPanel';
 import { restoreSession } from '../auth/client';
 import { LoginScreen } from '../auth/LoginScreen';
 import { getSession, subscribeSession } from '../auth/state';
 import { MemberHome } from '../auth/MemberHome';
 import { StartupScreen } from '../StartupScreen';
-import { colors } from '../styles';
 
 export default function Home() {
   const session = useSyncExternalStore(subscribeSession, getSession, () => null);
@@ -31,6 +29,6 @@ export default function Home() {
 
   if (!ready) return <StartupScreen />;
   if (!session) return <LoginScreen notice={notice} onRetry={retry} />;
-  if (session.user.deleting) return <SafeAreaView style={{ flex: 1, padding: 24, backgroundColor: colors.paper }}><AccountPanel user={session.user} /></SafeAreaView>;
+  if (session.user.deleting) return <PendingDeletionScreen user={session.user} />;
   return <MemberHome key={session.user.id} user={session.user} />;
 }

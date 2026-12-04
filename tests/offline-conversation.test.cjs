@@ -14,6 +14,24 @@ require.extensions['.webp'] = module => { module.exports = 0; };
 
 const { startTopic, exampleInput, answer, greetingTurn, friends } = require('../src/conversation.ts');
 
+test('a completed call gets a relevant follow-up without treating missed or planned calls as completed', () => {
+  const opening = greetingTurn('boksil');
+  const ask = text => answer('boksil', opening, text);
+  const call = ask('오랜만에 동생이랑 통화했어요.');
+  assert.equal(call.text, '어떤 이야기를 나누셨어요?');
+  assert.equal(call.localOnly, true);
+  assert.ok(Number.isInteger(call.cue));
+  assert.equal(ask('친구하고 한참 통화를 했습니다.').text, call.text);
+  assert.match(answer('boksil', call, '서로 어떻게 지내는지 물었어요.').text, /통화 이야기/);
+  const relief = answer('boksil', call, '목소리를 들으니 마음이 놓였어요.');
+  assert.equal(relief.localOnly, true);
+  assert.match(relief.text, /편해지셨겠어요/);
+  assert.doesNotMatch(ask('아직 안심이 안 됐어요.').text, /편해지셨겠어요/);
+  for (const text of ['동생이랑 통화할 거예요.', '동생이랑 통화 못 했어요.', '동생이랑 통화했어요?']) {
+    assert.notEqual(ask(text).text, call.text);
+  }
+});
+
 test('캐릭터별 첫 인사는 기존 장면의 인사 자세로 시작한다', () => {
   for (const [friend, profile] of Object.entries(friends)) {
     const turn = greetingTurn(friend);

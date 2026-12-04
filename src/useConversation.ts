@@ -10,6 +10,8 @@ import type { ConversationRecord } from './history/types';
 import { useHistorySync } from './history/useHistorySync';
 
 type Chat = { turn: Turn; opener: string; id: string; recent: Exchange[]; replyNotice?: string };
+export type SendFailure = { error: string; preferDevice?: boolean };
+type SendResult = { ok: true } | ({ ok: false } & SendFailure);
 
 function newChat(turn: Turn): Chat {
   return { turn, opener: turn.text, id: newHistoryId(), recent: [] };
@@ -62,7 +64,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     if (nextFriend !== friend) select(nextFriend, topics.current.get(nextFriend) ?? '말동무');
   }
 
-  async function send(raw: string, deviceOnly = false) {
+  async function send(raw: string, deviceOnly = false): Promise<SendResult | undefined> {
     const message = raw.trim();
     if (!message || chatTextLength(message) > maxInputLength || currentRequest.current) return;
     const controller = new AbortController();
@@ -82,7 +84,8 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       const exchange = { id: base.id, sent: message, reply: next.text, sources: next.sources, healthSource: next.healthSource };
       const key = friend + '/' + next.topic;
       const previous = next.topic === chat.turn.topic ? chat : chats.current.get(key) ?? newChat(next);
-      const recent = next.localOnly && next.topic === '말동무' ? previous.recent : [...previous.recent, exchange].slice(-5);
+      // 기기에서 처리한 짧은 명령은 제외하고, 일상 대화의 질문과 대답은 다음 모델 요청에도 이어 준다.
+      const recent = next.localOnly && next.topic === '말동무' && next.cue === undefined ? previous.recent : [...previous.recent, exchange].slice(-5);
       const updated = { ...previous, turn: next, recent, replyNotice };
       chats.current.set(key, updated);
       topics.current.set(friend, next.topic);
@@ -94,15 +97,16 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       setArchive(current => withExchange(current, friend, next.topic, exchange));
       if (!readFailed) remember(saveExchange(friend, next.topic, exchange, userId));
       void saveRecord({ ...base, conversationId: updated.id, topic: next.topic, status: '완료', reply: next.text });
+      return { ok: true };
     } catch (error) {
       if (currentRequest.current !== controller) {
         void saveRecord({ ...base, status: '취소', reply: '' });
         return;
       }
       void saveRecord({ ...base, status: '오류', reply: '' });
-      if (controller.signal.aborted) return '답변이 늦어지고 있어요. 다시 보내 주세요.';
-      if (error instanceof ChatServiceError) return error.message;
-      return '답변을 받지 못했어요. 연결을 확인하고 다시 보내 주세요.';
+      if (controller.signal.aborted) return { ok: false, error: '답변이 늦어지고 있어요. 다시 보내 주세요.' };
+      if (error instanceof ChatServiceError) return { ok: false, error: error.message, preferDevice: error.code === 'daily_limit' };
+      return { ok: false, error: '답변을 받지 못했어요. 연결을 확인하고 다시 보내 주세요.' };
     } finally {
       clearTimeout(timer);
       if (currentRequest.current === controller) {

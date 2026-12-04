@@ -58,7 +58,9 @@ async function readOnDevice(text: string, signal: AbortSignal, onStart: () => vo
   if (signal.aborted) return;
   const options: Speech.SpeechOptions = { language: 'ko-KR' };
   if (Platform.OS === 'android') {
-    const voices = await Speech.getAvailableVoicesAsync();
+    const voices = await Speech.getAvailableVoicesAsync().catch(() => {
+      throw new Error('기기에서 음성 목록을 불러오지 못했어요. 음성 설정을 확인해 주세요.');
+    });
     if (signal.aborted) return;
     const korean = voices.filter(voice => /^ko(?:[-_]|$)/i.test(voice.language));
     const voice = korean.find(item => item.identifier.endsWith('-local')) ?? korean[0];
@@ -81,19 +83,31 @@ export async function playReply(reply: SpokenReply, signal: AbortSignal, onStart
   if (reply.deviceOnly) return readOnDevice(reply.text, signal, onStart);
 
   const headers = sessionHeaders();
-  const response = await fetch('/api/tts', {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ friend: reply.friend, text: reply.text }),
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ friend: reply.friend, text: reply.text }),
+      signal,
+    });
+  } catch {
+    if (signal.aborted) return;
+    throw new Error('캐릭터 음성에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+  }
   if (signal.aborted) return;
   if (response.status === 401) invalidateSession(headers.Authorization);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.error || '캐릭터 음성에 연결하지 못했어요.');
+    const message = typeof body?.error === 'string' && body.error.trim() ? body.error : '캐릭터 음성에 연결하지 못했어요.';
+    throw new Error(message);
   }
-  const bytes = await response.arrayBuffer();
+  let bytes: ArrayBuffer;
+  try { bytes = await response.arrayBuffer(); }
+  catch {
+    if (signal.aborted) return;
+    throw new Error('캐릭터 음성을 끝까지 받지 못했어요.');
+  }
   if (signal.aborted) return;
   const audio = await temporaryAudio(reply.id, bytes);
   try {

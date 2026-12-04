@@ -21,7 +21,7 @@ export type Sprite = {
     cuffX: number; wristTaper: number;
   };
   pawSkin?: { points: Point[]; roll: number; foreleg: boolean };
-  limb?: { joint: Point; end: Point; upper: number; lower: number; bendRadius?: number; shoulderAngle?: number; hock?: Point; pastern?: number };
+  limb?: { joint: Point; end: Point; upper: number; lower: number; skinBlendRadius?: number; bendRadius?: number; shoulderAngle?: number; hock?: Point; pastern?: number };
 };
 
 // 손 그림 높이에 대한 손목, 손가락 뿌리, 가운데 마디, 끝의 위치와 굽힘 비율.
@@ -205,7 +205,28 @@ export function paintSprites(artwork: Region[], pieces: Sprite[]) {
       row(part.x - s * (h - py) * depth, part.y + c * (h - py) * depth, c * width, s * width, h);
       continue;
     }
-    const { joint, end, upper, lower, hock, pastern } = part.limb;
+    const { joint, end, upper, lower, hock, pastern, skinBlendRadius } = part.limb;
+    if (skinBlendRadius) {
+      // 호담이의 줄무늬는 무릎 양쪽 뼈를 따라 함께 휜다. 깊이 접어도 무늬 중심은 관절에 남긴다.
+      const ax = (joint[0] - part.x) / upper, ay = (joint[1] - part.y) / upper;
+      const bx = (end[0] - joint[0]) / lower, by = (end[1] - joint[1]) / lower;
+      const lengthA = Math.max(0.001, Math.hypot(ax, ay)), lengthB = Math.max(0.001, Math.hypot(bx, by));
+      const halfWidth = (part.widthScale ?? 1) * 0.5;
+      function stripeRow(depth: number, t: number) {
+        'worklet';
+        const fromJoint = depth - upper, before = 1 - t;
+        row(joint[0] + fromJoint * (before * ax + t * bx), joint[1] + fromJoint * (before * ay + t * by),
+          halfWidth * (before * ay / lengthA + t * by / lengthB), -halfWidth * (before * ax / lengthA + t * bx / lengthB),
+          py + 2 * depth);
+      }
+      stripeRow(-py / 2, 0);
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        stripeRow(upper + (2 * t - 1) * skinBlendRadius, smooth(t));
+      }
+      stripeRow((h - py) / 2, 1);
+      continue;
+    }
     const anchors: Point[] = [[part.x, part.y], joint];
     const lengths = [upper, lower];
     if (hock && pastern) {

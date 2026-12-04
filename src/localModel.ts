@@ -51,6 +51,17 @@ function pastRetoldAsWish(past: string, text: string): boolean {
   return firstSentence.startsWith(past) && /^으면좋겠(?:습니다|어요|네요)$/u.test(firstSentence.slice(past.length));
 }
 
+// 조사나 짧은 동사만 바꾼 과거형 메아리도 거른다. 두 문장의 앞뒤가 모두 겹칠 때만 비교한다.
+function nearlySamePast(first: string, second: string): boolean {
+  const shorter = Math.min(first.length, second.length);
+  const longer = Math.max(first.length, second.length);
+  let prefix = 0, suffix = 0;
+  while (prefix < shorter && first[prefix] === second[prefix]) prefix++;
+  while (suffix < shorter - prefix && first.at(-1 - suffix) === second.at(-1 - suffix)) suffix++;
+  const shared = prefix + suffix;
+  return prefix >= 2 && suffix >= 1 && shared >= 6 && shared >= longer * 0.6 && longer - shared <= 4;
+}
+
 // 캐릭터에게 새로 묻는 독립적인 취향 질문에는 사용자의 지난 일화를 섞지 않는다.
 const standalonePreference = /^(?:요즘\s*)?(?:어떤|무슨)\s*[가-힣]+\s*(?:(?:제일|가장)\s*)?좋아(?:하세요|하나요|해요)[?？.!~…\s]*$/u;
 
@@ -84,10 +95,10 @@ function bubbleText(content: unknown, message: string, history: readonly Exchang
     throw new Error('Unusable model reply');
   }
   // 사용자의 과거 경험을 캐릭터가 자기 경험으로 그대로 되받는 경우를 잡는다.
-  const firstSentence = withoutAffirmation.split(/[.!?。！？]/u, 1)[0].trim();
+  const firstSentence = withoutAffirmation.match(/^[^.!?。！？]+[.!?。！？]?/u)?.[0].trim() ?? '';
   const copiedPast = pastStatementStem(firstSentence);
   if (copiedPast && !/^[“‘"'「『]/u.test(firstSentence) && !/따라\s*(?:해|말)|그대로|인용|뭐라고\s*했/u.test(message) &&
-    history.some(exchange => pastStatementStem(exchange.sent) === copiedPast)) {
+    ((reportedPast && nearlySamePast(reportedPast, copiedPast)) || history.some(exchange => pastStatementStem(exchange.sent) === copiedPast))) {
     throw new Error('Model claimed a past user statement');
   }
   // 새 이야기에 직전 질문을 그대로 되풀이하는 소형 모델의 응답을 거른다.

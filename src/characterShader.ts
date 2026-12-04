@@ -4,7 +4,8 @@ import { boksoonStoolHeight } from './idleActivities';
 const source = Skia.RuntimeEffect.Make(`
   uniform shader furnishings;
   uniform float4 room;
-  uniform float2 actor, hand, action;
+  uniform float3 actor;
+  uniform float2 hand, action;
   uniform float destinationFloor, foreground;
   uniform float2 watering;
   half4 over(half4 front, half4 back) {
@@ -22,8 +23,9 @@ const source = Skia.RuntimeEffect.Make(`
     return furnishings.eval(tile * 160.0 + 2.5 + uv * 155.0);
   }
   half4 shadow(float2 p, float width) {
-    float2 d = p / float2(width, 5.0);
-    float alpha = 0.21 * exp(-2.0 * dot(d,d));
+    float inAir = clamp(actor.z / 24.0, 0.0, 1.0);
+    float2 d = p / float2(width * (1.0 + 0.18 * inAir), 5.0 + 3.0 * inAir);
+    float alpha = mix(0.21, 0.09, inAir) * exp(-2.0 * dot(d,d));
     return half4(0.21, 0.15, 0.11, 1.0) * alpha;
   }
   half4 furniture(float2 p) {
@@ -73,7 +75,7 @@ const source = Skia.RuntimeEffect.Make(`
       if (room.x == 4.0) return maple(destination);
       return half4(0);
     }
-    half4 back=over(furniture(destination),shadow(p-actor,room.w));
+    half4 back=over(furniture(destination),shadow(p-actor.xy,room.w));
     return back;
   }
 `);

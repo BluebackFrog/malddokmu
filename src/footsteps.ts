@@ -55,7 +55,7 @@ export function pairedBound(friend: 'boksil' | 'hodam', state: State) {
 
   function pair(front: boolean) {
     'worklet';
-    if (!state.walking) return { x: 0, y: 0, roll: 0 };
+    if (!state.walking) return { x: 0, y: 0, roll: 0, lift: 0 };
     const takeoff = front ? 0.10 : 0.28;
     const landing = front ? 0.64 : 0.82;
     // 발이 떠 있는 동안에만 다음 착지점으로 옮긴다.
@@ -63,11 +63,16 @@ export function pairedBound(friend: 'boksil' | 'hodam', state: State) {
     const at = from + (to - from) * smooth(swing);
     const foot = state.facing === 1 ? at : 1 - at;
     const clearance = pulse(t, takeoff, landing) * strength;
+    const lift = (front ? 26 : 30) * clearance;
     return {
       x: state.facing * (foot - state.progress) * (plan.stop - plan.home),
-      y: floorAt(foot, friend) - floorAt(state.progress, friend) - (front ? 26 : 30) * clearance,
+      y: floorAt(foot, friend) - floorAt(state.progress, friend) - lift,
       roll: clearance * (0.87 - 1.22 * swing),
+      lift,
     };
   }
-  return { height, pitch, front: pair(true), hind: pair(false) };
+  const front = pair(true), hind = pair(false);
+  // 몸이 솟을 때 꼬리가 조금 늦게 따라오고, 앞발을 디딜 때 한 번 더 올라간다.
+  const tailSwing = strength * (-0.16 * pulse(t, 0.09, 0.51) + 0.20 * pulse(t, 0.49, 0.95));
+  return { height, pitch, tailSwing, clearance: Math.min(front.lift, hind.lift), front, hind };
 }

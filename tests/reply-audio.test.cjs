@@ -17,7 +17,7 @@ const reply = { id: 'test', friend: 'dodam', text: '반가워유.', deviceOnly: 
 function playback(fetch, os = 'ios') {
   const player = { addListener: (_, fn) => { player.event = fn; }, play: test.mock.fn(), pause: test.mock.fn(), release: test.mock.fn() };
   const clear = test.mock.fn();
-  const speech = { speak: test.mock.fn(), stop: test.mock.fn(async () => {}) };
+  const speech = { speak: test.mock.fn(), stop: test.mock.fn(async () => {}), getAvailableVoicesAsync: test.mock.fn(async () => []) };
   const { playReply } = load('../src/replyAudio.ts', {
     'expo-audio': { setAudioModeAsync: async () => {}, createAudioPlayer: () => player },
     'expo-file-system': { Paths: { cache: '/' }, File: class { uri = 'file://test.mp3'; write = async () => {}; delete = clear; } },
@@ -39,6 +39,17 @@ test('음성 준비 중 취소하면 늦은 응답이 와도 재생하지 않는
   finish(new Response('audio'));
   await reading;
   assert.equal(player.play.mock.callCount(), 0);
+});
+
+test('음성 연결 또는 다운로드가 중간에 끊기면 한국어로 안내하고 플레이어를 만들지 않는다', async () => {
+  for (const [fetch, message] of [
+    [async () => { throw new TypeError('Network request failed'); }, /인터넷 연결/],
+    [async () => ({ ok: true, status: 200, arrayBuffer: async () => { throw new TypeError('terminated'); } }), /끝까지/],
+  ]) {
+    const { playReply, player } = playback(fetch);
+    await assert.rejects(playReply(reply, new AbortController().signal, assert.fail), message);
+    assert.equal(player.play.mock.callCount(), 0);
+  }
 });
 
 test('재생 중 음소거하면 즉시 플레이어를 멈추고 임시 파일과 플레이어를 정리한다', async () => {
@@ -67,9 +78,21 @@ test('기기 답변을 선택하면 음성을 서버에 보내지 않으며 기�
   await reading;
 });
 
+test('Android 엔진의 음성 목록 조회 실패와 한국어 음성 미설치를 구분해 안내한다', async () => {
+  const { playReply, speech } = playback(assert.fail, 'android');
+  for (const [list, message] of [
+    [async () => { throw new Error('TTS engine not available'); }, /음성 목록을 불러오지 못했어요/],
+    [async () => [{ identifier: 'en-us-voice', language: 'en-US' }], /한국어 음성을 설치/],
+  ]) {
+    speech.getAvailableVoicesAsync.mock.mockImplementation(list);
+    await assert.rejects(playReply({ ...reply, deviceOnly: true }, new AbortController().signal, assert.fail), message);
+    assert.equal(speech.speak.mock.callCount(), 0);
+  }
+});
+
 test('인증·취소·캐릭터 검사를 통과한 음성 요청만 전송하며 연결 중단을 타입캐스트에도 전달한다', async () => {
   const sheets = load('../src/server/sheets.ts', {});
-  const auth = { requireMember: async () => ({ id: '회원' }) };
+  const auth = { authorizeProviderRequest: async (_request, prepare) => (await prepare()).value };
   const fetch = test.mock.fn(async () => new Response('audio'));
   const { POST } = load('../src/app/api/tts+api.ts', {
     '../../server/auth': auth, '../../server/sheets': sheets,
@@ -86,7 +109,7 @@ test('인증·취소·캐릭터 검사를 통과한 음성 요청만 전송하�
   assert.equal(JSON.parse(options.body).voice_id, 'tc_68662745779b66ba84fc4d84');
   controller.abort();
   assert.equal(options.signal.aborted, true);
-  auth.requireMember = async () => { throw new sheets.ApiError(401, '로그인 필요'); };
+  auth.authorizeProviderRequest = async () => { throw new sheets.ApiError(401, '로그인 필요'); };
   assert.equal((await POST(request('hodam'))).status, 401);
   assert.equal(fetch.mock.callCount(), 1);
 });

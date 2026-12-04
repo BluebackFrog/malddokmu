@@ -90,6 +90,16 @@ test('repeated input, clear casual endings and drafting notes fall back to on-de
   assert.equal(await dialect.requestLocalReply(config, { ...turn, message }), '그러셨슈? 노란 국화가 예뻤겠네예.');
 });
 
+test('a lightly paraphrased past statement cannot pass as the companion’s own experience', async () => {
+  const send = (message, text) => loadModel(async () => completion(text)).requestLocalReply(config, { ...turn, message });
+  await assert.rejects(send('오랜만에 동생이랑 통화했어요.', '오랜만에 동생들과 소통했어요.'));
+  await assert.rejects(send('목소리를 들으니 마음이 놓였어요.', '목소리 들으니 마음이 놓였어요.'));
+  for (const text of ['통화하셨군요. 어떤 얘기를 나누셨어요?', '오랜만에 동생 목소리를 들어서 반가우셨겠어요.',
+    '오랜만에 동생들과 통화했어요?']) {
+    assert.equal(await send('오랜만에 동생이랑 통화했어요.', text), text);
+  }
+});
+
 test('a completed action cannot become a wish for the same event, but a wish for its outcome is fine', async () => {
   const options = { ...turn, message: '창가에 봉선화를 심었어요.' };
   const reply = text => loadModel(async () => completion(text)).requestLocalReply(config, options);

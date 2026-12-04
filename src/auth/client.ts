@@ -5,12 +5,14 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { clearConversation } from '../conversationStorage';
 import { clearHistory } from '../history/device';
-import { getSession, sessionHeaders, setSession } from './state';
+import { getSession, getSessionRevision, sessionHeaders, setSession } from './state';
 import type { LoginProvider, Session } from './types';
 
 const sessionKey = 'malddokmu.auth.session.v1';
 const pendingKey = 'malddokmu.auth.pending.v1';
 const returnUrl = 'malddokmu://auth';
+
+export class RetryableAuthError extends Error {}
 
 async function read(key: string): Promise<string | null> {
   if (Platform.OS === 'web') return typeof window === 'undefined' ? null : window.sessionStorage.getItem(key);
@@ -25,10 +27,22 @@ async function write(key: string, value: string | null): Promise<void> {
   else await SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
 }
 
+async function fetchAuth(path: string, init: RequestInit, timeout = 25000) {
+  try {
+    return await fetch(`/api/auth/${path}`, { ...init, signal: AbortSignal.timeout(timeout) });
+  } catch {
+    throw new RetryableAuthError('서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+  }
+}
+
 async function authRequest(path: string, init: RequestInit = {}) {
-  const response = await fetch(`/api/auth/${path}`, { ...init, signal: AbortSignal.timeout(25000) });
+  const response = await fetchAuth(path, init);
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || '로그인 서버에 연결하지 못했어요.');
+  if (!response.ok) {
+    const message = typeof body?.error === 'string' && body.error.trim() ? body.error : '로그인 서버에 연결하지 못했어요.';
+    if (response.status >= 500 || response.status === 408 || response.status === 429) throw new RetryableAuthError(message);
+    throw new Error(message);
+  }
   return body;
 }
 
@@ -36,19 +50,40 @@ function post(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
-async function acceptSession(session: Session): Promise<void> {
+let lastSessionWrite = Promise.resolve();
+
+function persistSession(session: Session | null, stillCurrent?: () => boolean): Promise<boolean> {
+  // 보안 저장소 쓰기와 화면의 계정 전환을 같은 순서로 마친다.
+  const update = lastSessionWrite.then(async () => {
+    if (stillCurrent && !stillCurrent()) return false;
+    await write(sessionKey, session && JSON.stringify(session));
+    if (stillCurrent && !stillCurrent()) {
+      // 저장 중 다른 요청의 401로 세션이 만료됐을 수 있다.
+      const current = getSession();
+      await write(sessionKey, current && JSON.stringify(current));
+      return false;
+    }
+    setSession(session);
+    return true;
+  });
+  lastSessionWrite = update.then(() => {}, () => {});
+  return update;
+}
+
+async function acceptSession(session: Session, stillCurrent?: () => boolean): Promise<void> {
   if (!session.user?.id || !session.token || !Number.isFinite(session.expiresAt)) throw new Error('로그인 응답을 확인하지 못했어요.');
-  await write(sessionKey, JSON.stringify(session));
-  setSession(session);
+  await persistSession(session, stillCurrent);
 }
 
 export async function restoreSession(): Promise<void> {
+  const revision = getSessionRevision();
+  const stillCurrent = () => getSessionRevision() === revision;
   const saved = await read(sessionKey);
-  if (!saved) return;
+  if (!saved || !stillCurrent()) return;
   let session: Session;
-  try { session = JSON.parse(saved); } catch { await write(sessionKey, null); return; }
-  if (!session.token || !session.user?.id || session.expiresAt <= Date.now()) {
-    await write(sessionKey, null);
+  try { session = JSON.parse(saved); } catch { await persistSession(null, stillCurrent); return; }
+  if (!session?.token || !session.user?.id || !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) {
+    await persistSession(null, stillCurrent);
     return;
   }
   // 확인한 탈퇴 요청은 재실행할 수 있다. 서버는 이미 끝난 삭제도 같은 세션으로 확인한다.
@@ -56,25 +91,45 @@ export async function restoreSession(): Promise<void> {
     setSession(session);
     return;
   }
-  const response = await fetch('/api/auth/session', {
-    headers: { Authorization: `Bearer ${session.token}` }, signal: AbortSignal.timeout(15000),
-  });
-  if (response.status === 401) { await write(sessionKey, null); setSession(null); return; }
-  if (!response.ok) throw new Error('로그인 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
-  const { user } = await response.json();
-  await acceptSession({ ...session, user });
+  try {
+    const response = await fetchAuth('session', { headers: { Authorization: `Bearer ${session.token}` } }, 15000);
+    if (!stillCurrent()) return;
+    if (response.status === 401) { await persistSession(null, stillCurrent); return; }
+    if (!response.ok) throw new Error('로그인 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+    const { user } = await response.json();
+    await acceptSession({ ...session, user }, stillCurrent);
+  } catch (error) {
+    if (stillCurrent()) throw error;
+  }
 }
 
-export async function finishBrowserLogin(url: string): Promise<void> {
+async function exchangeBrowserTicket(ticket: string): Promise<void> {
   const saved = await read(pendingKey);
-  if (!saved) throw new Error('로그인을 다시 시작해 주세요.');
-  const pending = JSON.parse(saved);
-  const result = new URL(url);
-  const ticket = result.searchParams.get('ticket');
-  if (!ticket) { await write(pendingKey, null); return; }
-  const session = await authRequest('complete', post({ ticket, verifier: pending.verifier }));
+  if (!saved) {
+    if (getSession()) return;
+    throw new Error('로그인을 다시 시작해 주세요.');
+  }
+  let verifier: string | undefined;
+  try { verifier = JSON.parse(saved)?.verifier; } catch { /* 이전에 저장이 중단된 로그인 요청 */ }
+  if (typeof verifier !== 'string' || !verifier) {
+    await write(pendingKey, null);
+    throw new Error('로그인을 다시 시작해 주세요.');
+  }
+  const session = await authRequest('complete', post({ ticket, verifier }));
   await acceptSession(session);
   await write(pendingKey, null);
+}
+
+let exchanging: { ticket: string; result: Promise<void> } | undefined;
+
+export function finishBrowserLogin(ticket: string | null): Promise<void> {
+  if (!ticket) return write(pendingKey, null);
+  // Android는 브라우저와 복귀 화면 양쪽에 같은 1회용 티켓을 전달할 수 있다.
+  if (exchanging?.ticket === ticket) return exchanging.result;
+  if (exchanging) return Promise.reject(new Error('이미 다른 로그인 요청을 확인하고 있어요.'));
+  const result = exchangeBrowserTicket(ticket).finally(() => { exchanging = undefined; });
+  exchanging = { ticket, result };
+  return result;
 }
 
 export async function signIn(provider: LoginProvider): Promise<void> {
@@ -82,7 +137,7 @@ export async function signIn(provider: LoginProvider): Promise<void> {
     throw new Error('카카오톡 로그인은 말똑무 iPhone·Android 앱에서 이용해 주세요.');
   }
   if (provider === 'kakao' && !process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY) {
-    throw new Error('카카오 로그인을 준비하고 있어요. 개발자 앱 등록 후 이용할 수 있어요.');
+    throw new Error('카카오 로그인을 준비하고 있어요. 나중에 다시 시도해 주세요.');
   }
   const verifier = Array.from(Crypto.getRandomBytes(32), byte => byte.toString(16).padStart(2, '0')).join('');
   const challenge = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier);
@@ -104,8 +159,9 @@ export async function signIn(provider: LoginProvider): Promise<void> {
       await write(pendingKey, JSON.stringify({ verifier }));
       if (Platform.OS === 'web') { window.location.assign(start.url); return; }
       const result = await WebBrowser.openAuthSessionAsync(start.url, returnUrl);
-      if (result.type === 'success') await finishBrowserLogin(result.url);
-      else await write(pendingKey, null);
+      if (result.type === 'success') await finishBrowserLogin(new URL(result.url).searchParams.get('ticket'));
+      // Android에서는 브라우저가 먼저 닫히고 복귀 링크가 나중에 도착할 수도 있다.
+      else if (result.type !== 'dismiss') await write(pendingKey, null);
     }
   } catch (error) {
     const code = (error as { code?: string }).code ?? '';
@@ -115,20 +171,38 @@ export async function signIn(provider: LoginProvider): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  await authRequest('session', { method: 'POST', headers: sessionHeaders() });
-  await write(sessionKey, null);
-  setSession(null);
+  const headers = sessionHeaders();
+  const session = getSession();
+  await authRequest('session', { method: 'POST', headers });
+  await persistSession(null, () => getSession()?.token === session?.token);
 }
 
-export async function closeAccount(): Promise<void> {
+const deletions = new Map<string, Promise<void>>();
+
+export function getPendingDeletion() {
   const session = getSession();
-  if (!session) throw new Error('먼저 로그인해 주세요.');
+  return session ? deletions.get(session.user.id) : undefined;
+}
+
+async function deleteAccount(session: Session): Promise<void> {
+  const headers = sessionHeaders(session.user.id);
+  const stillCurrent = () => getSession()?.token === session.token;
   const deleting = { ...session, user: { ...session.user, deleting: true } };
-  await write(sessionKey, JSON.stringify(deleting));
-  await authRequest('session', { method: 'DELETE', headers: sessionHeaders() });
+  if (!await persistSession(deleting, stillCurrent)) throw new Error('계정이 바뀌었어요. 탈퇴할 계정을 다시 확인해 주세요.');
+  await authRequest('session', { method: 'DELETE', headers });
   // 업로드가 끝나기 전에 저장소를 지우면 늦은 응답이 기록을 다시 남길 수 있다.
   await clearHistory(session.user.id);
   await clearConversation(session.user.id);
-  await write(sessionKey, null);
-  setSession(null);
+  await persistSession(null, stillCurrent);
+}
+
+export function closeAccount(): Promise<void> {
+  const session = getSession();
+  if (!session) return Promise.reject(new Error('먼저 로그인해 주세요.'));
+  const id = session.user.id;
+  const pending = deletions.get(id);
+  if (pending) return pending;
+  const deletion = deleteAccount(session).finally(() => { deletions.delete(id); });
+  deletions.set(id, deletion);
+  return deletion;
 }

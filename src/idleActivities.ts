@@ -25,8 +25,11 @@ export const stageHeight = 352;
 export const activityCue = { none: 0, kneePat: 1, leaf: 5 } as const;
 type Cue = typeof activityCue[keyof typeof activityCue];
 type Facing = -1 | 1;
+type PivotView = 0 | 1 | 2 | 3;
 type Beat = {
   until: number; cel: number; from: number; to: number; facing: Facing;
+  pivotView?: PivotView;
+  greetingView?: PivotView;
   prop?: { tile: number; start: number; end: number };
   boundWalk?: boolean; walking: boolean; cue: Cue; startValue: number; endValue: number;
 };
@@ -95,12 +98,32 @@ function makeTrack(friend: FriendId): Beat[] {
     }
     add(stand, 230);
   }
+  function turnAround(next: Facing) {
+    // 도담이는 걸을 때부터 얼굴이 반쯤 정면이라 같은 각도에서 회전을 시작한다.
+    const views = friend === 'dodam' ? [2, 3, 2] as const : [0, 1, 2, 3, 2, 1, 0] as const;
+    const pace = friend === 'boksoon' || friend === 'deoksu' ? 90 : 72;
+    for (const view of views) {
+      add(stand, view === 3 ? pace * 4 / 3 : pace);
+      const beat = track[track.length - 1];
+      beat.pivotView = view;
+      // 집에서 정면 인사 중이면 관객을 향한 순간부터 다음 산책까지 옆으로 더 돌지 않는다.
+      if (!plan.startsSeated && at === 0 && facing === next) beat.greetingView = 3;
+      if (view === 3) facing = next;
+    }
+  }
 
   for (const [visit, gestures] of activities[friend].entries()) {
     facing = 1;
     add(dialogueCel, visit === 0 ? 180 : 7100);
     if (plan.startsSeated) lower(true);
-    else { add(front, 160); add(stand, 180); }
+    else {
+      const departure = friend === 'dodam' ? [3, 2] as const : [3, 2, 1, 0] as const;
+      for (const [i, view] of departure.entries()) {
+        const firstHalf = i < departure.length / 2;
+        add(firstHalf ? front : stand, (firstHalf ? 320 : 360) / departure.length);
+        track[track.length - 1].greetingView = view;
+      }
+    }
     walk(true);
     const sits = friend !== 'deoksu' && (friend !== 'boksil' || visit === 1);
     if (sits) lower(false);
@@ -112,12 +135,11 @@ function makeTrack(friend: FriendId): Beat[] {
       for(let i=begin;i<track.length;i++) track[i].prop=prop;
     }
 
-    // 몸을 돌린 뒤 같은 길을 반대쪽으로 걸어 나온다.
     if (sits) lower(true);
-    facing = -1;
+    turnAround(-1);
     add(stand, 120);
     walk(false);
-    facing = 1;
+    turnAround(1);
     if (plan.startsSeated) lower(false);
     add(dialogueCel, 320);
   }
@@ -140,7 +162,7 @@ export function boundWalkDistance(time: number): number {
   return (t - ramp / 2) / (1 - ramp);
 }
 
-export function sampleRoute(track: Beat[], elapsed: number) {
+export function sampleRoute(track: Beat[], elapsed: number, greeting = false) {
   'worklet';
   const time = elapsed % track[track.length - 1].until;
   let lo = 0;
@@ -151,6 +173,7 @@ export function sampleRoute(track: Beat[], elapsed: number) {
     else lo = mid + 1;
   }
   const beat = track[lo];
+  const pivotView = greeting ? beat.greetingView ?? beat.pivotView : beat.pivotView;
   const start = lo > 0 ? track[lo - 1].until : 0;
   const duration = beat.until - start;
   const t = (time - start) / duration;
@@ -162,7 +185,9 @@ export function sampleRoute(track: Beat[], elapsed: number) {
   const walkTime = beat.from + (beat.to - beat.from) * t;
 
   return {
-    settling: beat.walking || (beat.cel>=10 && beat.cel<15) ||
+    pivotView,
+    handsFreeAtRest: pivotView === undefined && (beat.cel === dialogueCel || beat.cel === stand || beat.cel === seated),
+    settling: pivotView !== undefined || beat.walking || (beat.cel>=10 && beat.cel<15) ||
       beat.cue === kneePat ||
       (beat.prop!==undefined && (time-beat.prop.start<950 || beat.prop.end-time<950)),
     item:beat.prop?.tile ?? -1,

@@ -86,6 +86,9 @@ const observedBloom = new RegExp(
 
 // 연습 예문과 그 후속 답변은 화면에 표시된 질문과 짝을 이룬다.
 const cues = [
+  { match: /(?:마음이\s*(?:(?:좀|한결)\s*)?(?:놓였(?:어요|습니다)|놓이네요)|안심(?:이\s*(?:됐|되었)|했)(?:어요|습니다))[.!~…\s]*$/,
+    localOnly: true, question: '한결 마음이 편해지셨겠어요.',
+    example: '네, 이제 좀 쉬려고요.', followUp: '편히 쉬실 수 있으면 좋겠어요.' },
   { match: /외로|외롭|외로운|쓸쓸|허전|적적/,
     question: '오늘은 마음이 허전하셨군요.\n어느 때 가장 그렇게 느끼세요?',
     example: '저녁에 집이 조용할 때요.', followUp: '그때의 마음을 들려주셔서 고마워요.\n하고 싶은 얘기가 있으면 더 들려주세요.' },
@@ -104,6 +107,9 @@ const cues = [
   { match: /식사|요리|맛있|아침밥|점심|저녁밥|밥을?\s*(?:먹|드셨)/,
     question: '음식 이야기를 해 볼까요?\n요즘 생각나는 음식이 있으세요?',
     example: '어릴 때 먹던 된장찌개요.', followUp: '음식 이야기에는 추억이 묻어나지요.\n다른 이야기도 들려주세요.' },
+  { match: /(?:와|과|이랑|랑|하고)\s+(?:(?:잠깐|한참|오래)\s+)?통화(?:를\s*)?했(?:어요|습니다|죠|지요)[.!~…\s]*$/,
+    localOnly: true, question: '어떤 이야기를 나누셨어요?',
+    example: '서로 어떻게 지내는지 물었어요.', followUp: '통화 이야기를 들려주셔서 고마워요.' },
   { match: /손주|손녀|손자|가족|친구/,
     question: '그분과 함께한 시간 중에\n떠오르는 기억이 있으세요?',
     example: '함께 웃던 날이 떠올라요.', followUp: '문득 떠오르는 기억이 있지요.\n편하게 더 들려주세요.' },
@@ -487,7 +493,10 @@ export function answer(friend: FriendId, turn: Turn, message: string, history?: 
     const alternative = turn.topic === '건강정보' ? '어제는 푹 잤어요.' : '오늘은 친구와 통화했어요.';
     return { ...next, text: previous.followUp, suggestion: previous.match.test(alternative) ? undefined : alternative };
   }
-  if (cue >= 0) return { ...next, cue, text: cues[cue].question, suggestion: cues[cue].example };
+  if (cue >= 0) {
+    const prompt = cues[cue];
+    return { ...next, cue, text: prompt.question, suggestion: prompt.example, localOnly: prompt.localOnly === true };
+  }
   if (turn.topic === '건강정보') {
     return { ...next, localOnly: true, text: unknownHealthAnswer };
   }

@@ -23,7 +23,7 @@ function Message({ sender, text, mine }: { sender: string; text: string; mine?: 
   );
 }
 
-function SourceLinks({ exchange }: { exchange: StoredExchange }) {
+export function SourceLinks({ exchange }: { exchange: Pick<StoredExchange, 'sources' | 'healthSource'> }) {
   const titlesByUrl = new Map(exchange.sources?.map(({ url, title }) => [url, title]));
   if (exchange.healthSource) {
     const { title, url } = healthSources[exchange.healthSource];
@@ -47,6 +47,7 @@ export function ConversationHistory({ archive, friend, topic, pending }: History
   }
   return (
     <FlatList key={`${friend}/${topic}`} style={styles.list} data={[...exchanges].reverse()} keyExtractor={item => item.id}
+      maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 2 }}
       ListHeaderComponent={waiting ? (
         <View style={styles.exchange}>
           <Message sender="나" text={pending.sent} mine />

@@ -1,13 +1,33 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { DataUseNotice } from '../DataUseNotice';
 import { colors } from '../styles';
-import { closeAccount, signOut } from './client';
+import { closeAccount, getPendingDeletion, signOut } from './client';
 import type { Member } from './types';
+
+export function PendingDeletionScreen({ user }: { user: Member }) {
+  return <SafeAreaView style={styles.page}>
+    <ScrollView contentContainerStyle={styles.pageContent}><AccountPanel user={user} /></ScrollView>
+  </SafeAreaView>;
+}
 
 export function AccountPanel({ user }: { user: Member }) {
   const [confirmDelete, setConfirmDelete] = useState(!!user.deleting);
-  const [busy, setBusy] = useState(false);
+  const [initialDeletion] = useState(getPendingDeletion);
+  const [busy, setBusy] = useState(!!initialDeletion);
   const [error, setError] = useState('');
+  const [showDataUse, setShowDataUse] = useState(false);
+
+  // 탈퇴 확인 후 대화 화면이 닫혀도 같은 요청의 진행 상태와 오류를 이어서 표시한다.
+  useEffect(() => {
+    if (!initialDeletion) return;
+    let mounted = true;
+    void initialDeletion.catch(error => {
+      if (mounted) setError(error instanceof Error ? error.message : '탈퇴를 마치지 못했어요. 다시 시도해 주세요.');
+    }).finally(() => { if (mounted) setBusy(false); });
+    return () => { mounted = false; };
+  }, [initialDeletion]);
 
   async function run(remove: boolean) {
     if (busy) return;
@@ -24,12 +44,19 @@ export function AccountPanel({ user }: { user: Member }) {
     <Text style={styles.name}>{user.name || '말똑무 회원'}</Text>
     <Text style={styles.description}>{user.provider === 'kakao' ? '카카오' : 'Apple'} 계정으로 로그인했어요.</Text>
     {confirmDelete ? <>
-      <Text style={styles.description}>탈퇴하면 이 계정의 회원 정보와 서버에 저장된 대화가 삭제되고, 로그인 연결이 해제돼요. 삭제한 기록은 되돌릴 수 없어요.</Text>
+      <Text style={styles.description}>{user.deleting
+        ? busy ? '회원 정보와 대화 기록을 삭제하고 있어요.' : '탈퇴 요청을 아직 마치지 못했어요. 아래 버튼을 눌러 이어서 진행해 주세요.'
+        : '탈퇴하면 이 계정의 회원 정보와 서버에 저장된 대화가 삭제되고, 로그인 연결이 해제돼요. 삭제한 기록은 되돌릴 수 없어요.'}</Text>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(true)} style={styles.danger}>
         <Text style={styles.dangerText}>{user.deleting ? '탈퇴 계속하기' : '기록을 삭제하고 탈퇴하기'}</Text>
       </Pressable>
       {!user.deleting && <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(false)} style={styles.button}><Text style={styles.label}>돌아가기</Text></Pressable>}
     </> : <>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDataUse }}
+        onPress={() => setShowDataUse(value => !value)} style={styles.button}>
+        <Text style={styles.label}>{showDataUse ? '개인정보 이용 안내 접기' : '개인정보 이용 안내'}</Text>
+      </Pressable>
+      {showDataUse && <DataUseNotice />}
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(false)} style={styles.button}><Text style={styles.label}>로그아웃</Text></Pressable>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(true)} style={styles.button}><Text style={styles.label}>회원 탈퇴</Text></Pressable>
     </>}
@@ -40,6 +67,8 @@ export function AccountPanel({ user }: { user: Member }) {
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.paper },
+  pageContent: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 24 },
   content: { paddingVertical: 12, gap: 18 },
   name: { fontSize: 23, fontWeight: '600', color: colors.ink },
   description: { fontSize: 18, lineHeight: 28, color: colors.green },

@@ -7,7 +7,7 @@ type SpeechStatus = 'idle' | 'preparing' | 'speaking';
 export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: boolean, visible: boolean) {
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>('idle');
   const [muted, setMuted] = useState(initialMuted);
-  const [speechError, setSpeechError] = useState('');
+  const [failure, setFailure] = useState<{ message: string; replyId: string; deviceOnly: boolean }>();
   const muteRef = useRef(initialMuted);
   const handled = useRef<string | undefined>(undefined);
   const active = useRef<AbortController | null>(null);
@@ -17,7 +17,7 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
     active.current = null;
     request?.abort();
     setSpeechStatus('idle');
-    setSpeechError('');
+    setFailure(undefined);
   }, []);
 
   function toggleMute() {
@@ -29,7 +29,7 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') stopReading();
+      if (state !== 'active' && active.current) stopReading();
     });
     return () => {
       subscription.remove();
@@ -37,20 +37,15 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
     };
   }, [stopReading]);
 
-  useEffect(() => {
-    if (!reply || handled.current === reply.id) return;
-    // 음소거되었거나 화면이 닫혀 있던 답변도 처리한 것으로 남겨, 나중에 다시 합성하지 않는다.
-    handled.current = reply.id;
-    stopReading();
-    if (!visible || muteRef.current || (AppState.currentState && AppState.currentState !== 'active')) return;
-
+  const startReading = useCallback((next: SpokenReply) => {
     const request = new AbortController();
     active.current = request;
     setSpeechStatus('preparing');
+    const source = { replyId: next.id, deviceOnly: next.deviceOnly };
     const timer = setTimeout(() => {
       if (active.current !== request) return;
       stopReading();
-      setSpeechError('음성 준비가 늦어지고 있어요. 답변은 글로 확인해 주세요.');
+      setFailure({ ...source, message: '음성 준비가 늦어지고 있어요.' });
     }, 45_000);
 
     function onStart() {
@@ -59,15 +54,33 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
       setSpeechStatus('speaking');
     }
     request.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-    void playReply(reply, request.signal, onStart).catch(error => {
-      if (!request.signal.aborted) setSpeechError(error instanceof Error ? error.message : '답변을 읽지 못했어요.');
+    void playReply(next, request.signal, onStart).catch(error => {
+      if (!request.signal.aborted) setFailure({ ...source, message: error instanceof Error ? error.message : '답변을 읽지 못했어요.' });
     }).finally(() => {
       clearTimeout(timer);
       if (active.current !== request) return;
       active.current = null;
       setSpeechStatus('idle');
     });
-  }, [reply, visible, stopReading]);
+  }, [stopReading]);
 
-  return { speechStatus, speechError, muted, toggleMute, stopReading };
+  useEffect(() => {
+    if (!reply || handled.current === reply.id) return;
+    // 음소거되었거나 화면이 닫혀 있던 답변도 처리한 것으로 남겨, 나중에 다시 합성하지 않는다.
+    handled.current = reply.id;
+    stopReading();
+    if (!visible || muteRef.current || (AppState.currentState && AppState.currentState !== 'active')) return;
+    startReading(reply);
+  }, [reply, visible, startReading, stopReading]);
+
+  function readOnDevice() {
+    if (!reply || failure?.replyId !== reply.id || handled.current !== reply.id || active.current || muteRef.current || !visible ||
+        (AppState.currentState && AppState.currentState !== 'active')) return;
+    stopReading();
+    startReading({ ...reply, deviceOnly: true });
+  }
+
+  const currentFailure = visible && !muted && reply && failure?.replyId === reply.id ? failure : undefined;
+  return { speechStatus, speechError: currentFailure?.message ?? '', muted, toggleMute, stopReading,
+    deviceSpeechFailed: currentFailure?.deviceOnly === true, readOnDevice: currentFailure ? readOnDevice : undefined };
 }

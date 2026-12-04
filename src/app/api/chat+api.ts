@@ -1,5 +1,5 @@
-import { requireMember } from '../../server/auth';
-import { apiError } from '../../server/sheets';
+import { authorizeProviderRequest } from '../../server/auth';
+import { ApiError, apiError } from '../../server/sheets';
 import { chatTextLength, maxChatMessages, maxHistoryReplyLength, maxInputLength, replyCharacterLimit, type ChatAnswer, type ChatRequest } from '../../chat';
 import { conversationInstructions, healthRoutingInstructions, sourcedHealthInstructions } from '../../chatPrompts';
 import { companionProfiles } from '../../companionProfiles';
@@ -82,10 +82,6 @@ function clarifyIllnessExperience(messages: ChatRequest['messages']): string | u
 }
 
 async function respond(chat: ChatRequest, apiKey: string, signal: AbortSignal): Promise<ChatAnswer> {
-  if (chat.topic === '말동무') {
-    const clarification = clarifyIllnessExperience(chat.messages);
-    if (clarification) return { reply: clarification };
-  }
   const instructions = conversationInstructions(chat);
   const input = chat.messages.map(({ role, content }) => ({ role, content }));
   if (chat.topic !== '건강정보') {
@@ -124,21 +120,26 @@ function spokenReply(text: string): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  try {
-    const member = await requireMember(request);
-    if (member.deleting) return errorResponse(401, '회원 탈퇴를 완료해 주세요.');
-  } catch (error) { return apiError(error); }
-  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
-    return errorResponse(415, 'JSON 형식의 대화가 필요해요.');
-  }
-  const chat: unknown = await request.json().catch(() => null);
-  if (!isChatRequest(chat)) return errorResponse(400, '보낼 이야기와 말동무를 확인해 주세요.');
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) return errorResponse(503, chatUnavailable);
+  let input;
+  try {
+    input = await authorizeProviderRequest(request, async () => {
+      if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+        throw new ApiError(415, 'JSON 형식의 대화가 필요해요.');
+      }
+      const chat: unknown = await request.json().catch(() => null);
+      if (!isChatRequest(chat)) throw new ApiError(400, '보낼 이야기와 말동무를 확인해 주세요.');
+      if (!apiKey) throw new ApiError(503, chatUnavailable);
+      const clarification = chat.topic === '말동무' ? clarifyIllnessExperience(chat.messages) : undefined;
+      const needsModel = !clarification || chatTextLength(clarification) > replyCharacterLimit;
+      return { value: { chat, apiKey, clarification }, service: needsModel ? 'chat' : undefined };
+    });
+  } catch (error) { return apiError(error); }
+  const { chat, clarification } = input;
   const timeout = AbortSignal.timeout(chat.topic === '건강정보' ? 60000 : 25000);
   try {
     const signal = AbortSignal.any([request.signal, timeout]);
-    const answer = await respond(chat, apiKey, signal);
+    const answer: ChatAnswer = clarification ? { reply: clarification } : await respond(chat, input.apiKey, signal);
     answer.reply = spokenReply(answer.reply);
     if (chatTextLength(answer.reply) > replyCharacterLimit) {
       // 문장을 중간에서 자르면 부정·조건이 사라질 수 있어 기존 답변만 한 번 압축한다.
@@ -148,7 +149,7 @@ export async function POST(request: Request): Promise<Response> {
       if (hasSources) {
         shorteningInstructions += ' 원래 답변의 연구 대상·인원·강도·기간과 수치를 보존하세요. 조건이 다른 사람에게 일반화하지 마세요.';
       }
-      const shorter = await generate({ instructions: shorteningInstructions, input: original }, apiKey, signal);
+      const shorter = await generate({ instructions: shorteningInstructions, input: original }, input.apiKey, signal);
       answer.reply = spokenReply(messageText(messageParts(shorter)));
       if (hasSources && !keepsReportedNumbers(original, answer.reply)) {
         answer.reply = '수치를 정확히 전하려면 설명이 더 필요해요. 아래 출처를 확인해 주세요.';

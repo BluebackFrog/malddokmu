@@ -83,6 +83,8 @@ const LOGINS = '사용한 로그인 요청';
 const MEMBER_HEADERS = ['회원 ID', '로그인 제공자', '제공자 회원번호', '표시 이름', '연결 해제 정보 (암호화)', '가입 시각', '최근 로그인', '상태'];
 const SESSION_HEADERS = ['토큰 해시', '회원 ID', '만료 시각'];
 const LOGIN_HEADERS = ['요청 ID', '사용 시각'];
+const USAGE = '회원별 이용 횟수';
+const USAGE_HEADERS = ['회원 ID', '날짜 (한국)', 'AI 대화', '캐릭터 음성'];
 
 function authTabs(book) {
   return {
@@ -130,6 +132,24 @@ function removeRows(sheet, predicate) {
   }
 }
 
+// doPost의 스크립트 잠금 안에서 인증된 회원의 마지막 이용 날짜 한 행만 유지한다.
+function reserveUsage(book, memberId, service, limit) {
+  if (!['chat', 'tts'].includes(service) || !Number.isSafeInteger(limit) || limit < 1) databaseError(400);
+  const sheet = initializeTab(book, USAGE, USAGE_HEADERS);
+  const last = sheet.getLastRow();
+  const match = last > 1 && sheet.getRange(2, 1, last - 1, 1).createTextFinder(memberId).matchEntireCell(true).findNext();
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const number = match ? match.getRow() : last + 1;
+  const previous = match && sheet.getRange(number, 1, 1, USAGE_HEADERS.length).getValues()[0];
+  const row = previous && previous[1] === today ? previous : [memberId, today, 0, 0];
+  const column = service === 'chat' ? 2 : 3;
+  const count = Number(row[column]);
+  if (!Number.isSafeInteger(count) || count < 0) databaseError(502);
+  if (count >= limit) databaseError(429);
+  row[column] = count + 1;
+  textRow(sheet, number, row);
+}
+
 function memberAction(book, input) {
   const tabs = authTabs(book);
   if (input.action === 'auth.login') return loginMember(tabs, input);
@@ -151,6 +171,10 @@ function memberAction(book, input) {
   }
   const { member, number } = authenticatedMember(tabs, input.sessionHash, deleting || input.action === 'auth.session');
   if (input.action === 'auth.session') return { ok: true, user: publicMember(member) };
+  if (input.action === 'usage.reserve') {
+    reserveUsage(book, member[0], input.service, input.limit);
+    return { ok: true, user: publicMember(member) };
+  }
   if (input.action === 'auth.delete.prepare') {
     member[7] = 'deleting';
     textRow(tabs.members, number, member);
@@ -161,6 +185,8 @@ function memberAction(book, input) {
     if (member[7] !== 'deleting') databaseError(409);
     const history = book.getSheetByName(LIVE);
     if (history) removeRows(history, row => row[1] === member[0]);
+    const usage = book.getSheetByName(USAGE);
+    if (usage) removeRows(usage, row => row[0] === member[0]);
     removeRows(tabs.sessions, row => row[1] === member[0] && row[0] !== input.sessionHash);
     tabs.members.deleteRow(number);
     textRow(tabs.logins, tabs.logins.getLastRow() + 1, ['deleted:' + input.sessionHash, Date.now()]);
