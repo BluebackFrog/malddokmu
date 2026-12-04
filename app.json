@@ -4,7 +4,7 @@
     "slug": "malddokmu",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/brand-icon.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -17,14 +17,14 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#FFF8ED",
-        "foregroundImage": "./assets/brand-icon-foreground.png",
-        "monochromeImage": "./assets/brand-icon-monochrome.png"
+        "backgroundColor": "#fffcf7",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/brand-favicon.png",
+      "favicon": "./assets/favicon.png",
       "output": "server"
     },
     "plugins": [
