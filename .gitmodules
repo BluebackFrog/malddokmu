@@ -1,0 +1,4 @@
+[submodule "webapp"]
+	path = webapp
+	url = https://github.com/BluebackFrog/malddokmu.git
+	branch = main

@@ -154,11 +154,11 @@ node scripts/experiment-report.cjs --from "2026-11-02T00:00:00+09:00" --to "2026
 
 ## Netlify 배포
 
-현재 Netlify와 GitHub의 자동 배포 연결은 설정하지 않았습니다. GitHub에 코드를 올린 것만으로 사이트가 갱신되지는 않습니다. 직접 배포할 때는 Netlify 프로젝트의 업로드 영역에 `maldongmu-site` 폴더 전체를 올립니다.
+공개 사이트의 첫 화면은 `maldongmu-site`에 있습니다. ‘말동무챗 만나보기’는 같은 주소의 `/talk` 손님 대화방을 엽니다. 웹앱 소스는 `webapp` Git 서브모듈이 가리키는 버전을 사용합니다.
 
-이 저장소를 Netlify에 연결할 때 배포 브랜치는 `main`, 배포 폴더는 `maldongmu-site`를 사용합니다. 별도 빌드 명령은 필요하지 않으며 배포 폴더는 `netlify.toml`에 설정되어 있습니다.
+저장소를 받은 뒤 `git submodule update --init`을 실행합니다. `webapp`에서 Node 24로 `npm ci`, `npm run build:site`를 실행하면 `webapp/dist/client`에 랜딩과 웹앱이 함께 생성됩니다. Netlify의 빌드 및 API 함수 설정은 루트의 `netlify.toml`에 있습니다.
 
-공개 사이트: https://maldongmu-chat.netlify.app/
+공개 사이트: https://malddokmu.netlify.app/
 
 2026-11-01 21:37(한국시간)에 현재 로컬 사이트의 파일 37개를 기존 프로젝트에 수동 배포했습니다. 배포 ID는 `6ae73272567e132ab7209066`입니다. 공개 파일은 원본과 일치하며 HTML 두 개에는 Netlify가 안내 주석과 배지를 자동 추가합니다. 공개 주소에서 PC·모바일 화면, 다섯 캐릭터의 총 20개 장면, 신청 흐름을 검사했습니다. 실제 테스트 신청의 DB 저장, 방문 ID 연결, 실험 집계 제외도 확인했습니다.
 

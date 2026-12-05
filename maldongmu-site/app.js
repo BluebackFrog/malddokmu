@@ -220,27 +220,4 @@ addEventListener('keydown', event => {
 });
 addEventListener('resize', () => {if (innerWidth >= 800) closeMenu();});
 
-// Fake-door CTA: disclose availability immediately. No sign-up or transmission occurs.
-const dialog = $('#interest-dialog');
-let lastTrigger = null;
-$$('[data-interest]').forEach(button => button.addEventListener('click', () => {
-  if (dialog.open) return;
-  lastTrigger = button.dataset.interest === 'mobile' ? menuToggle : button;
-  closeMenu();
-  dialog.showModal();
-  document.body.classList.add('dialog-open');
-  // A future analytics integration can subscribe. This event is not sent or stored here.
-  document.dispatchEvent(new CustomEvent('maldongmu:interest', {detail: {placement: button.dataset.interest, character: activeCharacter}}));
-}));
-$$('[data-close-dialog]').forEach(button => button.addEventListener('click', () => dialog.close()));
-dialog.addEventListener('click', event => {
-  if (event.target !== dialog) return;
-  const box = dialog.getBoundingClientRect();
-  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
-});
-dialog.addEventListener('close', () => {
-  document.body.classList.remove('dialog-open');
-  lastTrigger?.focus({preventScroll: true});
-});
-
 })();

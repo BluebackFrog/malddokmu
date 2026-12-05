@@ -1,3 +1,12 @@
 [build]
-  # 별도 빌드 없이 이 폴더의 HTML과 정적 파일을 배포합니다.
-  publish = "maldongmu-site"
+  base = "webapp"
+  command = "npm run build:site"
+  publish = "dist/client"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["dist/server/_expo/routes.json", "dist/server/_expo/functions/**/*.js"]
