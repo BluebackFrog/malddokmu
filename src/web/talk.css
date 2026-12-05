@@ -38,6 +38,7 @@ body:has(.web-shell) { background: #e9ede4; }
 .talk-room button:hover:enabled, .talk-sheet button:hover { border-color: var(--accent); }
 .talk-heading, .talk-label, .talk-send-row, .talk-sheet header { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
 .talk-heading p, .talk-context { color: #506759; font-size: .95rem; }
+.talk-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .talk-heading h1 { font-size: clamp(1.55rem, 5vw, 2rem); letter-spacing: -.06em; line-height: 1.4; }
 .talk-scene {
   position: relative; isolation: isolate; overflow: hidden; height: clamp(13rem, 30vh, 19rem);
