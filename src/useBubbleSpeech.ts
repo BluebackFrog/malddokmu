@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { playReply, type SpokenReply } from './replyAudio';
+import type { VoiceSettings } from './useVoiceSettings';
 
 type SpeechStatus = 'idle' | 'preparing' | 'speaking';
 
-export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: boolean, visible: boolean) {
+export function useBubbleSpeech(reply: SpokenReply | undefined, { autoRead, volume }: VoiceSettings, visible: boolean) {
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>('idle');
-  const [muted, setMuted] = useState(initialMuted);
   const [failure, setFailure] = useState<{ message: string; replyId: string; deviceOnly: boolean }>();
-  const muteRef = useRef(initialMuted);
   const handled = useRef<string | undefined>(undefined);
   const active = useRef<AbortController | null>(null);
+  const enabled = autoRead && volume > 0 && visible;
 
   const stopReading = useCallback(() => {
     const request = active.current;
@@ -20,12 +20,9 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
     setFailure(undefined);
   }, []);
 
-  function toggleMute() {
-    muteRef.current = !muteRef.current;
-    setMuted(muteRef.current);
-    if (muteRef.current) stopReading();
-    return muteRef.current;
-  }
+  useEffect(() => {
+    if (!enabled && active.current) stopReading();
+  }, [enabled, stopReading]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -37,10 +34,9 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
     };
   }, [stopReading]);
 
-  const startReading = useCallback((next: SpokenReply) => {
+  const startReading = useCallback((next: SpokenReply, playbackVolume: number) => {
     const request = new AbortController();
     active.current = request;
-    setSpeechStatus('preparing');
     const source = { replyId: next.id, deviceOnly: next.deviceOnly };
     const timer = setTimeout(() => {
       if (active.current !== request) return;
@@ -54,7 +50,12 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
       setSpeechStatus('speaking');
     }
     request.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-    void playReply(next, request.signal, onStart).catch(error => {
+    // A screen change can cancel this reply before a native player or paid TTS request starts.
+    void Promise.resolve().then(() => {
+      if (request.signal.aborted) return;
+      setSpeechStatus('preparing');
+      return playReply(next, request.signal, onStart, playbackVolume);
+    }).catch(error => {
       if (!request.signal.aborted) setFailure({ ...source, message: error instanceof Error ? error.message : '답변을 읽지 못했어요.' });
     }).finally(() => {
       clearTimeout(timer);
@@ -69,18 +70,18 @@ export function useBubbleSpeech(reply: SpokenReply | undefined, initialMuted: bo
     // 음소거되었거나 화면이 닫혀 있던 답변도 처리한 것으로 남겨, 나중에 다시 합성하지 않는다.
     handled.current = reply.id;
     stopReading();
-    if (!visible || muteRef.current || (AppState.currentState && AppState.currentState !== 'active')) return;
-    startReading(reply);
-  }, [reply, visible, startReading, stopReading]);
+    if (!enabled || (AppState.currentState && AppState.currentState !== 'active')) return;
+    startReading(reply, volume);
+  }, [reply, enabled, volume, startReading, stopReading]);
 
   function readOnDevice() {
-    if (!reply || failure?.replyId !== reply.id || handled.current !== reply.id || active.current || muteRef.current || !visible ||
+    if (!reply || failure?.replyId !== reply.id || handled.current !== reply.id || active.current || !enabled ||
         (AppState.currentState && AppState.currentState !== 'active')) return;
     stopReading();
-    startReading({ ...reply, deviceOnly: true });
+    startReading({ ...reply, deviceOnly: true }, volume);
   }
 
-  const currentFailure = visible && !muted && reply && failure?.replyId === reply.id ? failure : undefined;
-  return { speechStatus, speechError: currentFailure?.message ?? '', muted, toggleMute, stopReading,
+  const currentFailure = enabled && reply && failure?.replyId === reply.id ? failure : undefined;
+  return { speechStatus, speechError: currentFailure?.message ?? '', stopReading,
     deviceSpeechFailed: currentFailure?.deviceOnly === true, readOnDevice: currentFailure ? readOnDevice : undefined };
 }

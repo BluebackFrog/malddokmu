@@ -11,6 +11,7 @@ const deps = {
   'react-native': { FlatList: 'FlatList', Text: 'Text', StyleSheet: { create: value => value } },
   './companionProfiles': { companionProfiles: { hodam: { name: '호담이' } } },
   './styles': { colors: {} }, './conversationStorage': { historyLimit: 30 },
+  './ReplyPending': { ReplyPending: 'ReplyPending' },
 };
 const exported = {};
 runInNewContext(outputText, { exports: exported, require: key => deps[key] });

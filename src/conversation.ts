@@ -12,7 +12,7 @@ export const friends = {
     callName: '호담아', pastime: '저는 솔방울을 데굴데굴 굴리며 친구랑 수다 떠는 걸 좋아해유.',
     offlineReply: '귀 쫑긋하고 있어유.\n조금 더 들려주실래유?',
     room: require('../assets/friends/phone-hodam.webp'),
-    idle: require('../assets/friends/hodam-idle.webp'),
+    resting: require('../assets/friends/hodam-rest.webp'),
     portrait: require('../assets/friends/02-hodam-thumb.webp'),
   },
   boksil: {
@@ -20,7 +20,7 @@ export const friends = {
     callName: '복실아', pastime: '저는 방 안에서 공을 살살 굴렸다가 쫓아가는 걸 좋아해요!',
     offlineReply: '제가 옆에서 듣고 있어요.\n어떤 기분이 드셨어요?',
     room: require('../assets/friends/phone-boksil.webp'),
-    idle: require('../assets/friends/boksil-idle.webp'),
+    resting: require('../assets/friends/boksil-rest.webp'),
     portrait: require('../assets/friends/01-boksil-thumb.webp'),
   },
   dodam: {
@@ -28,7 +28,7 @@ export const friends = {
     callName: '도담아', pastime: '저는 정자에서 새 이야기를 짓고 들려주는 걸 좋아해유.',
     offlineReply: '천천히 말씀하셔유.\n이야기는 서두를 것 없지유.',
     room: require('../assets/friends/phone-dodam.webp'),
-    idle: require('../assets/friends/dodam-idle.webp'),
+    resting: require('../assets/friends/dodam-rest.webp'),
     portrait: require('../assets/friends/03-dodam-thumb.webp'),
   },
   boksoon: {
@@ -36,7 +36,7 @@ export const friends = {
     callName: '할머니', pastime: '나는 차 한 잔 놓고 도란도란 이야기하는 게 즐거워요잉.',
     offlineReply: '그랬구만요.\n마음에 남은 얘기를 더 들려줘요잉.',
     room: require('../assets/friends/phone-boksoon.webp'),
-    idle: require('../assets/friends/boksoon-idle.webp'),
+    resting: require('../assets/friends/boksoon-rest.webp'),
     portrait: require('../assets/friends/05-boksoon-thumb.webp'),
   },
   deoksu: {
@@ -44,7 +44,7 @@ export const friends = {
     callName: '할아버지', pastime: '나는 마루에서 옛날이야기 한 자락 풀 때가 제일 즐겁습니더.',
     offlineReply: '급할 거 있습니꺼.\n천천히 말씀해 주이소.',
     room: require('../assets/friends/phone-deoksu.webp'),
-    idle: require('../assets/friends/deoksu-idle.webp'),
+    resting: require('../assets/friends/deoksu-rest.webp'),
     portrait: require('../assets/friends/06-deoksu-thumb.webp'),
   },
 };

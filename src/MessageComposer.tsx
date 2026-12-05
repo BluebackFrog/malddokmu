@@ -6,6 +6,7 @@ import { Icon } from './Icons';
 import { colors, styles } from './styles';
 
 type Props = {
+  guest: boolean;
   inputRef: RefObject<ComponentRef<typeof TextInput> | null>;
   draft: string;
   placeholder: string;
@@ -16,12 +17,16 @@ type Props = {
   onDeviceReply?: () => void;
   preferDevice?: boolean;
   onNewRound?: () => void;
-  onDictate?: () => void;
+  onDictate: () => void;
+  onDownloadSpeechPack?: () => void;
+  onOpenVoiceSettings?: () => void;
+  recoveryBusy?: boolean;
+  dictationState: 'idle' | 'preparing' | 'listening' | 'finishing';
 };
 
 const inputHeight = 88;
 
-export function MessageComposer({ inputRef, draft, placeholder, notice, error, onChange, onSend, onNewRound, onDictate, onDeviceReply, preferDevice }: Props) {
+export function MessageComposer({ guest, inputRef, draft, placeholder, notice, error, onChange, onSend, onNewRound, onDictate, dictationState, onDeviceReply, preferDevice, onDownloadSpeechPack, onOpenVoiceSettings, recoveryBusy }: Props) {
   const [visibleHeight, setVisibleHeight] = useState(0);
   const [bodyHeight, setBodyHeight] = useState(0);
   const [actionHeight, setActionHeight] = useState(0);
@@ -42,7 +47,10 @@ export function MessageComposer({ inputRef, draft, placeholder, notice, error, o
   }, [keyboardOpen, scrollActions]);
   const length = chatTextLength(draft.trim());
   const excess = Math.max(0, length - limit);
-  const disabled = length === 0 || excess > 0;
+  const dictating = dictationState !== 'idle';
+  const dictationBusy = dictationState === 'preparing' || dictationState === 'finishing';
+  const dictationLabel = dictating ? '받아쓰기 마치기' : onOpenVoiceSettings ? '다시 받아쓰기' : length ? '이어서 말하기' : '받아쓰기';
+  const disabled = dictating || length === 0 || excess > 0;
   const deviceFirst = !!onDeviceReply && preferDevice;
   const actionLabel = deviceFirst ? '기기 답변 보기' : onDeviceReply ? '다시 보내기' : '보내기';
   function hideKeyboard() {
@@ -58,11 +66,11 @@ export function MessageComposer({ inputRef, draft, placeholder, notice, error, o
   const errorMessage = !!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.inputError}>{error}</Text>;
   const actions = (
     <View style={styles.composeActions} onLayout={({ nativeEvent }) => setActionHeight(nativeEvent.layout.height)}>
-      {onDeviceReply && <Pressable accessibilityRole="button" onPress={deviceFirst ? onSend : onDeviceReply}
+      {onDeviceReply && !dictating && <Pressable accessibilityRole="button" onPress={deviceFirst ? onSend : onDeviceReply}
         style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
         <Text style={styles.keyboardLabel}>{deviceFirst ? '다시 보내기' : '기기 답변 보기'}</Text>
       </Pressable>}
-      {onNewRound && <Pressable accessibilityRole="button" accessibilityLabel="끝말잇기 새 판 시작"
+      {onNewRound && !dictating && <Pressable accessibilityRole="button" accessibilityLabel="끝말잇기 새 판 시작"
         onPress={onNewRound} style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
         <Text style={styles.keyboardLabel}>새 판</Text>
       </Pressable>}
@@ -79,7 +87,7 @@ export function MessageComposer({ inputRef, draft, placeholder, notice, error, o
         onLayout={({ nativeEvent }) => setVisibleHeight(nativeEvent.layout.height)}>
         {!scrollActions && errorMessage}
         <View style={styles.composerInputRow}>
-          <TextInput ref={inputRef} accessibilityLabel="보낼 이야기" multiline value={draft} onChangeText={onChange}
+          <TextInput ref={inputRef} accessibilityLabel="보낼 이야기" multiline editable={!dictating} value={draft} onChangeText={onChange}
             placeholder={placeholder} placeholderTextColor="#75796e" style={[styles.input, scrollActions && styles.shortInput, {
               minHeight: Math.min(inputHeight, visibleHeight || inputHeight), maxHeight: Math.min(148, visibleHeight || 148),
             }]} />
@@ -93,12 +101,21 @@ export function MessageComposer({ inputRef, draft, placeholder, notice, error, o
         </Text>}
         {scrollActions && errorMessage}
         {notice && <Text accessibilityLiveRegion="polite" style={styles.caption}>{notice}</Text>}
-        <Text style={styles.inputNotice}>보낸 말과 답변은 운영자의 비공개 기록표에 저장돼요.</Text>
-        {onDictate && <Pressable accessibilityRole="button" accessibilityLabel="입력창에서 말로 입력"
-          onPress={onDictate} style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
-          <Icon name="mic" color={colors.green} size={18} />
-          <Text style={styles.keyboardLabel}>{length ? '이어서 말하기' : '말로 입력'}</Text>
+        {onDownloadSpeechPack && <Pressable accessibilityRole="button" disabled={recoveryBusy} onPress={onDownloadSpeechPack}
+          style={({ pressed }) => [styles.keyboardButton, recoveryBusy && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.keyboardLabel}>한국어 음성 팩 설치</Text>
         </Pressable>}
+        {onOpenVoiceSettings && <Pressable accessibilityRole="button" disabled={recoveryBusy} onPress={onOpenVoiceSettings}
+          style={({ pressed }) => [styles.keyboardButton, recoveryBusy && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.keyboardLabel}>음성 입력 설정 열기</Text>
+        </Pressable>}
+        <Text style={styles.inputNotice}>{guest ? '손님 대화는 이 브라우저에 저장돼요.' : '보낸 말과 답변은 운영자의 비공개 기록표에 저장돼요.'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={dictationLabel} disabled={dictationBusy}
+          accessibilityState={{ disabled: dictationBusy }} onPress={onDictate}
+          style={({ pressed }) => [styles.sentToggle, dictationBusy && styles.disabled, pressed && styles.pressed]}>
+          <Icon name={dictating ? 'stop' : 'mic'} color={colors.green} size={18} />
+          <Text style={styles.keyboardLabel}>{dictationLabel}</Text>
+        </Pressable>
         {scrollActions && actions}
       </ScrollView>
       {!scrollActions && actions}

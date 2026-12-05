@@ -6,6 +6,7 @@ import type { FriendId, Topic } from './conversation';
 import { historicalHealthSource, healthSources, type HealthSource } from './healthEducation';
 
 const archiveKey = 'malddokmu.conversations.v2';
+export const webGuestId = 'web-guest';
 const legacySessionKey = 'malddokmu.conversations.v1';
 const legacyFriendKey = 'malddokmu.preferredFriend';
 export const historyLimit = 30;
@@ -18,7 +19,7 @@ export type StoredExchange = {
   sources?: ChatSource[];
   healthSource?: HealthSource;
 };
-export type ConversationArchive = { friend: FriendId; speechMuted?: boolean; chats: Record<string, StoredExchange[]> };
+export type ConversationArchive = { friend: FriendId; speechMuted?: boolean; speechVolume?: number; chats: Record<string, StoredExchange[]> };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -76,7 +77,10 @@ function decodeArchive(raw: string, legacy: boolean): ConversationArchive {
       return { id, sent, reply, sources, healthSource };
     }).slice(-historyLimit);
   }
-  return data.speechMuted === true ? { friend: data.friend, speechMuted: true, chats } : { friend: data.friend, chats };
+  const archive: ConversationArchive = { friend: data.friend, chats };
+  if (data.speechMuted === true) archive.speechMuted = true;
+  if (typeof data.speechVolume === 'number' && data.speechVolume >= 0 && data.speechVolume <= 1) archive.speechVolume = data.speechVolume;
+  return archive;
 }
 
 async function readArchive(userId?: string): Promise<ConversationArchive> {
@@ -108,6 +112,11 @@ function updateArchive(update: (archive: ConversationArchive) => ConversationArc
 
 export function saveSpeechMuted(speechMuted: boolean, userId?: string): Promise<ConversationArchive> {
   return updateArchive(archive => ({ ...archive, speechMuted }), userId);
+}
+
+export function saveVoiceSettings(autoRead: boolean, volume: number, userId?: string): Promise<ConversationArchive> {
+  if (!Number.isFinite(volume) || volume < 0 || volume > 1) return Promise.reject(new RangeError('음량은 0~1 사이여야 해요.'));
+  return updateArchive(archive => ({ ...archive, speechMuted: !autoRead, speechVolume: volume }), userId);
 }
 
 export function savePreferredFriend(friend: FriendId, userId?: string): Promise<ConversationArchive> {

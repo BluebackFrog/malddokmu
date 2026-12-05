@@ -64,6 +64,7 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
             style={styles.error}>{error || notice}</Text>}
           {!!notice && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.status}>연결 다시 확인</Text></Pressable>}
           <Text style={styles.help}>처음 오셨다면 로그인 후 가입이 완료돼요.</Text>
+          {Platform.OS === 'web' && <Link href="/talk" style={styles.dataLink}>손님으로 대화하기</Link>}
           <Link href="/privacy" style={styles.dataLink}>개인정보 이용 안내</Link>
         </View>
       </ScrollView>
@@ -89,8 +90,8 @@ const styles = StyleSheet.create({
   appleOther: { backgroundColor: '#fff', borderColor: '#30332e', borderWidth: 1, padding: 0, height: 56, overflow: 'hidden' },
   appleArtwork: { width: 328, height: 56 },
   pressed: { opacity: 0.72 },
-  help: { color: '#62695e', fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: 6 },
-  dataLink: { paddingVertical: 12, color: colors.green, fontSize: 16, textAlign: 'center', textDecorationLine: 'underline' },
+  help: { color: '#62695e', fontSize: 18, lineHeight: 27, textAlign: 'center', marginTop: 6 },
+  dataLink: { paddingVertical: 12, color: colors.green, fontSize: 18, textAlign: 'center', textDecorationLine: 'underline' },
   error: { color: '#984037', fontSize: 17, lineHeight: 25, textAlign: 'center' },
   retry: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   progress: { flexDirection: 'row', justifyContent: 'center', gap: 10, alignItems: 'center' },

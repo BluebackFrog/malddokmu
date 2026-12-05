@@ -78,6 +78,28 @@ test('기기 답변을 선택하면 음성을 서버에 보내지 않으며 기�
   await reading;
 });
 
+test('설정한 음량을 캐릭터 플레이어와 기기 낭독에 적용하고, 0에서는 음성을 요청하지 않는다', async () => {
+  const controller = new AbortController();
+  const fetch = test.mock.fn(async () => new Response('audio'));
+  const { playReply, player, speech } = playback(fetch);
+  await playReply(reply, controller.signal, assert.fail, 0);
+  assert.equal(fetch.mock.callCount(), 0);
+  const remote = playReply(reply, controller.signal, assert.fail, 0.3);
+  await nextTick();
+  assert.equal(player.volume, 0.3);
+  player.event({ didJustFinish: true });
+  await remote;
+  const local = { ...reply, deviceOnly: true };
+  await playReply(local, controller.signal, assert.fail, 0);
+  assert.equal(speech.speak.mock.callCount(), 0);
+  const device = playReply(local, controller.signal, assert.fail, 0.6);
+  await nextTick();
+  const options = speech.speak.mock.calls[0].arguments[1];
+  assert.equal(options.volume, 0.6);
+  options.onDone();
+  await device;
+});
+
 test('Android 엔진의 음성 목록 조회 실패와 한국어 음성 미설치를 구분해 안내한다', async () => {
   const { playReply, speech } = playback(assert.fail, 'android');
   for (const [list, message] of [

@@ -31,7 +31,15 @@
       "expo-asset",
       "expo-image",
       "expo-router",
-      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
+      ["@react-native-seoul/kakao-login", {"kakaoAppKey": "0f5891def42278becc247fdce9e1fbad"}],
+      ["expo-audio", { "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "말똑무에서 말씀하신 내용을 받아쓰려면 마이크를 허용해 주세요.",
+          "speechRecognitionPermission": "한국어로 하신 말씀을 입력창에 글로 표시할 수 있도록 음성 인식을 허용해 주세요."
+        }
+      ],
       [
         "expo-splash-screen",
         {

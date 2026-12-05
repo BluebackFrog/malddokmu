@@ -13,7 +13,7 @@ const sections = [
   },
   {
     title: '말로 입력하거나 답변을 들을 때',
-    body: 'Android에서 말로 입력하면 휴대폰의 음성 인식 서비스가 말을 글로 바꿔요. 글을 확인하고 보내기를 누르면 말똑무에 전달돼요. 캐릭터 음성으로 읽을 때는 답변 글을 타입캐스트에 보내요. 기기 음성은 휴대폰의 음성 서비스를 이용해요.',
+    body: '받아쓰기는 휴대폰이나 브라우저의 음성 인식 서비스를 사용해요. 서비스 설정에 따라 음성이 해당 제공업체로 전달될 수 있어요. 말똑무는 녹음을 저장하지 않아요. 인식한 글을 확인하고 보내기를 누르면 말똑무에 전달돼요. 캐릭터 음성으로 읽을 때는 답변 글을 타입캐스트에 보내요. 기기 음성은 휴대폰의 음성 서비스를 이용해요.',
   },
   {
     title: '대화는 어디에 남나요?',
@@ -21,7 +21,7 @@ const sections = [
   },
   {
     title: '기록을 지우려면',
-    body: '‘내 계정’에서 ‘회원 탈퇴’를 누르고 ‘기록을 삭제하고 탈퇴하기’를 선택하세요. 말똑무 서버의 회원 정보와 대화 기록, 지금 쓰는 기기의 해당 회원 기록이 삭제돼요. 다른 기기에 저장된 기록은 그 기기에 남아요.',
+    body: '화면 위의 ‘설정’을 열어 ‘계정’ 아래의 ‘회원 탈퇴’를 누르고 ‘기록을 삭제하고 탈퇴하기’를 선택하세요. 말똑무 서버의 회원 정보와 대화 기록, 지금 쓰는 기기의 해당 회원 기록이 삭제돼요. 다른 기기에 저장된 기록은 그 기기에 남아요.',
   },
 ];
 
@@ -51,6 +51,6 @@ const styles = StyleSheet.create({
   content: { gap: 24 },
   section: { gap: 6 },
   heading: { color: colors.ink, fontSize: 20, fontWeight: '700' },
-  body: { color: colors.ink, fontSize: 17, lineHeight: 27 },
+  body: { color: colors.ink, fontSize: 19, lineHeight: 29 },
   link: { color: colors.green, fontSize: 17, fontWeight: '600', textDecorationLine: 'underline', paddingVertical: 12 },
 });

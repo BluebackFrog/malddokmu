@@ -3,7 +3,7 @@ import { PendingDeletionScreen } from '../auth/AccountPanel';
 import { restoreSession } from '../auth/client';
 import { LoginScreen } from '../auth/LoginScreen';
 import { getSession, subscribeSession } from '../auth/state';
-import { MemberHome } from '../auth/MemberHome';
+import { ConversationHome } from '../ConversationHome';
 import { StartupScreen } from '../StartupScreen';
 
 export default function Home() {
@@ -30,5 +30,5 @@ export default function Home() {
   if (!ready) return <StartupScreen />;
   if (!session) return <LoginScreen notice={notice} onRetry={retry} />;
   if (session.user.deleting) return <PendingDeletionScreen user={session.user} />;
-  return <MemberHome key={session.user.id} user={session.user} />;
+  return <ConversationHome key={session.user.id} user={session.user} />;
 }

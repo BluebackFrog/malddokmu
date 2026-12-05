@@ -5,7 +5,6 @@
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-seoul/kakao-login": "^6.0.4",
-    "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.1.1",
     "expo-apple-authentication": "~58.0.3",
     "expo-asset": "~58.0.21",
@@ -20,6 +19,7 @@
     "expo-router": "~58.0.34",
     "expo-secure-store": "~58.0.3",
     "expo-speech": "~58.0.4",
+    "expo-speech-recognition": "^58.1.2",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
@@ -54,8 +54,7 @@
     "model:start": "node tools/local-model/server.mjs",
     "ios:model": "EXPO_PUBLIC_LOCAL_MODEL_URL=\"${EXPO_PUBLIC_LOCAL_MODEL_URL:-http://127.0.0.1:8085/v1}\" EXPO_PUBLIC_LOCAL_MODEL_NAME=\"${EXPO_PUBLIC_LOCAL_MODEL_NAME:-malddokmu-local}\" npm run ios",
     "test": "node --test tests/*.test.cjs",
-    "lint": "expo lint",
-    "postinstall": "setup-skia-web public"
+    "lint": "expo lint"
   },
   "private": true
 }

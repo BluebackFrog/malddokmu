@@ -2,7 +2,7 @@
 
 첫 화면에는 노란 **카카오톡으로 로그인** 버튼을 위에, **Apple로 로그인** 버튼을 아래에 표시한다. 처음 인증하면 회원을 만들고 다음부터는 같은 회원으로 연결한다. 카카오톡이 설치되어 있으면 카카오톡 인증을 먼저 시도하고, 없으면 카카오 계정 인증을 사용한다.
 
-현재 개발자 등록 정보는 비어 있다. 실제 계정 인증을 완료하려면 아래 설정과 Apps Script 재배포가 필요하다. 테스트의 소셜 응답은 가상 데이터이며 실제 인증 성공을 대신하지 않는다.
+카카오 네이티브 앱 키는 저장소의 `app.json`에 포함되어 있다. 실제 계정 인증에는 아래의 개발자 콘솔·서버 설정과 Apps Script 배포도 필요하다. 테스트의 소셜 응답은 가상 데이터이며 실제 인증 성공을 대신하지 않는다.
 
 ## 1. 공통 서버와 DB
 
@@ -20,22 +20,22 @@
 
 로컬 iOS 개발 서버에서는 카카오와 Apple 네이티브 인증을 테스트할 수 있다. Android의 Apple 인증은 브라우저 콜백을 받기 때문에 공개 HTTPS 서버가 먼저 필요하다.
 
-내부 기기 점검과 스토어 빌드는 각각 `eas.json`의 `preview`, `production` 프로필을 사용한다. EAS 프로젝트를 연결한 뒤 각 환경에 해당 서버의 `AUTH_PUBLIC_URL`과 카카오 Native 앱 키를 등록한다. Apple 비밀 키, 카카오 Admin 키, 시트 쓰기 키는 API 서버에 등록한다. 운영 빌드는 HTTPS API 주소가 있어야 진행된다. Android 스토어용 AAB와 iOS 빌드는 `npx eas-cli@latest build --profile production --platform android`, `npx eas-cli@latest build --profile production --platform ios`로 각각 만든다. 스토어 제출 전 내부 빌드로 실제 계정 로그인과 로그아웃을 확인한다.
+내부 기기 점검과 스토어 빌드는 각각 `eas.json`의 `preview`, `production` 프로필을 사용한다. EAS 프로젝트를 연결한 뒤 각 환경에 해당 서버의 `AUTH_PUBLIC_URL`을 등록한다. 카카오 네이티브 앱 키는 두 빌드 모두 `app.json`에서 읽는다. Apple 비밀 키, 카카오 Admin 키, 시트 쓰기 키는 API 서버에 등록한다. 운영 빌드는 HTTPS API 주소가 있어야 진행된다. Android 스토어용 AAB와 iOS 빌드는 `npx eas-cli@latest build --profile production --platform android`, `npx eas-cli@latest build --profile production --platform ios`로 각각 만든다. 스토어 제출 전 내부 빌드로 실제 계정 로그인과 로그아웃을 확인한다.
 
 ## 2. 카카오 개발자 앱
 
 1. [Kakao Developers](https://developers.kakao.com/)에서 말똑무 앱을 만든다.
 2. iOS Bundle ID와 Android 패키지명을 각각 `com.malddokmu.app`으로 등록한다. Android는 사용하는 개발·배포 서명 인증서의 **키 해시**도 등록한다. 빌드마다 서명키가 달라지면 해당 해시를 추가한다.
 3. 카카오 로그인을 활성화한다. 닉네임 동의 항목을 설정할 수 있지만, 닉네임을 받지 못해도 로그인은 가능하다. 나이·이메일은 이번 구현에서 요청하지 않는다.
-4. 환경 변수에 서로 다른 세 값을 넣는다.
+4. 네이티브 앱 키는 저장소에서 공유한다. 서버에는 앱 ID와 Admin 키를 설정한다.
 
-   | 변수 | 값 | 위치 |
+   | 설정 | 값 | 위치 |
    | --- | --- | --- |
-   | `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY` | Native 앱 키 | 네이티브 앱 빌드 시 포함 |
+   | `kakaoAppKey` | Native 앱 키 | `app.json`의 `@react-native-seoul/kakao-login` 플러그인 |
    | `KAKAO_APP_ID` | 개발자 앱의 숫자 ID | 서버 전용 |
    | `KAKAO_ADMIN_KEY` | Admin 키 | 서버 전용, 탈퇴 시 연결 해제 |
 
-5. 값을 넣은 후 iOS·Android 앱을 다시 빌드한다. `app.config.js`의 플러그인이 URL scheme 등 네이티브 설정을 만든다. Native 앱 키를 바꾸고 JS 새로고침만 해서는 반영되지 않는다.
+5. 새 기기에서는 저장소를 받은 뒤 iOS·Android 앱을 빌드하면 플러그인이 네이티브 앱 키와 로그인 복귀용 URL 스킴을 설정한다. 네이티브 앱 키를 교체할 때는 `app.json`을 수정하고 다시 빌드한다.
 
 [카카오 설정 안내](https://developers.kakao.com/docs/ko/kakaologin/prerequisite) · [사용 중인 React Native 라이브러리](https://github.com/crossplatformkorea/react-native-kakao-login)
 

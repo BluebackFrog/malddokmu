@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import type { GenerateMetadataFunction } from 'expo-router/server';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DataUseNotice } from '../DataUseNotice';
 import { colors } from '../styles';
@@ -10,7 +10,7 @@ export const generateMetadata: GenerateMetadataFunction = () => ({ title: '개�
 export default function PrivacyScreen() {
   return <SafeAreaView style={styles.page}>
     <View style={styles.frame}>
-      <Link href="/" dismissTo style={styles.back}>말똑무로 돌아가기</Link>
+      <Link href={Platform.OS === 'web' ? '/member' : '/'} dismissTo style={styles.back}>말똑무로 돌아가기</Link>
       <ScrollView contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={styles.title}>개인정보 이용 안내</Text>
         <DataUseNotice />

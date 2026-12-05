@@ -23,7 +23,7 @@ async function temporaryAudio(id: string, bytes: ArrayBuffer) {
   return { uri: file.uri, clear: () => file.delete() };
 }
 
-async function playFile(uri: string, signal: AbortSignal, onStart: () => void) {
+async function playFile(uri: string, signal: AbortSignal, onStart: () => void, volume: number) {
   if (signal.aborted) return;
   await setAudioModeAsync({ playsInSilentMode: true });
   if (signal.aborted) return;
@@ -34,6 +34,7 @@ async function playFile(uri: string, signal: AbortSignal, onStart: () => void) {
     finish();
   }
   try {
+    player.volume = volume;
     await new Promise<void>((resolve, reject) => {
       finish = resolve;
       signal.addEventListener('abort', cancel, { once: true });
@@ -53,10 +54,10 @@ async function playFile(uri: string, signal: AbortSignal, onStart: () => void) {
 // 이전 낭독의 네이티브 중지 요청이 다음 기기 음성을 중간에 끊지 않게 한다.
 let deviceStop: Promise<void> | undefined;
 
-async function readOnDevice(text: string, signal: AbortSignal, onStart: () => void) {
+async function readOnDevice(text: string, signal: AbortSignal, onStart: () => void, volume: number) {
   await deviceStop;
   if (signal.aborted) return;
-  const options: Speech.SpeechOptions = { language: 'ko-KR' };
+  const options: Speech.SpeechOptions = { language: 'ko-KR', volume };
   if (Platform.OS === 'android') {
     const voices = await Speech.getAvailableVoicesAsync().catch(() => {
       throw new Error('기기에서 음성 목록을 불러오지 못했어요. 음성 설정을 확인해 주세요.');
@@ -78,9 +79,9 @@ async function readOnDevice(text: string, signal: AbortSignal, onStart: () => vo
   });
 }
 
-export async function playReply(reply: SpokenReply, signal: AbortSignal, onStart: () => void): Promise<void> {
-  if (signal.aborted) return;
-  if (reply.deviceOnly) return readOnDevice(reply.text, signal, onStart);
+export async function playReply(reply: SpokenReply, signal: AbortSignal, onStart: () => void, volume = 1): Promise<void> {
+  if (signal.aborted || volume === 0) return;
+  if (reply.deviceOnly) return readOnDevice(reply.text, signal, onStart, volume);
 
   const headers = sessionHeaders();
   let response: Response;
@@ -111,7 +112,7 @@ export async function playReply(reply: SpokenReply, signal: AbortSignal, onStart
   if (signal.aborted) return;
   const audio = await temporaryAudio(reply.id, bytes);
   try {
-    await playFile(audio.uri, signal, onStart);
+    await playFile(audio.uri, signal, onStart, volume);
   } finally {
     audio.clear();
   }

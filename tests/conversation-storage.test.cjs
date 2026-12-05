@@ -122,3 +122,55 @@ test('음소거는 같은 회원의 다음 세션에 복원되고 친구·기능
   await storage.saveSpeechMuted(false, 'a');
   assert.equal(Boolean((await storage.loadConversation('a')).speechMuted), false);
 });
+
+test('음량과 자동 읽기는 함께 저장되고 기존 기록 및 다른 회원의 설정을 보존한다', async () => {
+  const rows = new Map();
+  const storage = open(rows);
+  await storage.saveSpeechMuted(true, 'a');
+  assert.equal((await storage.loadConversation('a')).speechVolume, undefined);
+  await Promise.all([
+    storage.saveVoiceSettings(false, 0, 'a'),
+    storage.saveExchange('hodam', '말동무', exchange('기록'), 'a'),
+    storage.saveVoiceSettings(true, 0.4, 'b'),
+  ]);
+  const saved = await open(rows).loadConversation('a');
+  assert.equal(saved.speechVolume, 0);
+  assert.equal(saved.speechMuted, true);
+  assert.equal(saved.chats['hodam/말동무'][0].id, '기록');
+  await assert.rejects(storage.saveVoiceSettings(true, NaN, 'a'));
+  assert.equal((await storage.loadConversation('a')).speechVolume, 0);
+  await storage.clearConversation('a');
+  assert.equal((await storage.loadConversation('a')).speechVolume, undefined);
+  assert.equal((await storage.loadConversation('b')).speechVolume, 0.4);
+});
+
+test('두 설정을 연속으로 바꿔도 최신 선택을 저장하고, 오래된 성공이 최신 저장 오류를 지우지 않는다', async () => {
+  const saves = [];
+  const slots = [];
+  let cursor = 0;
+  function useRef(current) {
+    return slots[cursor++] ??= { current };
+  }
+  const { useVoiceSettings } = moduleFrom('../src/useVoiceSettings.ts', {
+    react: { useRef, useState(initial) {
+      const slot = useRef(initial);
+      return [slot.current, value => { slot.current = value; }];
+    } },
+    './conversationStorage': { saveVoiceSettings: (...args) => new Promise((resolve, reject) => saves.push({ args, resolve, reject })) },
+  });
+  function render() {
+    cursor = 0;
+    return useVoiceSettings('a', { speechMuted: true, speechVolume: 0.3 }, false);
+  }
+  const original = render();
+  assert.equal(original.autoRead, false);
+  assert.equal(original.volume, 0.3);
+  original.setAutoRead(true);
+  original.setVolume(0.5);
+  assert.deepEqual(saves.map(save => save.args), [[true, 0.3, 'a'], [true, 0.5, 'a']]);
+  saves[1].reject(new Error('저장 실패'));
+  saves[0].resolve();
+  await Promise.resolve();
+  assert.match(render().error, /저장하지 못했어요/);
+  assert.equal(render().volume, 0.5);
+});

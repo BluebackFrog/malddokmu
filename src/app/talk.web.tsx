@@ -1,5 +1,5 @@
-import { WebTalk } from '../web/WebTalk';
+import { ConversationHome } from '../ConversationHome';
 
 export default function GuestTalk() {
-  return <WebTalk />;
+  return <ConversationHome />;
 }
