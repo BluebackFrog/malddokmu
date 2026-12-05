@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf9f3">
+  <meta name="description" content="어르신을 위한 AI 말동무, 말똑무. 다섯 친구의 인사를 받고 목소리로 이야기하거나 끝말잇기를 즐겨 보세요.">
+  <title>말똑무 · 어르신을 위한 AI 말동무</title>
+  <link rel="icon" href="./assets/favicon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#intro">본문으로 건너뛰기</a>
+  <header class="masthead" id="top">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="#top" aria-label="말똑무 처음으로"><img src="./assets/wordmark.webp" width="360" height="96" alt="말똑무"></a>
+      <nav aria-label="주 메뉴">
+        <a href="#friends">말동무 친구들</a>
+        <a href="#preview">앱 미리보기</a>
+        <a href="/talk">웹앱 열기</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap hero" id="intro" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="sprout" aria-hidden="true"></span>어르신을 위한 AI 말동무</p>
+        <h1 id="hero-title">오늘 하루,<br><em>어떠셨어요?</em></h1>
+        <p class="intro-text">산책길에 본 꽃 한 송이, 문득 생각난 옛이야기.<br class="wide-break"> 말똑무 친구에게 편하게 들려주세요.</p>
+        <div class="hero-actions">
+          <a class="action primary" href="/talk">웹에서 대화 시작</a>
+          <div class="pending-download">
+            <button class="action download" type="button" disabled aria-describedby="hero-release">앱 다운로드</button>
+            <p class="release-note" id="hero-release">설치 파일 준비 중</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="encounter" id="friends" role="group" aria-label="말동무 친구 만나기">
+        <figure class="postcard">
+          <div class="artwork">
+            <img class="room" id="room" src="./assets/boksil-room.webp" width="418" height="627" alt="" fetchpriority="high">
+            <img class="resident" id="resident" src="./assets/boksil.webp" alt="빨간 목수건을 두른 강아지 복실이">
+            <p class="greeting" id="greeting" aria-hidden="true">오셨어요? 오늘 이야기가 궁금해요!</p>
+          </div>
+          <figcaption aria-live="polite" aria-atomic="true">
+            <strong id="friend-name">복실이</strong><span id="friend-home">햇살 드는 마당</span>
+            <span class="sr-only" id="spoken-greeting">오셨어요? 오늘 이야기가 궁금해요!</span>
+          </figcaption>
+        </figure>
+        <div class="picker" id="picker" role="group" aria-label="인사할 친구 선택" hidden>
+          <button type="button" data-friend="boksil" aria-pressed="true"><img src="./assets/boksil-portrait.webp" alt=""><span>복실이</span></button>
+          <button type="button" data-friend="hodam" aria-pressed="false"><img src="./assets/hodam-portrait.webp" alt=""><span>호담이</span></button>
+          <button type="button" data-friend="dodam" aria-pressed="false"><img src="./assets/dodam-portrait.webp" alt=""><span>도담이</span></button>
+          <button type="button" data-friend="boksoon" aria-pressed="false"><img src="./assets/boksoon-portrait.webp" alt=""><span>복순 할머니</span></button>
+          <button type="button" data-friend="deoksu" aria-pressed="false"><img src="./assets/deoksu-portrait.webp" alt=""><span>덕수 할아버지</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="preview" id="preview" aria-labelledby="preview-title">
+      <div class="wrap">
+        <div class="preview-heading">
+          <p class="eyebrow">앱 미리보기</p>
+          <h2 id="preview-title">말똑무와 나누는 하루</h2>
+        </div>
+        <nav class="scene-links" aria-label="미리볼 앱 화면">
+          <a href="#meet"><span>01</span> 첫인사</a>
+          <a href="#write"><span>02</span> 이야기</a>
+          <a href="#play"><span>03</span> 끝말잇기</a>
+          <a href="#history"><span>04</span> 이전 대화</a>
+        </nav>
+        <div class="preview-layout">
+          <div class="screen-stage" aria-hidden="true">
+            <div class="phone"><img id="active-screen" src="./assets/meet.webp" width="540" height="1200" loading="lazy" alt=""></div>
+          </div>
+          <div class="scenes">
+            <article class="scene" id="meet">
+              <div class="scene-copy"><h3>복순 할머니가<br> 먼저 인사해요.</h3>
+                <p>“어서 오세요잉. 오늘은 어찌 지내셨어요?” 앱을 열면 지난번에 고른 친구가 자기 말투로 반겨요.</p></div>
+              <img class="scene-image" src="./assets/meet.webp" width="540" height="1200" loading="lazy" alt="거실에 앉은 복순 할머니가 오늘 하루의 안부를 묻는 앱 화면">
+            </article>
+            <article class="scene" id="write">
+              <div class="scene-copy"><h3>하고 싶은 말을<br> 편한 방법으로.</h3>
+                <p>‘받아쓰기’를 누르고 말씀해 보세요. 화면에 적힌 글을 고쳐 보낼 수 있어요. 직접 쓰고 싶은 날은 ‘글자로 쓰기’를 누르세요.</p></div>
+              <img class="scene-image" src="./assets/write.webp" width="540" height="1200" loading="lazy" alt="글자로 쓰기 입력창에 ‘오늘은 은행나무 길을 걸었어요.’가 적힌 화면">
+            </article>
+            <article class="scene" id="play">
+              <div class="scene-copy"><h3>사과, 과자, 자두.<br> 다음은 뭘까요?</h3>
+                <p>끝 글자로 시작하는 낱말을 친구와 번갈아 말해요. 단어가 떠오르지 않으면 ‘힌트 보기’를 눌러 보세요.</p></div>
+              <img class="scene-image" src="./assets/play.webp" width="540" height="1200" loading="lazy" alt="끝말잇기에서 복실이가 ‘자두’를 말하고 ‘두’로 시작하는 낱말을 기다리는 화면">
+            </article>
+            <article class="scene" id="history">
+              <div class="scene-copy"><h3>아까 나눈 말이<br> 다시 궁금할 때.</h3>
+                <p>‘이전 대화’를 열면 이 기기에서 지금 고른 친구와 같은 주제로 주고받은 말을 다시 읽을 수 있어요.</p></div>
+              <img class="scene-image" src="./assets/history.webp" width="540" height="1200" loading="lazy" alt="이전 대화에 내가 보낸 ‘과자’와 복실이의 답 ‘자두’가 보이는 화면">
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="download-panel" id="download" aria-labelledby="download-title">
+      <div class="wrap download-inner">
+        <div><p class="eyebrow">앱 다운로드</p><h2 id="download-title">내 휴대폰에서 만나는 말똑무</h2></div>
+        <div><a class="action primary" href="/talk">웹앱 열기</a>
+          <button class="action download" type="button" disabled aria-describedby="file-release">앱 다운로드</button>
+          <p id="file-release" class="release-note">설치 파일 준비 중</p></div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><img src="./assets/wordmark.webp" width="360" height="96" alt="말똑무"><a href="#top">맨 위로</a></footer>
+</body>
+</html>
