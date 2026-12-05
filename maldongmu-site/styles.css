@@ -53,21 +53,6 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
 .signup-status[data-state="success"] { color: var(--green); }
 .signup-status[data-state="error"] { color: #98452a; }
 .signup-test-note { margin-top: 12px; font-size: 12px; text-align: center; color: #737b67; }
-.recommendation-survey { margin-bottom: 48px; padding-bottom: 40px; border-bottom: 1px solid #dcdccc; }
-.signup-wrap .recommendation-survey h2 { font-size: clamp(23px, 3vw, 29px); line-height: 1.55; letter-spacing: -.04em; word-break: keep-all; }
-.survey-description { margin-bottom: 22px; color: var(--muted); font-size: 15px; }
-.survey-options { display: grid; grid-template-columns: 1.45fr 1.2fr .7fr; gap: 8px; }
-.survey-options button { min-height: 56px; padding: 13px 10px; border: 1px solid #aeb7a3; border-radius: 12px; background: #fffdf8; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.5; cursor: pointer; word-break: keep-all; }
-.survey-options button:hover:not(:disabled) { background: #edf0e5; }
-.survey-options button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
-.survey-options button[aria-pressed="true"] { background: var(--green); color: #fffdf8; border-color: var(--green); }
-.survey-options button:disabled { cursor: default; }
-.survey-options[aria-busy="true"] { opacity: .65; }
-@media (max-width: 480px) {
-  .survey-options { grid-template-columns: 1fr; gap: 10px; }
-  .survey-options button { min-height: 50px; }
-  .signup-wrap .recommendation-survey h2 br { display: none; }
-}
 
 /* 가족의 일상에서 시작하는 첫 화면과 아래쪽 캐릭터 소개 */
 .hero {
@@ -643,6 +628,75 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
 .footer-notes { flex: 1; min-width: 0; }
 .footer .font-credit { font-size: 12px; line-height: 1.7; margin-top: 5px; }
 .font-credit a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Source-check conversation and side-by-side examples of familiar phone screens. */
+.source-story { background: #f4f0e6; }
+.source-story-grid {
+  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  align-items: center; gap: clamp(28px, 5vw, 84px);
+}
+.source-story h2, .screen-guide h2 {
+  margin: 16px 0 22px; color: var(--ink); font-size: clamp(32px, 4.4vw, 58px);
+  letter-spacing: -.055em; line-height: 1.2; word-break: keep-all;
+}
+.source-story h2 span, .screen-guide h2 span { color: var(--green); }
+.source-story-copy p, .screen-guide-intro { max-width: 40em; font-size: clamp(17px, 1.6vw, 21px); line-height: 1.75; word-break: keep-all; }
+.source-story-copy p + p { margin-top: 14px; }
+.source-example { margin: 0; min-width: 0; }
+.source-example img { display: block; width: 100%; height: auto; border-radius: 20px; }
+.source-example figcaption {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline;
+  margin-top: 12px; color: #52604e; font-size: .94rem; line-height: 1.65;
+}
+.source-example a, .actual-screen a { color: var(--deep); text-decoration: underline; text-underline-offset: .22em; }
+.screen-guide { background: var(--paper); }
+.screen-guide-intro { margin-bottom: clamp(24px, 4vw, 44px); }
+.screen-examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
+.screen-card {
+  margin: 0; display: flex; flex-direction: column; align-items: center; padding: clamp(18px, 2.5vw, 36px);
+  border-radius: 24px; background: #f2efe6; color: var(--ink); min-width: 0;
+}
+.screen-card:nth-child(2) { background: #f5ece4; }
+.screen-card.actual-screen { background: #e6efdf; }
+.screen-card figcaption { align-self: stretch; flex: 1; padding-bottom: 20px; }
+.screen-card h3 { font-size: clamp(21px, 2vw, 28px); margin: 0 0 6px; color: var(--deep); }
+.screen-card figcaption p, .screen-note { font-size: 1rem; line-height: 1.55; word-break: keep-all; }
+.screen-note { margin-top: 16px; color: #566151; }
+.phone-display {
+  display: block; width: min(100%, 175px); height: auto; aspect-ratio: 9 / 20; overflow: hidden;
+  background: #fffdf8; border: 3px solid #51594e; border-radius: 17px;
+  font-size: clamp(11px, 1.1vw, 16px); line-height: 1.3;
+}
+.chat-display, .video-display { padding: 1.45em .65em 1em; }
+.sample-top { font-size: 1.35em; font-weight: 750; border-bottom: 1px solid #deded1; padding-bottom: .55em; }
+.sample-search { margin: .8em 0 .4em; padding: .55em; border-radius: 6px; background: #efede4; color: #54584a; font-size: .8em; }
+.sample-chat { display: flex; align-items: center; gap: .45em; padding: .8em 0; border-bottom: 1px solid #e9e7df; }
+.sample-chat i {
+  flex: 0 0 2.1em; line-height: 2.1em; text-align: center; background: #f0dba1;
+  color: #534d30; border-radius: 38%; font-style: normal;
+}
+.sample-chat:nth-child(4) i { background: #d9e2d2; }
+.sample-chat:nth-child(5) i { background: #dce4e7; }
+.sample-chat b, .sample-chat small { display: block; }
+.sample-chat small { font-size: .74em; margin-top: .3em; color: #60665b; }
+.sample-video { position: relative; margin: .7em 0 .25em; }
+.sample-video img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; }
+.sample-video span {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; background: #463f38db; color: white;
+}
+.sample-title { font-size: .9em; }
+.actual-screen a { display: block; margin-top: .6em; font-size: .9rem; }
+@media (max-width: 799px) {
+  .source-story-grid { grid-template-columns: 1fr; gap: 24px; }
+  .screen-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .screen-card { padding: clamp(10px, 3vw, 22px); border-radius: 16px; }
+  .screen-card figcaption p, .screen-note { font-size: .95rem; }
+  .screen-card figcaption { padding-bottom: 12px; }
+  .phone-display { width: min(100%, 154px); font-size: clamp(10px, 2.7vw, 14px); }
+  .actual-screen { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; justify-items: center; }
+  .actual-screen figcaption { align-self: center; padding: 0 0 0 6px; }
+}
 @media (max-width: 799px) {
   .invitation h2 { font-size: clamp(30px, 7.6vw, 42px); }
   .footer-notes { flex-basis: 100%; order: 3; }
