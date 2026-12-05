@@ -17,7 +17,7 @@ function newChat(turn: Turn): Chat {
   return { turn, opener: turn.text, id: newHistoryId(), recent: [] };
 }
 
-export function useConversation(initial: ConversationArchive, readFailed: boolean, userId?: string) {
+export function useConversation(initial: ConversationArchive, readFailed: boolean, userId?: string, guest = false) {
   const [archive, setArchive] = useState(initial);
   const [friend, setFriend] = useState(initial.friend);
   const [chat, setChat] = useState(() => newChat(greetingTurn(initial.friend)));
@@ -25,7 +25,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
   const pending = pendingExchange?.sent ?? '';
   const [spokenReply, setSpokenReply] = useState<SpokenReply>();
   const [localNotice, setLocalNotice] = useState('');
-  const { historyNotice, saveRecord } = useHistorySync(userId);
+  const { historyNotice, saveRecord } = useHistorySync(userId, !guest);
   const chats = useRef(new Map<string, Chat>());
   const topics = useRef(new Map<FriendId, Topic>());
   const currentRequest = useRef<AbortController | null>(null);
@@ -78,7 +78,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     try {
       const { replyNotice, ...next } = await conversationReply({
         friend, turn: chat.turn, opener: chat.opener, message, recent: chat.recent,
-        archive: archive.chats[friend + '/' + chat.turn.topic] ?? [], deviceOnly, signal: controller.signal,
+        archive: archive.chats[friend + '/' + chat.turn.topic] ?? [], deviceOnly: guest || deviceOnly, signal: controller.signal,
       });
       if (currentRequest.current !== controller || controller.signal.aborted) throw new Error('Canceled');
       const exchange = { id: base.id, sent: message, reply: next.text, sources: next.sources, healthSource: next.healthSource };
@@ -92,7 +92,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       setChat(updated);
       setSpokenReply({
         id: base.id, friend, text: next.text,
-        deviceOnly: deviceOnly || process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || !!process.env.EXPO_PUBLIC_LOCAL_MODEL_URL,
+        deviceOnly: guest || deviceOnly || process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || !!process.env.EXPO_PUBLIC_LOCAL_MODEL_URL,
       });
       setArchive(current => withExchange(current, friend, next.topic, exchange));
       if (!readFailed) remember(saveExchange(friend, next.topic, exchange, userId));

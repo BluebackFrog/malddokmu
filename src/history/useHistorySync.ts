@@ -7,7 +7,7 @@ const retainedNotice = '보내지 못한 대화 기록은 이 기기에 따로 �
 const pendingUpload = '대화 기록 전송을 확인하지 못했어요. 잠시 후 다시 시도할게요.';
 const pendingDevice = '이 기기에 대화 기록을 저장하지 못했어요. 앱을 열어 두면 다시 시도해요.';
 
-export function useHistorySync(userId?: string) {
+export function useHistorySync(userId?: string, enabled = true) {
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   const [active, setActive] = useState(AppState.currentState !== 'background');
 
@@ -27,11 +27,11 @@ export function useHistorySync(userId?: string) {
   }, [userId]);
 
   useEffect(() => {
-    if (active) void report(syncHistory(userId));
-  }, [active, report, userId]);
+    if (enabled && active) void report(syncHistory(userId));
+  }, [active, enabled, report, userId]);
 
   useEffect(() => {
-    if (!active || !historyNotice || historyNotice === retainedNotice) return;
+    if (!enabled || !active || !historyNotice || historyNotice === retainedNotice) return;
     // 연결이 돌아와도 화면을 다시 열 필요가 없다. 긴 장애에서는 전송 간격을 늘린다.
     let delay = 5000;
     let cancelled = false;
@@ -47,9 +47,10 @@ export function useHistorySync(userId?: string) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, historyNotice, report, userId]);
+  }, [active, enabled, historyNotice, report, userId]);
 
   function saveRecord(record: ConversationRecord): Promise<void> {
+    if (!enabled) return Promise.resolve();
     return report(saveHistory(record, userId));
   }
 
