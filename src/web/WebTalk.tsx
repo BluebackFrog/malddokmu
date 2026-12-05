@@ -103,7 +103,8 @@ function Room({ initial, readFailed, user }: { initial: ConversationArchive; rea
 
   return <main className="talk-room">
     <div className="talk-heading"><div><p>{user ? user.name + '님의 대화방' : '손님 대화방'}</p><h1>{companion.name}와 함께</h1></div>
-      <button onClick={() => openPanel('친구 선택')}>친구 바꾸기</button></div>
+      <div className="talk-actions"><button onClick={() => openPanel('소리 설정')}>설정</button>
+        <button onClick={() => openPanel('친구 선택')}>친구 바꾸기</button></div></div>
     <section className="talk-scene" aria-label={companion.home}>
       <img className="talk-bg" src={'/intro/assets/' + friend + '-room.webp'} alt="" />
       <img className="talk-friend" src={'/intro/assets/' + friend + '.webp'} alt={companion.name} />
@@ -135,7 +136,6 @@ function Room({ initial, readFailed, user }: { initial: ConversationArchive; rea
         else read(turn.text, volume);
       }}>답변 듣기</button>
       <button onClick={() => openPanel('이전 대화')}>이전 대화</button>
-      <button onClick={() => openPanel('소리 설정')}>소리 설정</button>
     </div>
     {(sendError || voice.voiceNotice || chat.notice) && <p className="talk-notice" role="status">{sendError || voice.voiceNotice || chat.notice}</p>}
     {user && sendError && !!draft.trim() && <button onClick={() => void send(draft, true)}>기기 답변 보기</button>}
@@ -157,7 +157,7 @@ function Room({ initial, readFailed, user }: { initial: ConversationArchive; rea
           if (!readFailed) void saveSpeechMuted(!enabled, id).catch(() => voice.setVoiceNotice('자동 읽기 설정을 저장하지 못했어요.'));
         }} /> 답변 자동 읽기</label>
         <label htmlFor="talk-volume">기기 음성 음량 · {Math.round(volume * 100)}%</label>
-        <input type="range" id="talk-volume" min="0" max="1" step=".05" value={volume} onChange={event => {
+        <input type="range" id="talk-volume" min="0" max="1" step=".1" value={volume} onChange={event => {
           const value = Number(event.target.value); setVolume(value);
           try { window.localStorage.setItem('malddokmu.web.volume.' + id, String(value)); } catch { voice.setVoiceNotice('음량 설정을 저장하지 못했어요.'); }
         }} />

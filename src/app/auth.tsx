@@ -5,16 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { finishBrowserLogin, RetryableAuthError } from '../auth/client';
 import { colors } from '../styles';
 
+const loginRoute = Platform.OS === 'web' ? '/member' : '/';
+
 export default function AuthReturn() {
   const { ticket, cancelled } = useLocalSearchParams<{ ticket?: string; cancelled?: string }>();
   const [failure, setFailure] = useState<{ message: string; retryable: boolean }>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!ticket && !cancelled) { router.replace('/'); return; }
+    if (!ticket && !cancelled) { router.replace(loginRoute); return; }
     if (Platform.OS === 'web') window.history.replaceState(window.history.state, '', '/auth');
     let mounted = true;
     void finishBrowserLogin(ticket || null).then(
-      () => { if (mounted) router.replace('/'); },
+      () => { if (mounted) router.replace(loginRoute); },
       error => { if (mounted) setFailure({
         message: error instanceof Error ? error.message : '로그인을 다시 시작해 주세요.',
         retryable: !!ticket && error instanceof RetryableAuthError,
@@ -30,7 +32,7 @@ export default function AuthReturn() {
         setFailure(undefined);
         setAttempt(value => value + 1);
       }}><Text style={styles.retryLabel}>다시 확인하기</Text></Pressable>}
-      {failure && <Pressable accessibilityRole="button" style={styles.back} onPress={() => router.replace('/')}>
+      {failure && <Pressable accessibilityRole="button" style={styles.back} onPress={() => router.replace(loginRoute)}>
         <Text style={styles.backLabel}>로그인으로 돌아가기</Text>
       </Pressable>}
     </ScrollView>
