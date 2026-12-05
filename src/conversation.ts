@@ -12,7 +12,7 @@ export const friends = {
     callName: '호담아', pastime: '저는 솔방울을 데굴데굴 굴리며 친구랑 수다 떠는 걸 좋아해유.',
     offlineReply: '귀 쫑긋하고 있어유.\n조금 더 들려주실래유?',
     room: require('../assets/friends/phone-hodam.webp'),
-    idle: require('../assets/friends/hodam-idle.webp'),
+    resting: require('../assets/friends/hodam-rest.webp'),
     portrait: require('../assets/friends/02-hodam-thumb.webp'),
   },
   boksil: {
@@ -20,7 +20,7 @@ export const friends = {
     callName: '복실아', pastime: '저는 방 안에서 공을 살살 굴렸다가 쫓아가는 걸 좋아해요!',
     offlineReply: '제가 옆에서 듣고 있어요.\n어떤 기분이 드셨어요?',
     room: require('../assets/friends/phone-boksil.webp'),
-    idle: require('../assets/friends/boksil-idle.webp'),
+    resting: require('../assets/friends/boksil-rest.webp'),
     portrait: require('../assets/friends/01-boksil-thumb.webp'),
   },
   dodam: {
@@ -28,7 +28,7 @@ export const friends = {
     callName: '도담아', pastime: '저는 정자에서 새 이야기를 짓고 들려주는 걸 좋아해유.',
     offlineReply: '천천히 말씀하셔유.\n이야기는 서두를 것 없지유.',
     room: require('../assets/friends/phone-dodam.webp'),
-    idle: require('../assets/friends/dodam-idle.webp'),
+    resting: require('../assets/friends/dodam-rest.webp'),
     portrait: require('../assets/friends/03-dodam-thumb.webp'),
   },
   boksoon: {
@@ -36,7 +36,7 @@ export const friends = {
     callName: '할머니', pastime: '나는 차 한 잔 놓고 도란도란 이야기하는 게 즐거워요잉.',
     offlineReply: '그랬구만요.\n마음에 남은 얘기를 더 들려줘요잉.',
     room: require('../assets/friends/phone-boksoon.webp'),
-    idle: require('../assets/friends/boksoon-idle.webp'),
+    resting: require('../assets/friends/boksoon-rest.webp'),
     portrait: require('../assets/friends/05-boksoon-thumb.webp'),
   },
   deoksu: {
@@ -44,7 +44,7 @@ export const friends = {
     callName: '할아버지', pastime: '나는 마루에서 옛날이야기 한 자락 풀 때가 제일 즐겁습니더.',
     offlineReply: '급할 거 있습니꺼.\n천천히 말씀해 주이소.',
     room: require('../assets/friends/phone-deoksu.webp'),
-    idle: require('../assets/friends/deoksu-idle.webp'),
+    resting: require('../assets/friends/deoksu-rest.webp'),
     portrait: require('../assets/friends/06-deoksu-thumb.webp'),
   },
 };
@@ -86,6 +86,9 @@ const observedBloom = new RegExp(
 
 // 연습 예문과 그 후속 답변은 화면에 표시된 질문과 짝을 이룬다.
 const cues = [
+  { match: /(?:마음이\s*(?:(?:좀|한결)\s*)?(?:놓였(?:어요|습니다)|놓이네요)|안심(?:이\s*(?:됐|되었)|했)(?:어요|습니다))[.!~…\s]*$/,
+    localOnly: true, question: '한결 마음이 편해지셨겠어요.',
+    example: '네, 이제 좀 쉬려고요.', followUp: '편히 쉬실 수 있으면 좋겠어요.' },
   { match: /외로|외롭|외로운|쓸쓸|허전|적적/,
     question: '오늘은 마음이 허전하셨군요.\n어느 때 가장 그렇게 느끼세요?',
     example: '저녁에 집이 조용할 때요.', followUp: '그때의 마음을 들려주셔서 고마워요.\n하고 싶은 얘기가 있으면 더 들려주세요.' },
@@ -104,6 +107,9 @@ const cues = [
   { match: /식사|요리|맛있|아침밥|점심|저녁밥|밥을?\s*(?:먹|드셨)/,
     question: '음식 이야기를 해 볼까요?\n요즘 생각나는 음식이 있으세요?',
     example: '어릴 때 먹던 된장찌개요.', followUp: '음식 이야기에는 추억이 묻어나지요.\n다른 이야기도 들려주세요.' },
+  { match: /(?:와|과|이랑|랑|하고)\s+(?:(?:잠깐|한참|오래)\s+)?통화(?:를\s*)?했(?:어요|습니다|죠|지요)[.!~…\s]*$/,
+    localOnly: true, question: '어떤 이야기를 나누셨어요?',
+    example: '서로 어떻게 지내는지 물었어요.', followUp: '통화 이야기를 들려주셔서 고마워요.' },
   { match: /손주|손녀|손자|가족|친구/,
     question: '그분과 함께한 시간 중에\n떠오르는 기억이 있으세요?',
     example: '함께 웃던 날이 떠올라요.', followUp: '문득 떠오르는 기억이 있지요.\n편하게 더 들려주세요.' },
@@ -487,7 +493,10 @@ export function answer(friend: FriendId, turn: Turn, message: string, history?: 
     const alternative = turn.topic === '건강정보' ? '어제는 푹 잤어요.' : '오늘은 친구와 통화했어요.';
     return { ...next, text: previous.followUp, suggestion: previous.match.test(alternative) ? undefined : alternative };
   }
-  if (cue >= 0) return { ...next, cue, text: cues[cue].question, suggestion: cues[cue].example };
+  if (cue >= 0) {
+    const prompt = cues[cue];
+    return { ...next, cue, text: prompt.question, suggestion: prompt.example, localOnly: prompt.localOnly === true };
+  }
   if (turn.topic === '건강정보') {
     return { ...next, localOnly: true, text: unknownHealthAnswer };
   }

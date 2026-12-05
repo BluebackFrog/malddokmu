@@ -6,6 +6,7 @@ import type { FriendId, Topic } from './conversation';
 import { historyLimit, type ConversationArchive, type StoredExchange } from './conversationStorage';
 import { healthSources } from './healthEducation';
 import { colors } from './styles';
+import { ReplyPending } from './ReplyPending';
 
 type HistoryProps = {
   archive: ConversationArchive;
@@ -23,7 +24,7 @@ function Message({ sender, text, mine }: { sender: string; text: string; mine?: 
   );
 }
 
-function SourceLinks({ exchange }: { exchange: StoredExchange }) {
+export function SourceLinks({ exchange }: { exchange: Pick<StoredExchange, 'sources' | 'healthSource'> }) {
   const titlesByUrl = new Map(exchange.sources?.map(({ url, title }) => [url, title]));
   if (exchange.healthSource) {
     const { title, url } = healthSources[exchange.healthSource];
@@ -47,10 +48,11 @@ export function ConversationHistory({ archive, friend, topic, pending }: History
   }
   return (
     <FlatList key={`${friend}/${topic}`} style={styles.list} data={[...exchanges].reverse()} keyExtractor={item => item.id}
+      maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 2 }}
       ListHeaderComponent={waiting ? (
         <View style={styles.exchange}>
           <Message sender="나" text={pending.sent} mine />
-          <Message sender={friendName} text="답변을 생각하고 있어요…" />
+          <ReplyPending name={friendName} />
         </View>
       ) : undefined}
       ListFooterComponent={exchanges.length >= historyLimit ? <Text style={styles.note}>이 주제의 대화는 최근 {historyLimit}번까지 남아요.</Text> : undefined}
@@ -67,13 +69,13 @@ export function ConversationHistory({ archive, friend, topic, pending }: History
 const styles = StyleSheet.create({
   pressed: { opacity: 0.68 },
   list: { flexGrow: 0, flexShrink: 1 },
-  note: { paddingVertical: 12, color: colors.green, fontSize: 16 },
+  note: { paddingVertical: 12, color: colors.green, fontSize: 18 },
   exchange: { gap: 6, paddingBottom: 18 },
   message: { maxWidth: '96%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 2 },
   mine: { alignSelf: 'flex-end', backgroundColor: '#e6ecd7' },
   theirs: { alignSelf: 'flex-start', backgroundColor: '#f3ecdf' },
-  sender: { color: colors.green, fontSize: 15, fontWeight: '700' },
-  body: { color: colors.ink, fontSize: 18, lineHeight: 27 },
-  source: { minHeight: 44, justifyContent: 'center' },
-  sourceLabel: { color: colors.green, fontSize: 17, textDecorationLine: 'underline' },
+  sender: { color: colors.green, fontSize: 17, fontWeight: '700' },
+  body: { color: colors.ink, fontSize: 21, lineHeight: 31 },
+  source: { minHeight: 50, justifyContent: 'center' },
+  sourceLabel: { color: colors.green, fontSize: 19, textDecorationLine: 'underline' },
 });

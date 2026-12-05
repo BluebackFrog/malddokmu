@@ -11,6 +11,11 @@
       "bundleIdentifier": "com.malddokmu.app"
     },
     "android": {
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#fffcf7",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -23,10 +28,18 @@
       "output": "server"
     },
     "plugins": [
+      "expo-asset",
       "expo-image",
       "expo-router",
-      ["@react-native-seoul/kakao-login", { "kakaoAppKey": "0f5891def42278becc247fdce9e1fbad" }],
-      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
+      ["@react-native-seoul/kakao-login", {"kakaoAppKey": "0f5891def42278becc247fdce9e1fbad"}],
+      ["expo-audio", { "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "말똑무에서 말씀하신 내용을 받아쓰려면 마이크를 허용해 주세요.",
+          "speechRecognitionPermission": "한국어로 하신 말씀을 입력창에 글로 표시할 수 있도록 음성 인식을 허용해 주세요."
+        }
+      ],
       [
         "expo-splash-screen",
         {

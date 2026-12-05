@@ -1,99 +1,14 @@
-.web-shell {
-  --ink: #213c2d;
-  --accent: #2f6349;
-  --line: #d7dfd4;
-  --paper: #fffcf6;
-  color: var(--ink);
-  background: var(--paper);
+body { margin: 0; background: #f0ede6; }
+.app-window {
   display: flex;
   flex-direction: column;
-  width: min(100%, 34rem);
-  margin-inline: auto;
+  position: relative;
+  width: 100%;
+  max-width: 640px;
   height: 100vh;
   height: 100dvh;
-  box-shadow: 0 0 0 1px #28382b12, 0 18px 70px #24433113;
-  font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  min-height: 0;
+  margin: 0 auto;
+  background: #fffcf7;
 }
-body:has(.web-shell) { background: #e9ede4; }
-.web-shell *, .talk-sheet * { box-sizing: border-box; }
-.web-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
-  padding: .35rem 1.2rem; background: #fffdf9; border-bottom: 1px solid var(--line);
-}
-.web-bar img { display: block; width: 6.1rem; height: auto; }
-.web-bar nav { display: flex; align-items: center; gap: 1rem; }
-.web-bar a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 1rem; font-weight: 700; text-decoration: none; }
-.web-bar a:hover { text-decoration: underline; }
-.web-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }
-.talk-room, .talk-loading { flex: 1; min-height: 0; overflow: auto; padding: 1.25rem clamp(.85rem, 4vw, 1.6rem) 1.5rem; }
-.talk-room h1, .talk-room h2, .talk-room p, .talk-sheet p, .talk-sheet h2 { margin: 0; }
-.talk-room button, .talk-sheet button {
-  background: #fffdf8; color: var(--ink); min-height: 44px; border: 1px solid var(--line); border-radius: .75rem;
-  padding: .5rem .8rem; cursor: pointer; font: inherit; font-weight: 650;
-}
-.web-shell :focus-visible, .talk-sheet :focus-visible { outline: 3px solid #ad621e; outline-offset: 2px; }
-.talk-room button:disabled { cursor: default; opacity: .58; }
-.talk-room button:hover:enabled, .talk-sheet button:hover { border-color: var(--accent); }
-.talk-heading, .talk-label, .talk-send-row, .talk-sheet header { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
-.talk-heading p, .talk-context { color: #506759; font-size: .95rem; }
-.talk-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.talk-heading h1 { font-size: clamp(1.55rem, 5vw, 2rem); letter-spacing: -.06em; line-height: 1.4; }
-.talk-scene {
-  position: relative; isolation: isolate; overflow: hidden; height: clamp(13rem, 30vh, 19rem);
-  margin: 1rem 0; border-radius: 1.5rem .65rem 1.5rem .65rem; background: #ebdfbc;
-}
-.talk-bg { width: 100%; height: 100%; object-fit: cover; object-position: center 45%; }
-.talk-friend { position: absolute; width: 33%; height: 66%; bottom: 5%; left: 6%; object-fit: contain; object-position: center bottom; }
-.talk-bubble {
-  position: absolute; inset: auto 5% 22% auto; width: 53%; max-height: 74%; overflow-y: auto;
-  box-shadow: 0 .2rem .7rem #32231422; padding: .65rem .9rem; background: #fffdf6; border-radius: 1rem 1rem 1rem .2rem;
-}
-.talk-bubble b { font-size: .9rem; color: var(--accent); }
-.talk-bubble p { font-size: 1.12rem; font-weight: 650; line-height: 1.55; white-space: pre-line; }
-.talk-topics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: .25rem; margin: .9rem 0; background: #e9eee3; border-radius: .9rem; }
-.talk-topics button { border: 0; background: transparent; padding: .35rem .12rem; }
-.talk-topics button[aria-pressed="true"], .talk-room .talk-primary { background: var(--accent); color: #fff; }
-.talk-form { padding: .6rem .9rem .85rem; border: 1px solid var(--line); border-radius: 1rem; background: white; }
-.talk-label label { font-weight: 700; }
-.talk-room .talk-text-button { background: #eff3e9; border: 0; color: var(--accent); }
-.talk-form textarea {
-  display: block; width: 100%; margin: .55rem 0; border: 1px solid #aebcaf; border-radius: .6rem; padding: .7rem;
-  font: inherit; font-size: 1.1rem; line-height: 1.6; resize: vertical; color: var(--ink); background: #fffefa;
-}
-.talk-send-row span, .talk-room .talk-storage { font-size: .9rem; color: #536557; }
-.talk-room .talk-primary { min-width: 6.5rem; }
-.talk-send-row .too-long, .talk-form [role="alert"] { color: #94381e; }
-.talk-tools { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .85rem; }
-.talk-tools button { background: #f4f3ea; }
-.talk-room .talk-notice { margin: .7rem 0; padding: .6rem; background: #faead0; border-radius: .45rem; }
-.talk-room .talk-storage, .talk-notice { line-height: 1.6; }
-.talk-source { display: inline-block; color: var(--accent); padding: .45rem 0; text-underline-offset: .17em; }
-.talk-sheet {
-  width: min(92%, 29rem); max-height: 82dvh; overflow-y: auto; padding: 1.15rem;
-  border: 1px solid var(--line); border-radius: 1.2rem; color: var(--ink); background: var(--paper); font: inherit;
-}
-.talk-sheet::backdrop { background: #172c2380; }
-.talk-sheet header { margin-bottom: 1rem; }
-.talk-sheet h2 { font-size: 1.45rem; }
-.talk-choices, .talk-settings { display: grid; gap: .6rem; }
-.talk-choices button { display: flex; gap: .85rem; align-items: center; text-align: left; }
-.talk-choices button[aria-pressed="true"] { border-color: var(--accent); background: #edf3e5; }
-.talk-choices img { width: 3rem; height: 3rem; border-radius: 50%; }
-.talk-choices small { display: block; font-size: .93rem; font-weight: normal; margin-top: .15rem; }
-.talk-history { padding: 0; list-style: none; }
-.talk-history li { padding: .85rem 0; border-top: 1px solid var(--line); }
-.talk-history b { color: var(--accent); font-size: .93rem; }
-.talk-history p { white-space: pre-line; line-height: 1.55; margin: .25rem 0 .6rem; }
-.talk-settings label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
-.talk-settings input { accent-color: var(--accent); }
-.talk-settings input[type="checkbox"] { width: 1.3rem; height: 1.3rem; }
-.talk-settings input[type="range"] { width: 100%; min-height: 35px; }
-@media (max-width: 23rem) {
-  .web-bar { padding-inline: .75rem; }
-  .talk-room { padding-inline: .75rem; }
-  .talk-room button { padding-inline: .5rem; }
-  .talk-topics button { padding-inline: .1rem; }
-  .talk-bubble { width: 57%; right: 3%; padding: .55rem .65rem; }
-}
+.app-window a, [aria-modal="true"] a { color: #49654d; }
