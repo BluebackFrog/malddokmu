@@ -81,9 +81,6 @@ export async function signIn(provider: LoginProvider): Promise<void> {
   if (provider === 'kakao' && Platform.OS === 'web') {
     throw new Error('카카오톡 로그인은 말똑무 iPhone·Android 앱에서 이용해 주세요.');
   }
-  if (provider === 'kakao' && !process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY) {
-    throw new Error('카카오 로그인을 준비하고 있어요. 개발자 앱 등록 후 이용할 수 있어요.');
-  }
   const verifier = Array.from(Crypto.getRandomBytes(32), byte => byte.toString(16).padStart(2, '0')).join('');
   const challenge = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier);
   const start = await authRequest('start', post({ provider, platform: Platform.OS, challenge }));

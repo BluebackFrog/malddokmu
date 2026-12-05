@@ -25,6 +25,7 @@
     "plugins": [
       "expo-image",
       "expo-router",
+      ["@react-native-seoul/kakao-login", { "kakaoAppKey": "0f5891def42278becc247fdce9e1fbad" }],
       ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       [
         "expo-splash-screen",
