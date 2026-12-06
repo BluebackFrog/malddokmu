@@ -7,8 +7,11 @@ import { KoreanText as Text } from '../KoreanText';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../styles';
+import { appleLoginPendingLabel, isAppleLoginEnabled } from './availability';
 import { signIn } from './client';
 import type { LoginProvider } from './types';
+
+const appleEnabled = isAppleLoginEnabled();
 
 export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () => void }) {
   const { width, fontScale } = useWindowDimensions();
@@ -17,7 +20,7 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
   const [pending, setPending] = useState<LoginProvider | null>(null);
   const [error, setError] = useState('');
   const [appleAvailable, setAppleAvailable] = useState(false);
-  useEffect(() => { if (Platform.OS === 'ios') void AppleAuthentication.isAvailableAsync().then(setAppleAvailable, () => setAppleAvailable(false)); }, []);
+  useEffect(() => { if (appleEnabled && Platform.OS === 'ios') void AppleAuthentication.isAvailableAsync().then(setAppleAvailable, () => setAppleAvailable(false)); }, []);
 
   async function login(provider: LoginProvider) {
     if (pending) return;
@@ -46,7 +49,11 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
               <Text style={styles.kakaoText}>로그인</Text>
             </View>
           </Pressable>
-          {Platform.OS === 'ios' && appleAvailable ? (
+          {!appleEnabled && <Pressable disabled accessibilityRole="button" accessibilityState={{ disabled: true }}
+            accessibilityLabel={appleLoginPendingLabel} style={[styles.button, styles.unavailable]}>
+            <Text style={styles.unavailableLabel}>{appleLoginPendingLabel}</Text>
+          </Pressable>}
+          {appleEnabled && (Platform.OS === 'ios' && appleAvailable ? (
             <View pointerEvents={pending ? 'none' : 'auto'} accessibilityElementsHidden={!!pending}>
               <AppleAuthentication.AppleAuthenticationButton buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
                 buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE} cornerRadius={12}
@@ -58,7 +65,7 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
               onPress={() => void login('apple')} style={({ pressed }) => [styles.button, styles.appleOther, pressed && styles.pressed]}>
               <Image source={require('../../assets/apple-login.png')} style={styles.appleArtwork} contentFit="contain" accessible={false} />
             </Pressable>
-          )}
+          ))}
           {pending && <View style={styles.progress}><ActivityIndicator color={colors.green} /><Text style={styles.status}>로그인하고 있어요…</Text></View>}
           {!!(error || notice) && <Text key={error || notice} accessibilityRole="alert" accessibilityLiveRegion="polite"
             onLayout={error && compact ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}
@@ -87,6 +94,8 @@ const styles = StyleSheet.create({
   kakao: { backgroundColor: '#FEE500', flexDirection: 'row', gap: 10 },
   kakaoLabel: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 5 },
   kakaoText: { color: '#191919', fontWeight: '600', fontSize: 21, textAlign: 'center' },
+  unavailable: { backgroundColor: '#eeede8', borderWidth: 1, borderColor: '#d5d4cd' },
+  unavailableLabel: { color: '#595d56', fontSize: 20, fontWeight: '600', textAlign: 'center' },
   apple: { width: '100%', height: 56 },
   appleOther: { backgroundColor: '#fff', borderColor: '#30332e', borderWidth: 1, padding: 0, height: 56, overflow: 'hidden' },
   appleArtwork: { width: 328, height: 56 },

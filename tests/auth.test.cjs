@@ -78,6 +78,7 @@ beforeEach(t => {
     AUTH_SECRET: 'test-secret-only-'.repeat(4), AUTH_PUBLIC_URL: 'https://login.example.test',
     KAKAO_APP_ID: '123', KAKAO_ADMIN_KEY: 'admin-test-only',
     KAKAO_REST_API_KEY: 'web-app-test', KAKAO_CLIENT_SECRET: 'web-secret-test',
+    EXPO_PUBLIC_APPLE_LOGIN_ENABLED: 'true',
     APPLE_TEAM_ID: 'TESTTEAM', APPLE_KEY_ID: 'TESTKEY', APPLE_BUNDLE_ID: 'com.malddokmu.app', APPLE_SERVICE_ID: 'com.malddokmu.web',
     CHAT_SHEETS_URL: 'https://sheets.example.test', CHAT_SHEETS_KEY: 'writer-test-only',
   });
@@ -146,6 +147,27 @@ test('등록되지 않은 제공자는 준비 안내, 잘못된 요청은 거절
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /준비/);
   assert.equal((await startRoute.POST(request('auth/start', null, {}))).status, 400);
+});
+
+test('Apple 로그인 준비 중에는 모든 플랫폼의 시작 요청과 이미 발급된 인증 요청만 차단한다', async () => {
+  const ios = await start('apple', 'ios');
+  appleAudience = 'com.malddokmu.web';
+  const web = await start('apple', 'web');
+  const form = new URLSearchParams({ state: web.state, code: 'web-code' });
+  const ticket = new URL(await auth.appleCallback(form)).searchParams.get('ticket');
+  delete process.env.EXPO_PUBLIC_APPLE_LOGIN_ENABLED;
+  const challenge = await auth.hash(verifier);
+  for (const platform of ['web', 'ios', 'android']) {
+    const body = { provider: 'apple', platform, challenge };
+    const paused = await startRoute.POST(request('auth/start', null, body));
+    assert.equal(paused.status, 503);
+    assert.match((await paused.json()).error, /Apple 로그인 준비 중/);
+    assert.equal((await startRoute.POST(request('auth/start', null, { ...body, provider: 'kakao' }))).status, 200);
+  }
+  await assert.rejects(auth.appleCallback(form), /Apple 로그인 준비 중/);
+  for (const body of [{ ticket, verifier }, { state: ios.state, verifier, code: 'ios-code' }]) {
+    assert.equal((await completeRoute.POST(request('auth/complete', null, body))).status, 503);
+  }
 });
 
 test('다른 카카오 앱의 토큰·잘못된 검증값·변조된 state·재사용 요청을 거절한다', async () => {

@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, EncryptJWT, importPKCS8, jwtDecrypt, jwtVerify, SignJWT } from 'jose';
 import type { LoginProvider, Member, Session } from '../auth/types';
+import { appleLoginPendingLabel, isAppleLoginEnabled } from '../auth/availability';
 import { ApiError, field, sheets } from './sheets';
 
 type LoginState = { provider: LoginProvider; platform: string; challenge: string; jti: string };
@@ -50,12 +51,19 @@ export function publicOrigin(): string {
 
 function callbackUrl(provider: LoginProvider): string { return `${publicOrigin()}/api/auth/${provider}-callback`; }
 
+function requireLoginAvailable(provider: unknown) {
+  if (provider === 'apple' && !isAppleLoginEnabled()) {
+    throw new ApiError(503, appleLoginPendingLabel + '이에요. 카카오톡으로 로그인해 주세요.');
+  }
+}
+
 export async function startLogin(body: Record<string, unknown>) {
   const provider = body.provider;
   const platform = body.platform;
   if (!['kakao', 'apple'].includes(String(provider)) || !['ios', 'android', 'web'].includes(String(platform))) {
     throw new ApiError(400, '로그인 방법을 확인해 주세요.');
   }
+  requireLoginAvailable(provider);
   const challenge = field(body, 'challenge', 64);
   if (!/^[a-f0-9]{64}$/.test(challenge)) throw new ApiError(400, '로그인 요청을 확인해 주세요.');
   if (provider === 'kakao') {
@@ -85,6 +93,7 @@ async function verifyState(token: string): Promise<LoginState> {
   try {
     const { payload } = await jwtVerify(token, await secret(), { algorithms: ['HS256'], issuer, audience: 'login' });
     if (!payload.jti || !['apple', 'kakao'].includes(String(payload.provider)) || typeof payload.challenge !== 'string') throw new Error();
+    requireLoginAvailable(payload.provider);
     return payload as unknown as LoginState;
   } catch (error) {
     if (error instanceof ApiError) throw error;
@@ -186,6 +195,7 @@ export async function completeLogin(body: Record<string, unknown>): Promise<Sess
   if (typeof body.ticket === 'string') {
     const ticket = await unseal(field(body, 'ticket'), 'login-ticket');
     state = ticket.state as LoginState;
+    requireLoginAvailable(state.provider);
     identity = ticket.identity as Identity;
   } else {
     state = await verifyState(field(body, 'state'));
