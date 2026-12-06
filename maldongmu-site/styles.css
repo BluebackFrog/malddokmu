@@ -302,9 +302,8 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
 .device-stage[data-screen="topics"] { background: #dedec9; }
 .device-stage[data-screen="reply"] { background: #e6dfcc; }
 .app-preview {
-  display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 7px;
-  min-height: 0; max-width: 100%; color: var(--deep); font-size: .9rem;
-  text-decoration: underline; text-underline-offset: 3px;
+  display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center;
+  min-height: 0; max-width: 100%;
 }
 .app-preview img {
   display: block; height: 100%; width: auto; max-width: 100%; aspect-ratio: 390 / 810;
@@ -389,26 +388,12 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   content: ''; position: absolute; top: 100%; left: 36%; border: 10px solid transparent;
   border-top-color: #fffdf8; border-left-color: #fffdf8;
 }
-.spoken-question .speaker {
-  display: flex; align-items: center; gap: 6px; margin-bottom: 7px;
-  font-size: .83em; color: #48654f;
-}
-.speaker svg { width: 14px; height: 18px; }
 .spoken-question img { display: block; width: min(100%, 248px); height: auto; margin-top: 10px; }
-.companion-answer { display: grid; justify-items: center; gap: 8px; width: min(100%, 270px); justify-self: center; }
-.companion-answer img {
-  display: block; width: 100%; height: auto; aspect-ratio: 720 / 1000; object-fit: cover; object-position: top;
+.companion-answer {
+  display: block; width: min(100%, 270px); justify-self: center;
+  height: auto; aspect-ratio: 720 / 1000; object-fit: cover; object-position: top;
   border: 3px solid #415248; border-radius: 22px; background: #fffdf8; box-shadow: 0 6px 16px #3243361c;
 }
-.companion-answer > span { font-size: .875rem; color: var(--deep); text-decoration: underline; text-underline-offset: .2em; }
-.source-example figcaption {
-  display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline;
-  margin-top: 12px; color: #52604e; font-size: .94rem; line-height: 1.65;
-}
-.example-sources { justify-self: end; }
-.example-sources summary { cursor: pointer; color: var(--deep); text-decoration: underline; text-underline-offset: .22em; }
-.example-sources p { margin-block: 6px; }
-.example-sources a { display: block; color: var(--deep); text-decoration: underline; text-underline-offset: .22em; }
 @container (max-width: 455px) {
   .source-scene { grid-template-columns: 1fr; gap: 18px; }
   .spoken-question { grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); align-items: center; }
@@ -418,8 +403,6 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   }
   .spoken-question img { grid-area: 1 / 1; margin: 0; }
   .companion-answer { width: min(88%, 280px); }
-  .source-example figcaption { grid-template-columns: 1fr; }
-  .example-sources { justify-self: start; }
 }
 @media (min-width: 800px) and (max-width: 1020px) {
   .source-story-grid { grid-template-columns: 1fr; }
@@ -444,8 +427,7 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
 .app-friend-picker [aria-pressed="true"]::after { content: ''; width: 15px; height: 8px; border: solid #375c41; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
 .friend-room { margin: 0; display: grid; justify-items: center; gap: 8px; min-width: 0; }
 .friend-room > a { color: var(--deep); text-underline-offset: .22em; }
-#friend-room-link { display: grid; justify-items: center; gap: 12px; width: min(100%, 320px); scroll-margin-top: 85px; }
-#friend-room-image { width: 100%; height: auto; border-radius: 20px; box-shadow: 0 6px 26px #453e2f22; }
+#friend-room-image { width: min(100%, 320px); height: auto; scroll-margin-top: 85px; border-radius: 20px; box-shadow: 0 6px 26px #453e2f22; }
 .friend-room .pick-again { display: none; }
 @media (max-width: 799px) {
   .app-friend-picker { margin-inline: auto; }
@@ -458,13 +440,12 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 2vw, 18px);
   max-width: 445px; margin-top: 24px;
 }
-.familiar-apps > a, .inline-app { color: var(--deep); text-underline-offset: 3px; }
-.familiar-apps > a { display: grid; align-content: start; gap: 8px; font-size: 1rem; line-height: 1.45; word-break: keep-all; }
+.familiar-apps > figure { margin: 0; display: grid; align-content: start; gap: 8px; color: var(--deep); font-size: 1rem; line-height: 1.45; }
 .reference-crop, .app-detail { display: block; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px #43543a26; }
 .reference-crop { aspect-ratio: 1.6; background: white; }
 .reference-crop img, .app-detail img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .reference-crop img { object-position: center 50%; }
-.familiar-apps a:nth-child(2) img { object-position: center 29%; }
+.familiar-apps figure:nth-child(2) img { object-position: center 29%; }
 .story-copy > .reference-sources { margin-top: 10px; font-size: .875rem; line-height: 1.65; }
 .reference-sources a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 799px) {
@@ -474,11 +455,11 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   .story-step { display: block; min-height: 0; padding: 40px 0; border-top: 1px solid #c5ceb8; }
   .story-copy > p { max-width: none; margin-top: 16px; }
   .story-copy .story-number { margin-bottom: 12px; }
-  .inline-app { display: grid; gap: 8px; margin: 22px 0 0; width: min(100%, 390px); font-size: .94rem; }
+  .inline-app { display: block; margin: 22px 0 0; width: min(100%, 390px); }
   .app-detail { aspect-ratio: 390 / 205; background: #faf7f0; }
   .app-detail img { object-position: bottom; }
-  [data-screen="friends"] .app-detail { aspect-ratio: 390 / 470; }
-  [data-screen="topics"] .app-detail, [data-screen="reply"] .app-detail { aspect-ratio: 390 / 212; }
+  [data-screen="friends"] .app-detail { aspect-ratio: 390 / 505; }
+  [data-screen="topics"] .app-detail, [data-screen="reply"] .app-detail { aspect-ratio: 390 / 282; }
   [data-screen="topics"] .app-detail img, [data-screen="reply"] .app-detail img { object-position: top; }
   .familiar-apps { max-width: 390px; }
 }
@@ -486,3 +467,7 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   .invitation h2 { font-size: clamp(30px, 7.6vw, 42px); }
   .footer-notes { flex-basis: 100%; order: 3; }
 }
+
+main { overflow-wrap: anywhere; }
+h1, h2, h3, blockquote { text-wrap: balance; }
+main p { text-wrap: pretty; }

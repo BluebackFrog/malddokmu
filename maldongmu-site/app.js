@@ -24,7 +24,6 @@ const steps = $$('.story-step');
 const sceneButtons = $$('[data-scene-select]');
 const stage = $('.device-stage');
 const sceneImage = $('#scene-image');
-const sceneLink = $('#scene-link');
 let activeScene = -1;
 let closingArtworkVisible = !('IntersectionObserver' in window);
 
@@ -32,11 +31,10 @@ function setScene(index, force = false) {
   const step = steps[index];
   if (!step || (!force && index === activeScene)) return;
   activeScene = index;
-  const preview = $('.inline-app', step);
+  const preview = $('.inline-app img', step);
   stage.dataset.screen = step.dataset.screen;
-  sceneImage.alt = $('img', preview).alt;
-  sceneImage.src = preview.href;
-  sceneLink.href = preview.href;
+  sceneImage.alt = preview.alt;
+  sceneImage.src = preview.src;
   sceneButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
 function updateClosingArtwork() {
@@ -60,25 +58,22 @@ function selectCharacter(key, announce = false) {
   });
   updateClosingArtwork();
   const room = `assets/optimized/app-scenes/${key}-room.webp`;
-  const roomLink = $('#friend-room-link');
-  roomLink.href = room;
-  $('#friend-room-image').src = room;
-  $('#friend-room-image').alt = `${character.home}에서 반겨 주는 ${character.name}의 앱 대화방`;
+  const roomImage = $('#friend-room-image');
+  roomImage.src = room;
+  roomImage.alt = `${character.home}에서 반겨 주는 ${character.name}의 앱 대화방`;
   $('#friend-room-name').textContent = `${character.name} 대화방`;
   $$('[data-character-select]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.characterSelect === key)));
   steps.forEach(step => {
-    const preview = $('.inline-app', step);
-    const image = $('img', preview);
-    preview.href = `assets/optimized/app-scenes/${key}-${step.dataset.screen}.webp`;
-    image.src = preview.href;
+    const image = $('.inline-app img', step);
+    image.src = `assets/optimized/app-scenes/${key}-${step.dataset.screen}.webp`;
     image.alt = `${character.name} · ${step.dataset.imageDescription}`;
   });
   setScene(Math.max(0, activeScene), true);
   if (announce) {
     $('#character-announcement').textContent = `${character.name} 대화방을 보고 있어요.`;
     if (window.matchMedia('(max-width: 799px)').matches) {
-      roomLink.focus({preventScroll: true});
-      roomLink.scrollIntoView({block: 'start'});
+      roomImage.focus({preventScroll: true});
+      roomImage.scrollIntoView({block: 'start'});
     }
   }
 }
