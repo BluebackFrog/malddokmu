@@ -65,7 +65,7 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
             style={styles.error}>{error || notice}</Text>}
           {!!notice && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.status}>연결 다시 확인</Text></Pressable>}
           <Text style={styles.help}>처음 오셨다면 로그인 후 가입이 완료돼요.</Text>
-          {Platform.OS === 'web' && <Link href="/talk" style={styles.dataLink}>손님으로 대화하기</Link>}
+          {Platform.OS === 'web' && <Link href="/guest" style={styles.dataLink}>손님으로 대화하기</Link>}
           <Link href="/privacy" style={styles.dataLink}>개인정보 이용 안내</Link>
         </View>
       </ScrollView>

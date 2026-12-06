@@ -75,10 +75,19 @@ async function acceptSession(session: Session, stillCurrent?: () => boolean): Pr
   await persistSession(session, stillCurrent);
 }
 
+async function restoreWebSession(stillCurrent: () => boolean): Promise<void> {
+  const response = await fetchAuth('session', { headers: { 'X-Malddokmu-Browser': '1' } }, 15000);
+  if (!stillCurrent()) return;
+  if (response.status === 204 || response.status === 401) { await persistSession(null, stillCurrent); return; }
+  if (!response.ok) throw new RetryableAuthError('로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  await acceptSession(await response.json(), stillCurrent);
+}
+
 export async function restoreSession(): Promise<void> {
   const revision = getSessionRevision();
   const stillCurrent = () => getSessionRevision() === revision;
   const saved = await read(sessionKey);
+  if (Platform.OS === 'web' && !saved && stillCurrent()) return restoreWebSession(stillCurrent);
   if (!saved || !stillCurrent()) return;
   let session: Session;
   try { session = JSON.parse(saved); } catch { await persistSession(null, stillCurrent); return; }
@@ -91,6 +100,8 @@ export async function restoreSession(): Promise<void> {
     setSession(session);
     return;
   }
+  // 웹에서는 다른 탭에서 바꾼 계정까지 현재 브라우저 쿠키로 확인한다.
+  if (Platform.OS === 'web' && session.token.startsWith('web-')) return restoreWebSession(stillCurrent);
   try {
     const response = await fetchAuth('session', { headers: { Authorization: `Bearer ${session.token}` } }, 15000);
     if (!stillCurrent()) return;
@@ -115,7 +126,9 @@ async function exchangeBrowserTicket(ticket: string): Promise<void> {
     await write(pendingKey, null);
     throw new Error('로그인을 다시 시작해 주세요.');
   }
-  const session = await authRequest('complete', post({ ticket, verifier }));
+  const init = post({ ticket, verifier });
+  if (Platform.OS === 'web') init.headers = { ...init.headers, 'X-Malddokmu-Browser': '1' };
+  const session = await authRequest('complete', init);
   await acceptSession(session);
   await write(pendingKey, null);
 }
@@ -133,13 +146,16 @@ export function finishBrowserLogin(ticket: string | null): Promise<void> {
 }
 
 export async function signIn(provider: LoginProvider): Promise<void> {
-  if (provider === 'kakao' && Platform.OS === 'web') {
-    throw new Error('카카오톡 로그인은 말똑무 iPhone·Android 앱에서 이용해 주세요.');
-  }
   const verifier = Array.from(Crypto.getRandomBytes(32), byte => byte.toString(16).padStart(2, '0')).join('');
   const challenge = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier);
   const start = await authRequest('start', post({ provider, platform: Platform.OS, challenge }));
   try {
+    if (Platform.OS === 'web') {
+      if (!start.url) throw new Error('로그인 주소를 확인하지 못했어요. 다시 시도해 주세요.');
+      await write(pendingKey, JSON.stringify({ verifier }));
+      window.location.assign(start.url);
+      return;
+    }
     if (provider === 'kakao') {
       const Kakao = await import('@react-native-seoul/kakao-login');
       const token = await Kakao.login();
@@ -154,7 +170,6 @@ export async function signIn(provider: LoginProvider): Promise<void> {
       await acceptSession(await authRequest('complete', post({ state: start.state, verifier, code: credential.authorizationCode, name })));
     } else {
       await write(pendingKey, JSON.stringify({ verifier }));
-      if (Platform.OS === 'web') { window.location.assign(start.url); return; }
       const result = await WebBrowser.openAuthSessionAsync(start.url, returnUrl);
       if (result.type === 'success') await finishBrowserLogin(new URL(result.url).searchParams.get('ticket'));
       // Android에서는 브라우저가 먼저 닫히고 복귀 링크가 나중에 도착할 수도 있다.

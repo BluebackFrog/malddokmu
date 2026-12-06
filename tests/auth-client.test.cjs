@@ -26,7 +26,7 @@ function openApp(storage, fetch, cleaned = [], secureStore = {}) {
       deleteItemAsync: async key => { storage.delete(key); },
       ...secureStore,
     },
-    'react-native': { Platform: { OS: 'android' } },
+    'react-native': { Platform: { OS: secureStore.browser ? 'web' : 'android' } },
     'expo-crypto': {
       getRandomBytes: () => new Uint8Array(32),
       CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
@@ -40,13 +40,44 @@ function openApp(storage, fetch, cleaned = [], secureStore = {}) {
   };
   const exports = {};
   vm.runInNewContext(script, {
-    exports, fetch, AbortSignal, URL, require: name => {
+    exports, fetch, AbortSignal, URL, window: secureStore.browser, require: name => {
       assert.ok(Object.hasOwn(dependencies, name), name);
       return dependencies[name];
     },
   }, { filename });
   return { ...exports, currentSession: state.getSession, invalidateSession: state.invalidateSession };
 }
+
+test('웹은 두 제공자의 브라우저 인증을 마치고 새 탭에서 현재 회원을 복원한다', async () => {
+  for (const provider of ['kakao', 'apple']) {
+    const tab = new Map();
+    const destination = 'https://example.test/authorize';
+    let navigated;
+    const browser = { location: { assign: url => { navigated = url; } }, sessionStorage: {
+      getItem: key => tab.get(key) ?? null, setItem: (key, value) => tab.set(key, value), removeItem: key => tab.delete(key),
+    } };
+    const issued = { ...session, token: 'web-example' };
+    const app = openApp(tab, async (path, init) => {
+      if (path.endsWith('/start')) {
+        assert.equal(JSON.parse(init.body).platform, 'web');
+        assert.equal(JSON.parse(init.body).provider, provider);
+        return Response.json({ url: destination });
+      }
+      assert.equal(init.headers['X-Malddokmu-Browser'], '1');
+      if (path.endsWith('/complete')) assert.equal(JSON.parse(init.body).verifier, JSON.parse(tab.get(pendingKey)).verifier);
+      else assert.equal(path, '/api/auth/session');
+      return Response.json(issued);
+    }, [], { browser });
+    await app.signIn(provider);
+    assert.equal(navigated, destination);
+    await app.finishBrowserLogin('web-ticket');
+    assert.equal(app.currentSession().token, issued.token);
+    assert.equal(tab.has(pendingKey), false);
+    tab.clear();
+    await app.restoreSession();
+    assert.equal(JSON.parse(tab.get(sessionKey)).token, issued.token);
+  }
+});
 
 const nextSession = { ...session, token: 'next-session', user: { ...session.user, id: 'next-member' } };
 function gate() {

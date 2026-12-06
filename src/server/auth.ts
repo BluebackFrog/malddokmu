@@ -48,7 +48,7 @@ export function publicOrigin(): string {
   return url.origin;
 }
 
-function callbackUrl(): string { return `${publicOrigin()}/api/auth/apple-callback`; }
+function callbackUrl(provider: LoginProvider): string { return `${publicOrigin()}/api/auth/${provider}-callback`; }
 
 export async function startLogin(body: Record<string, unknown>) {
   const provider = body.provider;
@@ -69,8 +69,12 @@ export async function startLogin(body: Record<string, unknown>) {
   const state = await new SignJWT({ provider, platform, challenge }).setProtectedHeader({ alg: 'HS256' })
     .setIssuer(issuer).setAudience('login').setJti(nonce).setIssuedAt().setExpirationTime('10m').sign(await secret());
   let url: string | undefined;
-  if (provider === 'apple' && platform !== 'ios') {
-    const params = new URLSearchParams({ client_id: setting('APPLE_SERVICE_ID'), redirect_uri: callbackUrl(),
+  if (provider === 'kakao' && platform === 'web') {
+    const params = new URLSearchParams({ client_id: setting('KAKAO_REST_API_KEY'), redirect_uri: callbackUrl('kakao'),
+      response_type: 'code', state });
+    url = `https://kauth.kakao.com/oauth/authorize?${params}`;
+  } else if (provider === 'apple' && platform !== 'ios') {
+    const params = new URLSearchParams({ client_id: setting('APPLE_SERVICE_ID'), redirect_uri: callbackUrl('apple'),
       response_type: 'code', response_mode: 'form_post', scope: 'name', state, nonce });
     url = `https://appleid.apple.com/auth/authorize?${params}`;
   }
@@ -118,7 +122,7 @@ async function appleSecret(clientId: string): Promise<string> {
 export async function appleIdentity(code: string, state: LoginState, name: string): Promise<Identity> {
   const clientId = setting(state.platform === 'ios' ? 'APPLE_BUNDLE_ID' : 'APPLE_SERVICE_ID');
   const body = new URLSearchParams({ client_id: clientId, client_secret: await appleSecret(clientId), code, grant_type: 'authorization_code' });
-  if (state.platform !== 'ios') body.set('redirect_uri', callbackUrl());
+  if (state.platform !== 'ios') body.set('redirect_uri', callbackUrl('apple'));
   const tokens = await providerJson('https://appleid.apple.com/auth/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body,
   });
@@ -133,6 +137,26 @@ export async function appleIdentity(code: string, state: LoginState, name: strin
   } catch { throw new ApiError(401, 'Apple 인증 정보를 확인하지 못했어요.'); }
   return { provider: 'apple', subject, name: name.slice(0, 80),
     credential: await seal({ token: tokens.refresh_token, clientId }, 'provider-credential') };
+}
+
+async function browserTicket(identity: Identity, state: LoginState, destination: string) {
+  const ticket = await seal({ identity, state }, 'login-ticket', '2m');
+  return `${destination}?ticket=${encodeURIComponent(ticket)}`;
+}
+
+export async function kakaoCallback(params: URLSearchParams): Promise<string> {
+  const state = await verifyState(field({ state: params.get('state') }, 'state'));
+  if (state.provider !== 'kakao' || state.platform !== 'web') throw new ApiError(400, '카카오 웹 로그인을 다시 시작해 주세요.');
+  const destination = `${publicOrigin()}/auth`;
+  if (params.get('error') === 'access_denied') return `${destination}?cancelled=1`;
+  const code = field({ code: params.get('code') }, 'code');
+  const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: setting('KAKAO_REST_API_KEY'),
+    redirect_uri: callbackUrl('kakao'), code });
+  const clientSecret = process.env.KAKAO_CLIENT_SECRET?.trim();
+  if (clientSecret) body.set('client_secret', clientSecret);
+  const tokens = await providerJson('https://kauth.kakao.com/oauth/token', { method: 'POST', body });
+  const identity = await kakaoIdentity(field(tokens, 'access_token'));
+  return browserTicket(identity, state, destination);
 }
 
 export async function appleCallback(form: URLSearchParams): Promise<string> {
@@ -152,8 +176,7 @@ export async function appleCallback(form: URLSearchParams): Promise<string> {
   if (!code || code.length > 8000) throw new ApiError(400, 'Apple 인증 코드가 필요해요.');
   const identity = await appleIdentity(code, state, name);
   // 앱 링크에는 1회용 암호화 티켓만 전달한다. 로그인한 기기의 검증값이 있어야 교환할 수 있다.
-  const ticket = await seal({ identity, state }, 'login-ticket', '2m');
-  return `${destination}?ticket=${encodeURIComponent(ticket)}`;
+  return browserTicket(identity, state, destination);
 }
 
 export async function completeLogin(body: Record<string, unknown>): Promise<Session> {
@@ -166,6 +189,7 @@ export async function completeLogin(body: Record<string, unknown>): Promise<Sess
     identity = ticket.identity as Identity;
   } else {
     state = await verifyState(field(body, 'state'));
+    if (state.platform === 'web') throw new ApiError(400, '브라우저에서 로그인을 마친 뒤 다시 시도해 주세요.');
     if (await hash(verifier) !== state.challenge) throw new ApiError(401, '로그인을 시작한 기기에서 다시 시도해 주세요.');
     identity = state.provider === 'kakao' ? await kakaoIdentity(field(body, 'accessToken'))
       : await appleIdentity(field(body, 'code'), state, typeof body.name === 'string' ? body.name : '');
@@ -180,9 +204,57 @@ export async function completeLogin(body: Record<string, unknown>): Promise<Sess
 }
 
 export async function sessionHash(request: Request): Promise<string> {
-  const token = request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  const authorization = request.headers.get('authorization');
+  if (authorization?.startsWith('Bearer web-')) {
+    const browser = await browserCredential(request);
+    if (browser && authorization === `Bearer ${await browserHandle(browser.token)}`) return hash(browser.token);
+    throw new ApiError(401, '로그인이 만료됐어요. 다시 로그인해 주세요.');
+  }
+  const token = authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   if (!token) throw new ApiError(401, '로그인한 뒤 이용해 주세요.');
   return hash(token);
+}
+
+const cookieName = '__Secure-malddokmu_session';
+const cookieAttributes = 'Path=/api/; HttpOnly; Secure; SameSite=Strict';
+
+function browserHandle(token: string) {
+  return hash('browser-session:' + token).then(digest => 'web-' + digest);
+}
+
+export function assertBrowserOrigin(request: Request) {
+  const origin = request.headers.get('origin');
+  const site = request.headers.get('sec-fetch-site');
+  if ((origin && origin !== publicOrigin()) || (site && site !== 'same-origin')) {
+    throw new ApiError(403, '말똑무에서 다시 로그인해 주세요.');
+  }
+}
+
+export const clearBrowserCookie = `${cookieName}=; ${cookieAttributes}; Max-Age=0`;
+
+export async function browserLoginResponse(session: Session) {
+  const cookie = await seal({ token: session.token, expiresAt: session.expiresAt }, 'browser-session', '30d');
+  return Response.json({ ...session, token: await browserHandle(session.token) }, { headers: {
+    'Cache-Control': 'no-store', 'Set-Cookie': `${cookieName}=${cookie}; ${cookieAttributes}; Expires=${new Date(session.expiresAt).toUTCString()}`,
+  } });
+}
+
+async function browserCredential(request: Request) {
+  assertBrowserOrigin(request);
+  const cookie = request.headers.get('cookie')?.split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='));
+  if (!cookie) return null;
+  const { token, expiresAt } = await unseal(cookie.slice(cookieName.length + 1), 'browser-session');
+  if (typeof token !== 'string' || typeof expiresAt !== 'number' || expiresAt <= Date.now()) {
+    throw new ApiError(401, '로그인이 만료됐어요. 다시 로그인해 주세요.');
+  }
+  return { token, expiresAt };
+}
+
+export async function restoreBrowserSession(request: Request): Promise<Session | null> {
+  const saved = await browserCredential(request);
+  if (!saved) return null;
+  const { user } = await sheets<{ user: Member }>('auth.session', { sessionHash: await hash(saved.token) });
+  return { user, expiresAt: saved.expiresAt, token: await browserHandle(saved.token) };
 }
 
 export async function requireMember(request: Request): Promise<Member> {

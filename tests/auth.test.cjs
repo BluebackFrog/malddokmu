@@ -15,6 +15,7 @@ const auth = require('../src/server/auth.ts');
 const state = require('../src/auth/state.ts');
 const startRoute = require('../src/app/api/auth/start+api.ts');
 const completeRoute = require('../src/app/api/auth/complete+api.ts');
+const kakaoCallbackRoute = require('../src/app/api/auth/kakao-callback+api.ts');
 const sessionRoute = require('../src/app/api/auth/session+api.ts');
 const historyRoute = require('../src/app/api/history+api.ts');
 const chatRoute = require('../src/app/api/chat+api.ts');
@@ -76,6 +77,7 @@ beforeEach(t => {
   Object.assign(process.env, {
     AUTH_SECRET: 'test-secret-only-'.repeat(4), AUTH_PUBLIC_URL: 'https://login.example.test',
     KAKAO_APP_ID: '123', KAKAO_ADMIN_KEY: 'admin-test-only',
+    KAKAO_REST_API_KEY: 'web-app-test', KAKAO_CLIENT_SECRET: 'web-secret-test',
     APPLE_TEAM_ID: 'TESTTEAM', APPLE_KEY_ID: 'TESTKEY', APPLE_BUNDLE_ID: 'com.malddokmu.app', APPLE_SERVICE_ID: 'com.malddokmu.web',
     CHAT_SHEETS_URL: 'https://sheets.example.test', CHAT_SHEETS_KEY: 'writer-test-only',
   });
@@ -87,6 +89,13 @@ beforeEach(t => {
       assert.ok(!body.sessionHash || /^[a-f0-9]{64}$/.test(body.sessionHash));
       try { return Response.json(db.call(body)); }
       catch (error) { return Response.json({ ok: false, status: error.status || 502 }); }
+    }
+    if (url === 'https://kauth.kakao.com/oauth/token') {
+      assert.equal(options.body.get('client_id'), 'web-app-test');
+      assert.equal(options.body.get('client_secret'), 'web-secret-test');
+      assert.equal(options.body.get('redirect_uri'), 'https://login.example.test/api/auth/kakao-callback');
+      assert.equal(options.body.get('code'), 'web-code');
+      return Response.json({ access_token: 'test-access-token' });
     }
     if (url.endsWith('/access_token_info')) return Response.json({ app_id: kakaoApp, id: kakaoSubject, expires_in: 3600 });
     if (url.endsWith('/v2/user/me')) return Response.json({ id: kakaoSubject, kakao_account: { profile: { nickname: '가상 회원' } } });
@@ -173,6 +182,56 @@ test('Apple의 올바른 서명도 nonce 또는 audience가 다르면 거절한�
   appleNonce = initial.nonce;
   appleAudience = 'another-app';
   assert.equal((await completeRoute.POST(request('auth/complete', null, body))).status, 401);
+});
+
+for (const provider of ['kakao', 'apple']) {
+  test(`웹 ${provider} 로그인은 같은 앱 회원으로 복귀하고 새 탭 복원과 로그아웃을 지원한다`, async () => {
+    const native = await login(provider);
+    appleAudience = 'com.malddokmu.web';
+    const initial = await start(provider, 'web');
+    const authorize = new URL(initial.url);
+    assert.equal(authorize.hostname, provider === 'kakao' ? 'kauth.kakao.com' : 'appleid.apple.com');
+    const callback = new URL(authorize.searchParams.get('redirect_uri'));
+    callback.search = new URLSearchParams({ state: initial.state, code: 'web-code' });
+    const destination = provider === 'apple' ? await auth.appleCallback(callback.searchParams)
+      : (await kakaoCallbackRoute.GET(new Request(callback))).headers.get('location');
+    const ticket = new URL(destination).searchParams.get('ticket');
+    const exchange = request('auth/complete', null, { ticket, verifier });
+    exchange.headers.set('X-Malddokmu-Browser', '1');
+    const response = await completeRoute.POST(exchange);
+    assert.equal(response.status, 200);
+    const session = await response.json();
+    assert.equal(session.user.id, native.user.id);
+    assert.match(session.token, /^web-/);
+    const setCookie = response.headers.get('set-cookie');
+    assert.match(setCookie, /HttpOnly; Secure; SameSite=Strict/);
+    const headers = { Cookie: setCookie.split(';')[0], 'X-Malddokmu-Browser': '1' };
+    const endpoint = 'https://login.example.test/api/auth/session';
+    const restored = await sessionRoute.GET(new Request(endpoint, { headers }));
+    assert.deepEqual(await restored.json(), session);
+    const foreign = new Request(endpoint, { headers: { ...headers, Origin: 'https://other.example.test' } });
+    assert.equal((await sessionRoute.GET(foreign)).status, 403);
+    assert.equal((await sessionRoute.GET(request('auth/session', session.token, undefined, 'GET'))).status, 401);
+    const memberHeaders = { ...headers, Authorization: 'Bearer ' + session.token };
+    assert.equal((await sessionRoute.GET(new Request(endpoint, { headers: memberHeaders }))).status, 200);
+    const save = request('history', session.token, record());
+    save.headers.set('Cookie', headers.Cookie);
+    assert.equal((await historyRoute.POST(save)).status, 200);
+    const logout = await sessionRoute.POST(new Request(endpoint, { method: 'POST', headers: memberHeaders }));
+    assert.equal(logout.status, 200);
+    assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+    assert.equal((await sessionRoute.GET(new Request(endpoint, { headers }))).status, 401);
+    assert.equal((await sessionRoute.GET(request('auth/session', native.token, undefined, 'GET'))).status, 200);
+  });
+}
+
+test('카카오 웹 인증 취소는 로그인 화면으로 복귀하고 잘못된 콜백에서는 티켓을 발급하지 않는다', async () => {
+  const initial = await start('kakao', 'web');
+  const callback = new URL('https://login.example.test/api/auth/kakao-callback');
+  callback.search = new URLSearchParams({ state: initial.state, error: 'access_denied' });
+  assert.equal((await kakaoCallbackRoute.GET(new Request(callback))).headers.get('location'), 'https://login.example.test/auth?cancelled=1');
+  callback.search = '';
+  assert.equal((await kakaoCallbackRoute.GET(new Request(callback))).headers.get('location'), '/auth?failed=1');
 });
 
 test('Android Apple 콜백의 티켓은 시작한 기기에서만 한 번 교환할 수 있다', async () => {

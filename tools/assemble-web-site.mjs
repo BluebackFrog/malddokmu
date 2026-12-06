@@ -23,7 +23,7 @@ await new Promise((done, reject) => {
   server.listen(0, '127.0.0.1', done);
 });
 try {
-  for (const route of ['talk', 'member', 'auth', 'privacy']) {
+  for (const route of ['talk', 'guest', 'member', 'auth', 'privacy']) {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/${route}`);
     if (!response.ok) throw new Error(`Rendering /${route} failed (${response.status}).`);
     await writeFile(join(client, route + '.html'), await response.text());

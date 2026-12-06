@@ -6,15 +6,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { finishBrowserLogin, RetryableAuthError } from '../auth/client';
 import { colors } from '../styles';
 
-const loginRoute = Platform.OS === 'web' ? '/member' : '/';
+const loginRoute = Platform.OS === 'web' ? '/talk' : '/';
 
 export default function AuthReturn() {
-  const { ticket, cancelled } = useLocalSearchParams<{ ticket?: string; cancelled?: string }>();
-  const [failure, setFailure] = useState<{ message: string; retryable: boolean }>();
+  const { ticket, cancelled, failed } = useLocalSearchParams<{ ticket?: string; cancelled?: string; failed?: string }>();
+  const [exchangeFailure, setFailure] = useState<{ message: string; retryable: boolean }>();
+  const failure = failed ? { message: '로그인을 완료하지 못했어요. 말똑무에서 다시 시도해 주세요.', retryable: false } : exchangeFailure;
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!ticket && !cancelled) { router.replace(loginRoute); return; }
     if (Platform.OS === 'web') window.history.replaceState(window.history.state, '', '/auth');
+    if (failed) {
+      void finishBrowserLogin(null).catch(() => {});
+      return;
+    }
+    if (!ticket && !cancelled) { router.replace(loginRoute); return; }
     let mounted = true;
     void finishBrowserLogin(ticket || null).then(
       () => { if (mounted) router.replace(loginRoute); },
@@ -24,7 +29,7 @@ export default function AuthReturn() {
       }); },
     );
     return () => { mounted = false; };
-  }, [cancelled, ticket, attempt]);
+  }, [cancelled, failed, ticket, attempt]);
 
   return <SafeAreaView style={styles.page}>
     <ScrollView contentContainerStyle={styles.content}>
