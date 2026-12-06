@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { KoreanText as Text } from '../KoreanText';
 import { finishBrowserLogin } from '../auth/client';
 import { colors } from '../styles';
 

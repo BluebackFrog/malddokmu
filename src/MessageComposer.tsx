@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KoreanText as Text } from './KoreanText';
 import { chatTextLength, maxInputLength as limit } from './chat';
 
 import { Icon } from './Icons';
@@ -87,7 +88,8 @@ export function MessageComposer({ guest, inputRef, draft, placeholder, notice, e
         onLayout={({ nativeEvent }) => setVisibleHeight(nativeEvent.layout.height)}>
         {!scrollActions && errorMessage}
         <View style={styles.composerInputRow}>
-          <TextInput ref={inputRef} accessibilityLabel="보낼 이야기" multiline editable={!dictating} value={draft} onChangeText={onChange}
+          <TextInput ref={inputRef} accessibilityLabel="보낼 이야기" multiline lineBreakStrategyIOS="hangul-word" textBreakStrategy="balanced"
+            editable={!dictating} value={draft} onChangeText={onChange}
             placeholder={placeholder} placeholderTextColor="#75796e" style={[styles.input, scrollActions && styles.shortInput, {
               minHeight: Math.min(inputHeight, visibleHeight || inputHeight), maxHeight: Math.min(148, visibleHeight || 148),
             }]} />

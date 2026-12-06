@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { KoreanText as Text } from '../KoreanText';
 import { colors } from '../styles';
 import { closeAccount, signOut } from './client';
 import type { Member } from './types';

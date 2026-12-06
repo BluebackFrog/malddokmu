@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { KoreanText as Text } from './KoreanText';
 
 import { companionProfiles } from './companionProfiles';
 import type { FriendId, Topic } from './conversation';

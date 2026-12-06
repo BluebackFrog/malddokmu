@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  Alert, AppState, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, type TextInput, useWindowDimensions, View,
+  Alert, AppState, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, type TextInput, useWindowDimensions, View,
 } from 'react-native';
+import { KoreanText as Text } from './KoreanText';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canRequestHint, friends, wordChainStartPhrase, type FriendId, type Topic } from './conversation';

@@ -1,5 +1,6 @@
 import { Link } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { KoreanText as Text } from './KoreanText';
 import { colors } from './styles';
 
 const sections = [
