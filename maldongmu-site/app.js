@@ -4,13 +4,12 @@
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 const characters = {
-  boksil: {name: '복실이', home: '햇살 드는 마당', file: '01-boksil.webp', width: 243, height: 324},
-  hodam: {name: '호담이', home: '소나무 숲', file: '02-hodam.webp', width: 280, height: 314},
-  dodam: {name: '도담이', home: '숲속 정자', file: '03-dodam.webp', width: 248, height: 308},
-  boksoon: {name: '복순 할머니', home: '아늑한 거실', file: '05-boksoon.webp', width: 328, height: 555},
-  deoksu: {name: '덕수 할아버지', home: '한옥 마루', file: '06-deoksu.webp', width: 234, height: 584}
+  boksil: {name: '복실이', home: '햇살 드는 마당'},
+  hodam: {name: '호담이', home: '소나무 숲'},
+  dodam: {name: '도담이', home: '숲속 정자'},
+  boksoon: {name: '복순 할머니', home: '아늑한 거실'},
+  deoksu: {name: '덕수 할아버지', home: '한옥 마루'}
 };
-let activeCharacter = 'boksil';
 if ('IntersectionObserver' in window) {
   document.documentElement.classList.add('js-motion');
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
@@ -25,7 +24,6 @@ const sceneButtons = $$('[data-scene-select]');
 const stage = $('.device-stage');
 const sceneImage = $('#scene-image');
 let activeScene = -1;
-let closingArtworkVisible = !('IntersectionObserver' in window);
 
 function setScene(index, force = false) {
   const step = steps[index];
@@ -37,26 +35,13 @@ function setScene(index, force = false) {
   sceneImage.src = preview.src;
   sceneButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
-function updateClosingArtwork() {
-  if (!closingArtworkVisible) return;
-  const otherFriends = ['hodam', 'boksoon', 'boksil', 'deoksu', 'dodam'].filter(friend => friend !== activeCharacter);
-  $$('[data-closing-companion]').forEach((silhouette, index) => {
-    const friend = otherFriends[index];
-    silhouette.dataset.closingCompanion = friend;
-    silhouette.style.setProperty('--friend-art', `url("assets/optimized/${characters[friend].file}")`);
-  });
-}
 function selectCharacter(key, announce = false) {
   const character = characters[key];
   if (!character) return;
-  activeCharacter = key;
   document.body.dataset.character = key;
-  $$('[data-companion-image]').forEach(image => {
-    image.src = `assets/optimized/${character.file}`;
-    image.width = character.width;
-    image.height = character.height;
+  $$('[data-closing-companion]').forEach(image => {
+    image.classList.toggle('is-selected', image.dataset.closingCompanion === key);
   });
-  updateClosingArtwork();
   const room = `assets/optimized/app-scenes/${key}-room.webp`;
   const roomImage = $('#friend-room-image');
   roomImage.src = room;
@@ -81,17 +66,7 @@ $$('[data-character-select]').forEach(button => {
   const key = button.dataset.characterSelect;
   button.addEventListener('click', () => selectCharacter(key, true));
 });
-// Lower sections must not compete with the first picture for mobile bandwidth.
-if ('IntersectionObserver' in window) {
-  const artworkObserver = new IntersectionObserver(entries => entries.forEach(entry => {
-    if (!entry.isIntersecting) return;
-    closingArtworkVisible = true;
-    updateClosingArtwork();
-    artworkObserver.unobserve(entry.target);
-  }), {rootMargin: '500px'});
-  artworkObserver.observe($('.closing-friends'));
-}
-selectCharacter(activeCharacter);
+selectCharacter(document.body.dataset.character);
 function sceneAnchor() {
   return innerHeight * 0.54;
 }

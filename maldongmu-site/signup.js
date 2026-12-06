@@ -69,6 +69,11 @@
     if (button.disabled) return;
     message.value = message.value.trim();
     if (!form.reportValidity()) return;
+    if (isLocal) {
+      status.dataset.state = 'preview';
+      status.textContent = '미리보기에서는 의견이 저장되지 않아요. 의견을 보내려면 공개 페이지를 이용해 주세요.';
+      return;
+    }
 
     const payload = new URLSearchParams(new FormData(form));
     button.disabled = true;

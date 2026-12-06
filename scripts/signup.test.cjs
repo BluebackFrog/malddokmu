@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../maldongmu-site/signup.js'), 'utf8');
 
-function setup({ failFeedback = false, failVisits = false } = {}) {
+function setup({ failFeedback = false, failVisits = false, url = 'https://example.test/' } = {}) {
   const button = { disabled: false };
   const message = { value: '', addEventListener(event, handler) { this[event] = handler; } };
   const status = { dataset: {} };
@@ -21,7 +21,7 @@ function setup({ failFeedback = false, failVisits = false } = {}) {
   const storage = { getItem: () => null, setItem() {} };
   const context = {
     URLSearchParams, AbortController, setTimeout, clearTimeout, crypto: { randomUUID: () => 'qa-visitor' },
-    location: new URL('https://example.test/'), navigator: { userAgent: 'Mobile' },
+    location: new URL(url), navigator: { userAgent: 'Mobile' },
     window: { localStorage: storage, sessionStorage: storage },
     document: { cookie: '', referrer: '', querySelector: selector => nodes[selector] },
     FormData: class { constructor() { return [['form-name', 'feedback'], ['message', message.value], ['bot-field', '']]; } },
@@ -40,6 +40,15 @@ function setup({ failFeedback = false, failVisits = false } = {}) {
   const submit = () => form.submit({ preventDefault() {} });
   return { message, status, button, requests, submit };
 }
+
+test('로컬 미리보기는 접수 성공으로 표시하지 않고 입력한 의견을 보존한다', async () => {
+  const ui = setup({ url: 'http://127.0.0.1:5500/' });
+  ui.message.value = '미리보기 확인';
+  await ui.submit();
+  assert.equal(ui.requests.length, 0);
+  assert.equal(ui.status.dataset.state, 'preview');
+  assert.equal(ui.message.value, '미리보기 확인');
+});
 
 test('빈 의견을 거절하고 같은 제출 중에는 한 번만 보낸다', async () => {
   const ui = setup();
