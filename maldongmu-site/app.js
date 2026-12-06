@@ -4,11 +4,11 @@
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 const characters = {
-  boksil: {name: '복실이', home: '햇살 드는 마당', file: '01-boksil.webp', width: 1199, height: 1312},
-  hodam: {name: '호담이', home: '소나무 숲', file: '02-hodam.webp', width: 1024, height: 1536},
-  dodam: {name: '도담이', home: '숲속 정자', file: '03-dodam.webp', width: 1222, height: 1287},
-  boksoon: {name: '복순 할머니', home: '아늑한 거실', file: '05-boksoon.webp', width: 1024, height: 1536},
-  deoksu: {name: '덕수 할아버지', home: '한옥 마루', file: '06-deoksu.webp', width: 1024, height: 1536}
+  boksil: {name: '복실이', home: '햇살 드는 마당', file: '01-boksil.webp', width: 243, height: 324},
+  hodam: {name: '호담이', home: '소나무 숲', file: '02-hodam.webp', width: 280, height: 314},
+  dodam: {name: '도담이', home: '숲속 정자', file: '03-dodam.webp', width: 248, height: 308},
+  boksoon: {name: '복순 할머니', home: '아늑한 거실', file: '05-boksoon.webp', width: 328, height: 555},
+  deoksu: {name: '덕수 할아버지', home: '한옥 마루', file: '06-deoksu.webp', width: 234, height: 584}
 };
 let activeCharacter = 'boksil';
 if ('IntersectionObserver' in window) {
