@@ -5,72 +5,78 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../maldongmu-site/signup.js'), 'utf8');
 
-function setup({ failResponse = false, storage = new Map(), blockedStorage = false } = {}) {
-  function element() {
-    return { dataset: {}, attrs: {}, disabled: false, value: '', textContent: '', handlers: {},
-      setAttribute(key, value) { this.attrs[key] = value; }, removeAttribute(key) { delete this.attrs[key]; },
-      addEventListener(event, handler) { this.handlers[event] = handler; } };
-  }
-  const ids = ['signup-form', 'submit-email', 'submit-advice', 'submit', 'signup-status', 'signup-test-note'];
-  const nodes = Object.fromEntries(ids.map(id => [`#${id}`, element()]));
-  nodes['#signup-form'].reportValidity = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nodes['#submit-email'].value);
-  nodes['#signup-form'].reset = () => { nodes['#submit-email'].value = ''; nodes['#submit-advice'].value = ''; };
-  const entries = [], attempts = [];
-  const store = { getItem(key) { if (blockedStorage) throw Error('blocked'); return storage.get(key) ?? null; },
-    setItem(key, value) { if (blockedStorage) throw Error('blocked'); storage.set(key, value); } };
-  const context = { URLSearchParams, AbortController, setTimeout, clearTimeout, crypto: { randomUUID: () => 'qa-visitor' },
-    location: { search: '?utm=class', protocol: 'https:', hostname: 'example.test', href: 'https://example.test/?utm=class' },
-    navigator: { userAgent: 'Desktop' }, window: { localStorage: store, sessionStorage: store },
+function setup({ failFeedback = false, failVisits = false } = {}) {
+  const button = { disabled: false };
+  const message = { value: '', addEventListener(event, handler) { this[event] = handler; } };
+  const status = { dataset: {} };
+  const form = {
+    querySelector: () => button,
+    reportValidity: () => message.value.length > 0,
+    reset() { message.value = ''; },
+    setAttribute() {}, removeAttribute() {},
+    addEventListener(event, handler) { this[event] = handler; }
+  };
+  const nodes = { '#feedback-form': form, '#feedback-message': message, '#feedback-status': status };
+  const requests = [];
+  const storage = { getItem: () => null, setItem() {} };
+  const context = {
+    URLSearchParams, AbortController, setTimeout, clearTimeout, crypto: { randomUUID: () => 'qa-visitor' },
+    location: new URL('https://example.test/'), navigator: { userAgent: 'Mobile' },
+    window: { localStorage: storage, sessionStorage: storage },
     document: { cookie: '', referrer: '', querySelector: selector => nodes[selector] },
-    fetch: async url => {
-      if (url === 'https://jsonip.com') return { ok: true, json: async () => ({ ip: 'unknown' }) };
-      const params = new URL(url).searchParams, table = params.get('table'), data = JSON.parse(params.get('data'));
-      attempts.push({ table, data });
-      const failed = failResponse && table === 'tab_final';
-      if (failed) failResponse = false;
-      else entries.push({ table, data });
-      return { ok: true, json: async () => ({ success: !failed }) };
+    FormData: class { constructor() { return [['form-name', 'feedback'], ['message', message.value], ['bot-field', '']]; } },
+    fetch: async (url, options) => {
+      if (url === '/') {
+        requests.push(options);
+        const ok = !failFeedback;
+        failFeedback = false;
+        return { ok };
+      }
+      if (failVisits) throw Error('Visit service offline');
+      return { ok: true, json: async () => ({ success: true }) };
     }
   };
   vm.runInNewContext(source, context);
-  return { nodes, entries, attempts, storage,
-    signup: () => nodes['#signup-form'].handlers.submit({ preventDefault() {} }) };
+  const submit = () => form.submit({ preventDefault() {} });
+  return { message, status, button, requests, submit };
 }
 
-test('유효한 이메일만 저장하고 빠른 중복 제출과 새로고침 후 재신청을 막는다', async () => {
+test('빈 의견을 거절하고 같은 제출 중에는 한 번만 보낸다', async () => {
   const ui = setup();
-  await ui.signup();
-  assert.equal(ui.entries.filter(e => e.table === 'tab_final').length, 0);
-  ui.nodes['#submit-email'].value = ' qa@example.invalid ';
-  await Promise.all([ui.signup(), ui.signup()]);
-  assert.equal(ui.entries.filter(e => e.table === 'tab_final').length, 1);
-  const email = ui.entries.at(-1).data;
-  assert.equal(email.response_type, 'email');
-  assert.equal(email.email, 'qa@example.invalid');
-  assert.equal(email.recommendation, '');
-  assert.equal(ui.nodes['#signup-status'].dataset.state, 'success');
-  const reload = setup({ storage: ui.storage });
-  assert.equal(reload.nodes['#submit'].disabled, true);
-  await reload.signup();
-  assert.equal(reload.attempts.filter(e => e.table === 'tab_final').length, 0);
+  ui.message.value = '  ';
+  await ui.submit();
+  assert.equal(ui.requests.length, 0);
+  ui.message.value = '  목소리가 잘 들려요.  ';
+  await Promise.all([ui.submit(), ui.submit()]);
+  assert.equal(ui.requests.length, 1);
+  assert.equal(ui.requests[0].method, 'POST');
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(ui.requests[0].body)), {
+    'form-name': 'feedback', message: '목소리가 잘 들려요.', 'bot-field': ''
+  });
+  assert.equal(ui.message.value, '');
+  assert.equal(ui.status.dataset.state, 'success');
 });
 
-test('출시 알림 저장 실패 후 같은 이메일로 재시도할 수 있다', async () => {
-  const ui = setup({ failResponse: true });
-  ui.nodes['#submit-email'].value = 'qa@example.invalid';
-  await ui.signup();
-  assert.equal(ui.nodes['#signup-status'].dataset.state, 'error');
-  assert.equal(ui.nodes['#submit'].disabled, false);
-  assert.equal(ui.nodes['#submit-email'].value, 'qa@example.invalid');
-  await ui.signup();
-  assert.equal(ui.entries.filter(e => e.table === 'tab_final').length, 1);
-  assert.equal(ui.nodes['#signup-status'].dataset.state, 'success');
+test('접수에 실패하면 의견을 보존하고 다시 보낼 수 있다', async () => {
+  const ui = setup({ failFeedback: true });
+  ui.message.value = '글자를 더 키우고 싶어요.';
+  await ui.submit();
+  assert.equal(ui.status.dataset.state, 'error');
+  assert.equal(ui.button.disabled, false);
+  assert.equal(ui.message.readOnly, false);
+  assert.equal(ui.message.value, '글자를 더 키우고 싶어요.');
+  await ui.submit();
+  assert.equal(ui.status.dataset.state, 'success');
 });
 
-test('저장소가 차단되어도 이메일 신청이 같은 방문 ID로 저장된다', async () => {
-  const ui = setup({ blockedStorage: true });
-  ui.nodes['#submit-email'].value = 'qa@example.invalid';
-  await ui.signup();
-  assert.equal(ui.entries.at(-1).data.response_type, 'email');
-  assert.equal(ui.entries.at(-1).data.id, ui.entries[0].data.id);
+test('방문 통계가 중단돼도 의견을 받고 다음 의견을 따로 남길 수 있다', async () => {
+  const ui = setup({ failVisits: true });
+  ui.message.value = '친구를 쉽게 골랐어요.';
+  await ui.submit();
+  ui.message.value = '강아지 친구가 좋아요.';
+  ui.message.input();
+  assert.equal(ui.status.textContent, '');
+  await ui.submit();
+  assert.equal(ui.status.dataset.state, 'success');
+  assert.equal(ui.requests.length, 2);
 });

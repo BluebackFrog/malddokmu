@@ -1,6 +1,6 @@
-# 말동무챗
+# 말똑무
 
-노년층을 위한 AI 말동무 서비스의 소개 페이지입니다. 캐릭터 선택, 스크롤 애니메이션, 방문 기록, 출시 소식 신청 폼을 제공합니다. 실제 음성 대화 기능은 아직 구현하지 않았습니다.
+노년층을 위한 AI 말동무 서비스의 소개 페이지입니다. 캐릭터 선택, 스크롤 애니메이션, 방문 기록, 의견 폼을 제공하며, ‘말똑무 만나보기’는 웹앱 대화방으로 연결됩니다.
 
 첫 화면에는 가족에 대한 공감 문구와 휴대폰을 보며 미소 짓는 어르신 일러스트를 배치했습니다. ‘우리의 마음’ 이야기 뒤에 ‘말동무 친구들’에서 캐릭터를 고를 수 있습니다. 일러스트는 내장 ImageGen으로 자연스러운 인물 비율과 물감의 번짐을 살린 수채화로 제작했으며, 제작 기록은 `design/hero-watercolor-wide.txt`에 있습니다. 실제 이용자 후기가 아닌 가상의 장면입니다.
 
@@ -14,8 +14,8 @@
 
 ## 파일 구성
 
-- `maldongmu-site/index.html`: 화면과 출시 소식 신청 폼
-- `maldongmu-site/signup.js`: 쿠키 ID, 방문 기록, 출시 소식 이메일 신청 저장
+- `maldongmu-site/index.html`: 화면과 의견 폼
+- `maldongmu-site/signup.js`: 방문 기록과 의견 제출 처리
 - `scripts/experiment-report.cjs`: 실험 기간과 홍보 유입별 고유 방문자·신청자 집계
 - `maldongmu-site/styles.css`: 화면 스타일
 - `maldongmu-site/app.js`: 캐릭터 선택과 화면 동작
@@ -90,7 +90,7 @@ Windows에서 첫 push는 GitHub 로그인이 필요합니다. Git Credential Ma
 
 ## 함께 쓰는 클라우드 설정
 
-두 컴퓨터의 `signup.js`는 같은 `endpoint`를 사용하므로 기존 Apps Script와 Google Sheets를 그대로 사용합니다. PC마다 새 백엔드나 DB를 만들 필요가 없습니다. 로컬 미리보기의 접속·신청은 테스트 기록으로 저장되며 쿠키 방문자 ID는 컴퓨터·브라우저·사이트 주소별로 다를 수 있습니다.
+두 컴퓨터의 `signup.js`는 같은 `endpoint`를 사용하므로 기존 Apps Script와 Google Sheets를 그대로 사용합니다. PC마다 새 백엔드나 DB를 만들 필요가 없습니다. 로컬 미리보기의 방문은 테스트 기록으로 저장되며 쿠키 방문자 ID는 컴퓨터·브라우저·사이트 주소별로 다를 수 있습니다.
 
 GitHub는 코드, Netlify는 공개 사이트, Apps Script는 요청 처리, Google Sheets는 데이터 보관을 담당합니다. Apps Script 편집기의 코드는 이 저장소의 HTML과 별도로 배포됩니다. 서버 코드를 바꿀 때는 기존 웹 앱 배포를 새 버전으로 갱신합니다.
 
@@ -101,9 +101,9 @@ GitHub는 코드, Netlify는 공개 사이트, Apps Script는 요청 처리, Goo
 - `visitors`: `id`, `landingUrl`, `ip`, `referer`, `time_stamp`, `utm`, `device`, `experiment_id`, `is_test`
 - `tab_final`: `id`, `email`, `advice`, `experiment_id`, `time_stamp`, `utm`, `is_test`, `response_type`, `recommendation`
 
-연결 주소는 `signup.js`의 `endpoint`에 있습니다. Apps Script는 탭의 첫 행에 있는 열 이름에 맞춰 데이터를 저장하므로 위 열 이름을 임의로 바꾸지 않습니다. 방문과 신청은 기존 `visitors`, `tab_final` 두 탭에서 관리합니다. 이미 열린 페이지가 `xyz_visitors`, `xyz_signups`로 요청해도 서버에서 각각 기존 탭으로 연결합니다. 서버 배포 주소는 유지하며 시각은 UTC ISO 문자열로 저장합니다. 실제 IP와 이메일 저장 방식도 유지합니다.
+방문 통계는 `signup.js`의 Apps Script 주소를 통해 `visitors`에 저장합니다. `tab_final`은 과거 이메일 신청과 설문 응답을 집계할 때 사용합니다.
 
-현재 랜딩 하단에서는 출시 소식 신청을 받습니다. 이메일 신청 폼에서는 이메일만 필수이며 의견은 선택입니다. 서버의 `success: true`를 확인한 뒤 완료를 표시합니다. 실패하면 다시 시도할 수 있습니다. 전송 중에는 버튼을 잠그며 성공 후 같은 실험·브라우저에서 반복 제출을 막습니다. 자동 메일 발송은 연결하지 않았습니다.
+하단 의견 폼은 이메일 없이 의견 본문만 받습니다. 배포 시 Netlify 프로젝트의 Forms에서 폼 감지를 활성화해야 합니다. 접수된 의견은 같은 메뉴의 `feedback`에서 확인합니다. 기본 로컬 미리보기는 정적 파일만 제공하므로 실제 접수는 Netlify 배포 주소에서 확인합니다.
 
 `response_type=survey`인 행의 `recommendation`은 `yes`(소개하고 싶어요), `unsure`(잘 모르겠어요), `no`(아니요)입니다. 설문 행의 이메일과 의견은 빈칸입니다. 이메일 신청은 `response_type=email`, `recommendation`은 빈칸으로 저장합니다. 이전 설문 운영 기간에 같은 방문자가 두 가지를 제출한 경우 같은 `id`의 두 행을 각각 집계합니다. Apps Script 버전 4는 이전 페이지에서 보내는 이메일 요청에 새 열의 기본값을 채우므로 기존 요청도 유지됩니다.
 
@@ -154,7 +154,7 @@ node scripts/experiment-report.cjs --from "2026-11-02T00:00:00+09:00" --to "2026
 
 ## Netlify 배포
 
-공개 사이트의 첫 화면은 `maldongmu-site`에 있습니다. ‘말동무챗 만나보기’는 같은 주소의 `/talk` 손님 대화방을 엽니다. 웹앱 소스는 `webapp` Git 서브모듈이 가리키는 버전을 사용합니다.
+공개 사이트의 첫 화면은 `maldongmu-site`에 있습니다. ‘말똑무 만나보기’는 같은 주소의 `/talk` 손님 대화방을 엽니다. 웹앱 소스는 `webapp` Git 서브모듈이 가리키는 버전을 사용합니다.
 
 저장소를 받은 뒤 `git submodule update --init`을 실행합니다. `webapp`에서 Node 24로 `npm ci`, `npm run build:site`를 실행하면 `webapp/dist/client`에 랜딩과 웹앱이 함께 생성됩니다. Netlify의 빌드 및 API 함수 설정은 루트의 `netlify.toml`에 있습니다.
 
