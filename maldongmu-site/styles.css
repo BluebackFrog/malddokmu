@@ -271,317 +271,33 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   padding-bottom:25px
 }
 .device-stage {
-  height:650px;
-  border-radius:130px 130px 28px 28px;
-  position:relative;
-  background:#dce2ca;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  transition:background .7s var(--ease)
+  display: grid; justify-items: center; height: clamp(300px, calc(100svh - 210px), 650px);
+  padding: 16px; border-radius: 38px; background: #dce2ca;
 }
-.device-stage[data-scene="character"] {
-  background:#e9dcc2
+.device-stage[data-screen="friends"] { background: #e9dcc2; }
+.device-stage[data-screen="word"] { background: #dedec9; }
+.device-stage[data-screen="history"] { background: #e6dfcc; }
+.app-preview {
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 7px;
+  min-height: 0; max-width: 100%; color: var(--deep); font-size: .9rem;
+  text-decoration: underline; text-underline-offset: 3px;
 }
-.device-stage[data-scene="presets"] {
-  background:#dedec9
+.app-preview img {
+  display: block; height: 100%; width: auto; max-width: 100%; aspect-ratio: 390 / 810;
+  object-fit: contain; border-radius: 12px; box-shadow: 0 2px 10px #364d3526;
 }
-.device-stage[data-scene="read"] {
-  background:#e6dfcc
-}
-.device-caption {
-  position:absolute;
-  top:25px;
-  font-size:14px;
-  color:#5b6b4d
-}
-.phone {
-  width:300px;
-  height:580px;
-  display:flex;
-  flex-direction:column;
-  position:relative;
-  background:var(--paper);
-  border:5px solid #5a6850;
-  border-radius:38px;
-  box-shadow:6px 20px 40px #6872531b;
-  overflow:hidden;
-  margin-top:20px;
-  flex-shrink:0;
-  transform:scale(var(--phone-scale,1))
-}
-.phone-status {
-  height:30px;
-  flex-shrink:0;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:0 18px;
-  font:9px Arial,sans-serif;
-  position:relative
-}
-.island {
-  position:absolute;
-  top:5px;
-  left:calc(50% - 34px);
-  width:68px;
-  height:14px;
-  background:#5a6850;
-  border-radius:15px
-}
-.phone-header {
-  display:flex;
-  flex-shrink:0;
-  align-items:center;
-  justify-content:space-between;
-  padding:11px 17px 9px;
-  border-bottom:1px solid #e2e4d5
-}
-.phone-header strong {
-  font-size:19px;
-  font-weight:750
-}
-.phone-content {
-  position:relative;
-  flex:1;
-  min-height:0;
-  padding:0;
-  overflow:hidden
-}
-.mock-response {
-  --bubble-border:#ded6c4;
-  position:absolute;
-  z-index:2;
-  top:10px;
-  left:10px;
-  right:10px;
-  display:flow-root;
-  background:#fffcf7ed;
-  border:1px solid var(--bubble-border);
-  border-radius:18px;
-  padding:10px 12px;
-  margin:0;
-  box-shadow:0 3px 12px #3a302018;
-  transition:background .3s,border-color .3s
-}
-.mock-response::after {
-  content:'';
-  position:absolute;
-  width:14px;
-  height:14px;
-  left:34px;
-  bottom:-8px;
-  background:inherit;
-  border-right:1px solid var(--bubble-border);
-  border-bottom:1px solid var(--bubble-border);
-  border-radius:0 0 3px 0;
-  transform:rotate(45deg)
-}
-.mock-response>span {
-  float:right;
-  width:28px;
-  height:28px;
-  margin:0 0 0 8px;
-  color:#7c806b;
-  display:block
-}
-.mock-response svg {
-  width:28px;
-  height:28px;
-  color:#5c6a4b
-}
-.mock-response p {
-  font-size:17px;
-  font-weight:550;
-  line-height:1.45;
-  letter-spacing:-.03em;
-  white-space:pre-line
-}
-.mock-room {
-  position:absolute;
-  inset:0;
-  overflow:hidden;
-  isolation:isolate;
-  background:#efe7d5
-}
-.mock-character {
-  position:absolute;
-  top:0;
-  left:50%;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  width:auto;
-  height:100%;
-  min-width:100%;
-  aspect-ratio:2 / 3;
-  margin:0;
-  transform:translateX(-50%);
-  background-color:#efe7d5;
-  background-size:200% 200%;
-  background-repeat:no-repeat;
-  justify-content:center
-}
-.mock-character img {
-  position:absolute;
-  top:26%;
-  width:70%;
-  height:40%;
-  object-fit:contain
-}
-.mock-character[data-artwork="ready"] > img { visibility:hidden; }
-.mock-controls {
-  position:absolute;
-  z-index:1;
-  left:10px;
-  right:10px;
-  bottom:16px;
-  display:grid;
-  grid-template-columns:1fr 76px 1fr;
-  grid-template-rows:36px 36px 22px;
-  gap:5px;
-  padding:7px 8px;
-  border:1px solid #ffffffcf;
-  border-radius:10px;
-  background:#fffcf7c4;
-  box-shadow:0 6px 20px #2635232b;
-  backdrop-filter:blur(5px);
-  -webkit-backdrop-filter:blur(5px);
-  align-items:stretch
-}
-.mock-preset {
-  border:1px solid #d6dcc6;
-  border-radius:10px;
-  display:grid;
-  place-items:center;
-  font-size:13px;
-  color:#5c6a4b;
-  background:#fffdf7c9
-}
-.device-stage[data-mode="talk"] .mock-talk, .device-stage[data-mode="word"] .mock-word {
-  background:#e6ecd7;
-  border-color:#8d9e76;
-  font-weight:650
-}
-.mock-mic {
-  grid-column:2;
-  grid-row:1 / 3;
-  align-self:center;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  flex-direction:column;
-  width:72px;
-  height:72px;
-  justify-self:center;
-  border-radius:50%;
-  background:var(--green);
-  color:#fff;
-  gap:4px;
-  position:relative
-}
-.mock-mic svg {
-  width:21px;
-  height:27px
-}
-.mock-mic span {
-  font-size:11px;
-  line-height:1.25;
-  text-align:center
-}
-.mock-talk {
-  grid-column:1;
-  grid-row:1
-}
-.mock-word {
-  grid-column:1;
-  grid-row:2
-}
-.mock-health {
-  grid-column:3;
-  grid-row:1
-}
-.mock-humor {
-  grid-column:3;
-  grid-row:2
-}
-.mock-keyboard {
-  grid-column:2;
-  grid-row:3;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  align-self:center;
-  min-height:22px;
-  padding:2px 3px;
-  border:1px solid #d1d7c5;
-  border-radius:6px;
-  background:#fffdf7b3;
-  text-align:center;
-  font-size:10px;
-  white-space:nowrap;
-  font-weight:550;
-  color:#5d6a4b;
-  margin:0
-}
-.device-stage[data-highlight="mic"] .mock-mic {
-  box-shadow:0 0 0 5px #8ba86e40;
-  animation:mic-glow 3s ease-in-out infinite
-}
-.device-stage[data-highlight="response"] .mock-response {
-  --bubble-border:#9fa97c;
-  background:#f1eddaed
-}
-.device-stage[data-highlight="presets"] .mock-preset {
-  border-color:#919c6e;
-  background:#edf0df
-}
-.phone-home {
-  position:absolute;
-  bottom:8px;
-  left:calc(50% - 38px);
-  width:76px;
-  height:4px;
-  background:#5a6850;
-  border-radius:5px
-}
-.scene-dots {
-  display:flex;
-  justify-content:center;
-  gap:8px;
-  margin-top:12px
-}
+.scene-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 10px; }
 .scene-dots button {
-  background:transparent;
-  color:#737e65;
-  width:44px;
-  height:44px;
-  border-radius:50%;
-  font-size:13px
+  min-height: 44px; padding: 5px 11px; border-radius: 24px; color: #46563d;
+  background: transparent; font: inherit; font-size: .94rem; white-space: nowrap;
 }
-.scene-dots button[aria-pressed="true"] {
-  color:#fff;
-  background:var(--green)
-}
-
-@keyframes mic-glow { 0%, 100% { box-shadow: 0 0 0 4px #8ba86e40; } 50% { box-shadow: 0 0 0 9px #8ba86e18; } }
-
-/* 휴대폰 모형은 화면 높이에 맞춰 줄이고, 설명은 읽기 쉬운 크기로 유지합니다. */
-@media (min-width: 800px) and (max-height: 850px) {
-  .device-stage { height: 540px; --phone-scale: .8; }
-}
-@media (min-width: 800px) and (max-height: 700px) {
-  .device-stage { height: 430px; --phone-scale: .63; }
-}
+.scene-dots button[aria-pressed="true"] { color: white; background: var(--green); }
+.story-copy > p { max-width: 23em; word-break: keep-all; }
 @media (max-width: 799px) {
-  .device-column { top: 84px; z-index: 3; background: #edf0e4; padding-bottom: 10px; }
-  .device-stage { height: 410px; max-width: 440px; margin: auto; border-radius: 60px 60px 20px 20px; --phone-scale: .62; }
-  .device-caption { top: 17px; font-size: 13px; }
-  .scene-dots { margin-top: 5px; }
-}
-@media (max-width: 799px) and (max-height: 700px) {
-  .device-stage { height: 320px; --phone-scale: .46; }
-  .device-caption { top: 12px; font-size: 12px; }
+  .device-column { top: 80px; z-index: 3; background: #edf0e4; padding-bottom: 8px; }
+  .device-stage { height: clamp(205px, 47svh, 435px); max-width: 440px; margin: auto; padding: 9px; border-radius: 22px; }
+  .scene-dots { gap: 2px; margin-top: 3px; }
+  .scene-dots button { padding-inline: clamp(5px, 1.5vw, 11px); font-size: .88rem; }
 }
 
 /* 선택한 친구 앞뒤로 다섯 캐릭터가 함께 서 있는 마지막 인사. */

@@ -118,46 +118,32 @@
       <div class="wrap moments-intro reveal"><span class="eyebrow">말똑무가 함께하고 싶은 일상</span><h2 id="moments-title">그 하루에<br><span>이야기할 친구가 있다면.</span></h2></div>
       <div class="story-layout wrap">
         <div class="device-column">
-          <!-- 스크롤로 바뀌는 소개용 화면입니다. 실제 입력·음성 기능은 연결하지 않습니다. -->
-          <div class="device-stage" data-scene="voice" data-highlight="mic" data-mode="talk">
-            <span class="device-caption" id="scene-kicker">말로 건네는 첫마디</span>
-            <div class="phone" role="group" aria-label="말똑무 앱 화면 예시">
-              <div class="phone-status" aria-hidden="true"><span>9:41</span><span class="island"></span><span>▮▮▮ ▰</span></div>
-              <div class="phone-header"><strong>말똑무</strong></div>
-              <div class="phone-content">
-                <div class="mock-response">
-                  <span aria-hidden="true"><svg aria-hidden="true"><use href="#icon-sound"/></svg></span>
-                  <p id="scene-quote">“오늘 뭐 하셨슈?<br>산중엔 소문이 늦게 와유.”</p>
-                </div>
-                <div class="mock-room">
-                  <div class="mock-character" id="scene-character" role="img" aria-label="호담이가 소나무 숲에서 이야기를 듣는 모습" data-artwork="loading">
-                    <img data-companion-image="decorative" src="assets/optimized/02-hodam.webp" alt="" width="1024" height="1536" loading="lazy">
-                  </div>
-                  <div class="mock-controls" aria-label="음성 버튼과 이야기 선택의 배치 예시">
-                    <div class="mock-preset mock-talk">말동무</div>
-                    <div class="mock-preset mock-word">끝말잇기</div>
-                    <div class="mock-mic"><svg aria-hidden="true"><use href="#icon-mic"/></svg><span>눌러서<br>말하기</span></div>
-                    <div class="mock-preset mock-health">건강정보</div>
-                    <div class="mock-preset mock-humor">유머</div>
-                    <div class="mock-keyboard">⌨ 글자로 쓰기</div>
-                  </div>
-                </div>
-              </div>
-              <div class="phone-home" aria-hidden="true"></div>
-            </div>
+          <div class="device-stage" data-screen="room">
+            <a class="app-preview" id="scene-link" href="assets/optimized/app-scenes/hodam-room.webp">
+              <img id="scene-image" src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="호담이 · 큰 받아쓰기 버튼 아래에 글자로 쓰기와 이전 대화 버튼이 있는 대화방">
+              <span>화면 크게 보기 <span aria-hidden="true">↗</span></span>
+            </a>
           </div>
-          <div class="scene-dots" aria-label="앱 소개 장면 선택">
-            <button data-scene-select="0" aria-label="음성 대화 화면" aria-pressed="true">01</button>
-            <button data-scene-select="1" aria-label="친근한 캐릭터 화면" aria-pressed="false">02</button>
-            <button data-scene-select="2" aria-label="이야기 선택 화면" aria-pressed="false">03</button>
-            <button data-scene-select="3" aria-label="큰 글씨와 짧은 대답 화면" aria-pressed="false">04</button>
+          <div class="scene-dots" role="group" aria-label="앱 소개 장면 선택">
+            <button type="button" data-scene-select="0" aria-pressed="true">받아쓰기</button>
+            <button type="button" data-scene-select="1" aria-pressed="false">말동무 선택</button>
+            <button type="button" data-scene-select="2" aria-pressed="false">끝말잇기</button>
+            <button type="button" data-scene-select="3" aria-pressed="false">이전 대화</button>
           </div>
         </div>
         <div class="stories">
-          <article class="story-step" data-step="0"><div class="story-copy reveal"><span class="story-number">01 / 목소리로 이야기하고</span><h3>말 한마디로<br><em>대화를 시작하도록.</em></h3><p>작은 자판을 찾는 대신<br>편하게 말을 건네고<br>이야기를 주고받는 시간.</p><span class="story-line" aria-hidden="true"></span></div></article>
-          <article class="story-step" data-step="1"><div class="story-copy reveal"><span class="story-number">02 / 마음이 가는 친구와</span><h3>딱딱한 화면 대신<br><em>정겨운 말동무.</em></h3><p>반갑게 맞아주는 얼굴과<br>익숙하고 친근한 말투로.<br>가까운 이웃처럼 이야기해요.</p><span class="story-line" aria-hidden="true"></span></div></article>
-          <article class="story-step" data-step="2"><div class="story-copy reveal"><span class="story-number">03 / 함께 웃고 즐기며</span><h3>무슨 말을 할지 몰라도<br><em>하나만 골라보세요.</em></h3><p>소소한 수다부터 끝말잇기까지.<br>그날의 기분에 맞는 이야기를<br>쉽게 고를 수 있도록.</p><span class="story-line" aria-hidden="true"></span></div></article>
-          <article class="story-step" data-step="3"><div class="story-copy reveal"><span class="story-number">04 / 천천히 편안하게</span><h3>읽기 편한 글씨로<br><em>한눈에 쏙 들어오게.</em></h3><p>긴 설명보다 쉬운 한두 문장.<br>서두르지 않고<br>편안하게 나누는 대화.</p><span class="story-line" aria-hidden="true"></span></div></article>
+          <article class="story-step" data-screen="room" data-image-description="큰 받아쓰기 버튼 아래에 글자로 쓰기와 이전 대화 버튼이 있는 대화방">
+            <div class="story-copy reveal"><span class="story-number">01 / 받아쓰기</span><h3>말한 내용을 확인하고<br><em>내 말로 보내요.</em></h3><p>가운데 ‘받아쓰기’를 눌러 이야기하세요. 적힌 내용을 확인하고 ‘보내기’를 눌러요. 자판이 편하면 ‘글자로 쓰기’를 이용할 수 있어요.</p><span class="story-line" aria-hidden="true"></span></div>
+          </article>
+          <article class="story-step" data-screen="friends" data-image-description="다섯 친구의 이름과 현재 고른 친구의 체크 표시가 보이는 말동무 선택 화면">
+            <div class="story-copy reveal"><span class="story-number">02 / 말동무 선택</span><h3>오늘 이야기할<br><em>친구를 골라요.</em></h3><p>대화방 오른쪽 위의 친구 이름을 누르면 다섯 말동무가 보여요. 만나고 싶은 이름을 누르면 그 친구의 대화방이 열려요.</p><span class="story-line" aria-hidden="true"></span></div>
+          </article>
+          <article class="story-step" data-screen="word" data-image-description="말동무가 자두로 답하고 힌트 보기 버튼이 나타난 끝말잇기 화면">
+            <div class="story-copy reveal"><span class="story-number">03 / 끝말잇기</span><h3>사과, 과자, 자두…<br><em>한 단어씩 이어요.</em></h3><p>‘끝말잇기’를 누르면 말동무가 먼저 단어를 건네요. ‘사과’에 ‘과자’로 답하면 ‘자두’로 이어져요. 막힐 땐 ‘힌트 보기’를 눌러 보세요.</p><span class="story-line" aria-hidden="true"></span></div>
+          </article>
+          <article class="story-step" data-screen="history" data-image-description="끝말잇기에서 내가 보낸 과자와 말동무의 답 자두가 함께 표시된 이전 대화 화면">
+            <div class="story-copy reveal"><span class="story-number">04 / 이전 대화</span><h3>방금 나눈 이야기를<br><em>다시 읽어요.</em></h3><p>오른쪽 아래 ‘이전 대화’를 누르면 지금 주제에서 나눈 이야기가 열려요. 내가 보낸 ‘과자’와 말동무가 답한 ‘자두’를 함께 볼 수 있어요.</p><span class="story-line" aria-hidden="true"></span></div>
+          </article>
         </div>
       </div>
     </section>
