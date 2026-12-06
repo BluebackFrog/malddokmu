@@ -7,6 +7,7 @@ const { outputText } = ts.transpileModule(readFileSync(require.resolve('../src/C
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
 });
 const deps = {
+  './KoreanText': { KoreanText: 'Text' },
   'react/jsx-runtime': require('react/jsx-runtime'),
   'react-native': { FlatList: 'FlatList', Text: 'Text', StyleSheet: { create: value => value } },
   './companionProfiles': { companionProfiles: { hodam: { name: '호담이' } } },

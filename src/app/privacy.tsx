@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import type { GenerateMetadataFunction } from 'expo-router/server';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KoreanText as Text } from '../KoreanText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DataUseNotice } from '../DataUseNotice';
 import { colors } from '../styles';

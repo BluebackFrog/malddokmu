@@ -26,7 +26,7 @@ export const companionProfiles = {
     reply: '산책 다녀오셨구먼요.\n오늘 바깥바람은 어땠어요잉?',
   },
   deoksu: {
-    name: '덕수 할아버지', home: '한옥 마루', description: '옛이야기를 좋아하는 이야기꾼',
+    name: '덕수 할아버지', home: '한옥 마루', description: '일상을 함께 나누는 이웃',
     hello: '어서 오이소. 오늘 하루는 어땠습니꺼?',
     opener: '그 얘기 참 좋네예.\n조금 더 들려줘요.',
     reply: '한 바퀴 걷고 오셨네예.\n오늘은 어디까지 가셨습니꺼?',

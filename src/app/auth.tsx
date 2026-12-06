@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { KoreanText as Text } from '../KoreanText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { finishBrowserLogin, RetryableAuthError } from '../auth/client';
 import { colors } from '../styles';

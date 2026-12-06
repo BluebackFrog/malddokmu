@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { KoreanText as Text } from './KoreanText';
 import { colors } from './styles';
 
 export function ReplyPending({ name }: { name: string }) {

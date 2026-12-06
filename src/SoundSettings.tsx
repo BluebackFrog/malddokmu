@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { KoreanText as Text } from './KoreanText';
 import { Icon } from './Icons';
 import { colors } from './styles';
 import type { useVoiceSettings } from './useVoiceSettings';
