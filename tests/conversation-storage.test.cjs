@@ -27,7 +27,7 @@ function open(rows) {
   const storage = { removeItem: async key => { rows.delete(key); }, getItem: async key => rows.get(key) ?? null, setItem: async (key, value) => { rows.set(key, value); } };
   return moduleFrom('../src/conversationStorage.ts', {
     '@react-native-async-storage/async-storage': { __esModule: true, default: storage },
-    './companionProfiles': profiles, './healthEducation': health,
+    './replyText': moduleFrom('../src/replyText.ts'), './companionProfiles': profiles, './healthEducation': health,
   });
 }
 
@@ -52,7 +52,7 @@ test('선택한 친구와 실제 문답만 복원하고, 새 앱에서 시작한
   const fact = health.healthFact('손은 언제 씻으면 좋아요?', '');
   const chats = { 'deoksu/건강정보': {
     turn: { topic: '건강정보', text: '진행 중이던 화면' }, source: 'device',
-    exchanges: [{ sent: '손을 언제 씻어요?', reply: fact.text, useAsContext: false },
+    exchanges: [{ sent: '손을 언제 씻어요?', reply: fact.text.replace('. ', '.\n'), useAsContext: false },
       { sent: '물을 왜 마시죠?', reply: '답변', useAsContext: false, healthSource: 'water' },
       { sent: '그다음에는요?', reply: fact.text + '!', useAsContext: false }],
   } };
@@ -64,6 +64,7 @@ test('선택한 친구와 실제 문답만 복원하고, 새 앱에서 시작한
   const entries = migrated.chats['deoksu/건강정보'];
   assert.equal(entries.length, 3);
   assert.equal(entries[0].healthSource, fact.healthSource);
+  assert.equal(entries[0].reply, fact.text);
   assert.equal(entries[1].healthSource, 'water');
   assert.equal(entries[2].healthSource, undefined);
   await storage.savePreferredFriend('boksil');
@@ -71,6 +72,16 @@ test('선택한 친구와 실제 문답만 복원하고, 새 앱에서 시작한
   assert.equal(reopened.friend, 'boksil');
   assert.equal(reopened.chats['deoksu/건강정보'][0].id, entries[0].id);
   assert.equal(rows.get(legacyKey), legacy);
+});
+
+test('예전 대화의 캐릭터 답변만 한 문단으로 읽고 사용자가 친 엔터는 보존한다', async () => {
+  const sent = '안녕하세요.\n또 만났네요.';
+  const saved = { id: 'old', sent, reply: '반가워유.\r\n\n 오늘은\u2028어떠슈?' };
+  const rows = new Map([[archiveKey, JSON.stringify({ friend: 'hodam', chats: { 'hodam/말동무': [saved] } })]]);
+  const archive = await open(rows).loadConversation();
+  const [entry] = archive.chats['hodam/말동무'];
+  assert.equal(entry.reply, '반가워유. 오늘은 어떠슈?');
+  assert.equal(entry.sent, sent);
 });
 
 test('동시 저장, 같은 기록 갱신, 친구 변경은 순서대로 적용하고 친구·주제마다 최근 30개만 보존한다', async () => {

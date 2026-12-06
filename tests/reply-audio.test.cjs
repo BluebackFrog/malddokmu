@@ -13,7 +13,7 @@ function load(file, modules, globals = {}) {
   return exports;
 }
 
-const reply = { id: 'test', friend: 'dodam', text: '반가워유.', deviceOnly: false };
+const reply = { id: 'test', friend: 'dodam', text: '반가워유.', deviceOnly: false, guest: false, voiceTicket: 'accepted-reply' };
 function playback(fetch, os = 'ios') {
   const player = { addListener: (_, fn) => { player.event = fn; }, play: test.mock.fn(), pause: test.mock.fn(), release: test.mock.fn() };
   const clear = test.mock.fn();
@@ -22,7 +22,8 @@ function playback(fetch, os = 'ios') {
     'expo-audio': { setAudioModeAsync: async () => {}, createAudioPlayer: () => player },
     'expo-file-system': { Paths: { cache: '/' }, File: class { uri = 'file://test.mp3'; write = async () => {}; delete = clear; } },
     'expo-speech': speech, 'react-native': { Platform: { OS: os } },
-    './auth/state': { sessionHeaders: () => ({ Authorization: 'Bearer test' }) },
+    './chat': { conversationHeaders: guest => guest ? { 'X-Malddokmu-Guest': '1' } : { Authorization: 'Bearer test' } },
+    './auth/state': {},
   }, { fetch });
   return { player, clear, speech, playReply };
 }
@@ -39,6 +40,23 @@ test('음성 준비 중 취소하면 늦은 응답이 와도 재생하지 않는
   finish(new Response('audio'));
   await reading;
   assert.equal(player.play.mock.callCount(), 0);
+});
+
+test('손님과 회원 모두 답변에 발급된 음성 이용 정보로 캐릭터 음성을 요청한다', async () => {
+  for (const guest of [true, false]) {
+    const controller = new AbortController();
+    const { playReply, player } = playback(async (url, init) => {
+      assert.equal(url, '/api/tts');
+      assert.equal(init.headers.Authorization, guest ? undefined : 'Bearer test');
+      assert.equal(init.headers['X-Malddokmu-Guest'], guest ? '1' : undefined);
+      assert.deepEqual(JSON.parse(init.body), { friend: reply.friend, text: reply.text, voiceTicket: reply.voiceTicket });
+      return new Response('audio');
+    });
+    const reading = playReply({ ...reply, guest }, controller.signal, assert.fail);
+    await nextTick();
+    player.event({ didJustFinish: true });
+    await reading;
+  }
 });
 
 test('음성 연결 또는 다운로드가 중간에 끊기면 한국어로 안내하고 플레이어를 만들지 않는다', async () => {
@@ -114,24 +132,29 @@ test('Android 엔진의 음성 목록 조회 실패와 한국어 음성 미설�
 
 test('인증·취소·캐릭터 검사를 통과한 음성 요청만 전송하며 연결 중단을 타입캐스트에도 전달한다', async () => {
   const sheets = load('../src/server/sheets.ts', {});
-  const auth = { authorizeProviderRequest: async (_request, prepare) => (await prepare()).value };
+  const owner = { guestHash: 'test-guest' };
+  const trial = { trialOwner: async () => owner, authorizeVoice: test.mock.fn(async () => {}) };
   const fetch = test.mock.fn(async () => new Response('audio'));
   const { POST } = load('../src/app/api/tts+api.ts', {
-    '../../server/auth': auth, '../../server/sheets': sheets,
+    '../../server/trial': trial, '../../server/sheets': sheets,
   }, { fetch, process: { env: { TYPECAST_API_KEY: 'test' } } });
   const request = (friend, signal) => new Request('http://localhost/api/tts', { method: 'POST',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ friend, text: '반가워유.' }), signal });
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ friend, text: '반가워유.', voiceTicket: 'accepted-reply' }), signal });
   assert.equal((await POST(request('__proto__'))).status, 400);
   await POST(request('hodam', AbortSignal.abort()));
   assert.equal(fetch.mock.callCount(), 0);
   const controller = new AbortController();
   const response = await POST(request('hodam', controller.signal));
   assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(trial.authorizeVoice.mock.callCount(), 1);
+  assert.deepEqual([...trial.authorizeVoice.mock.calls[0].arguments], [owner, 'hodam', '반가워유.', 'accepted-reply']);
   const [, options] = fetch.mock.calls[0].arguments;
   assert.equal(JSON.parse(options.body).voice_id, 'tc_68662745779b66ba84fc4d84');
   controller.abort();
   assert.equal(options.signal.aborted, true);
-  auth.authorizeProviderRequest = async () => { throw new sheets.ApiError(401, '로그인 필요'); };
+  trial.authorizeVoice.mock.mockImplementation(async () => { throw new sheets.ApiError(409, '이미 읽은 답변'); });
+  assert.equal((await POST(request('hodam'))).status, 409);
+  trial.trialOwner = async () => { throw new sheets.ApiError(401, '로그인 필요'); };
   assert.equal((await POST(request('hodam'))).status, 401);
   assert.equal(fetch.mock.callCount(), 1);
 });

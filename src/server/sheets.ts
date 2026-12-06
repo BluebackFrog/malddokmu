@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public readonly code?: 'daily_limit') { super(message); }
+  constructor(public status: number, message: string, public readonly code?: 'daily_limit' | 'login_required' | 'payment_required' | 'member_session') { super(message); }
 }
 
 export function apiError(error: unknown): Response {
@@ -41,11 +41,15 @@ export async function sheets<T>(action: string, data: Record<string, unknown> = 
   const result = await response.json();
   if (result.ok !== true) {
     const status = [401, 409, 429].includes(result.status) ? result.status : 502;
-    if (status === 429 && action === 'usage.reserve') {
-      const message = data.service === 'chat'
-        ? '오늘의 AI 대화 횟수를 모두 사용했어요. 기기 답변은 계속 이용할 수 있어요.'
-        : '오늘의 캐릭터 음성 횟수를 모두 사용했어요. 답변은 글로 확인해 주세요.';
+    if (status === 429 && (action === 'usage.reserve' || result.code === 'daily_limit')) {
+      const message = (data.service === 'chat' || action === 'trial.reserve')
+        ? '지금은 AI 대화를 이용하기 어려워요. 내일 다시 찾아와 주세요.'
+        : '지금은 캐릭터 음성을 이용하기 어려워요. 답변은 글로 확인해 주세요.';
       throw new ApiError(429, message, 'daily_limit');
+    }
+    if (status === 429 && action === 'trial.reserve') {
+      if (data.guestHash) throw new ApiError(429, '카카오로 로그인하고 이야기를 이어가세요.', 'login_required');
+      throw new ApiError(429, '계속 이야기하려면 이용권이 필요해요.', 'payment_required');
     }
     const message = status === 401 ? '로그인이 만료됐어요. 다시 로그인해 주세요.'
       : status === 409 ? '처리 중인 요청이 있어요. 다시 시도해 주세요.' : '회원 정보를 처리하지 못했어요.';

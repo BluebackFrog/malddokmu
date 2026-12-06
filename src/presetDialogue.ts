@@ -5,7 +5,7 @@ export const presetDialogue = {
   boksil: {
     askClinician: '의료진에게 증상을 말씀해 주세요.',
     wordStart: '끝말잇기 해볼까요?',
-    healthStart: '손 씻기나 수면 습관처럼\n생활 속 건강에 관해 궁금한 점이 있으세요?',
+    healthStart: '손 씻기나 수면 습관처럼 생활 속 건강에 관해 궁금한 점이 있으세요?',
     inviteGuess: '한번 맞혀 보세요!',
     pass: '이어 주세요.',
     twoLetters: '두 글자 이상 써 주세요.',
@@ -18,7 +18,7 @@ export const presetDialogue = {
     endRiddle: '다시 듣고 싶으면 ‘하나 더’라고 해 주세요.',
     unknownHealth: '제가 가진 건강 자료로는 그 내용을 확인하기 어려워요.',
     thanks: '저도 고마워요. 함께 이야기해서 좋았어요.',
-    bye: '함께 이야기해서 반가웠어요.\n다음에 또 만나요.',
+    bye: '함께 이야기해서 반가웠어요. 다음에 또 만나요.',
   },
   hodam: {
     askClinician: '의료진에게 증상을 말씀해 주셔유.',
@@ -98,7 +98,7 @@ export const jokes = [
   {
     answer: '킹콩',
     lines: {
-      boksil: { question: '왕이 넘어지면 뭐라고 할까요?', hint: '‘왕’을 영어로 뭐라고 하는지 떠올려 보세요.', reason: '왕을 영어로 킹이라 하죠.\n킹이 넘어지면서 ‘콩’ 한 거예요!' },
+      boksil: { question: '왕이 넘어지면 뭐라고 할까요?', hint: '‘왕’을 영어로 뭐라고 하는지 떠올려 보세요.', reason: '왕을 영어로 킹이라 하죠. 킹이 넘어지면서 ‘콩’ 한 거예요!' },
       hodam: { question: '왕이 넘어지면 뭐라고 할까유?', hint: '‘왕’을 영어로 뭐라고 했더라유?', reason: '왕은 영어로 킹이쥬. 그 킹이 ‘콩’ 하고 넘어졌어유!' },
       dodam: { question: '왕이 넘어지면 무슨 소리가 날까유?', hint: '왕을 영어로 한번 불러 봐유.', reason: '영어로 킹인 왕이 ‘콩’ 넘어졌대유!' },
       boksoon: { question: '왕이 넘어지면 뭐라고 할까요잉?', hint: '왕을 영어로 뭐라고 하는지 떠올려 보세요잉.', reason: '왕이 영어로 킹이잖아요. 그 킹이 ‘콩’ 하고 넘어졌구먼요!' },
@@ -108,7 +108,7 @@ export const jokes = [
   {
     answer: '헐레벌떡',
     lines: {
-      boksil: { question: '제일 바쁜 떡은 무슨 떡일까요?', hint: '누군가 급하게 뛰어오는 모습을 나타내는 네 글자 말이에요.', reason: '급할 때 헐레벌떡 뛰잖아요.\n이름 끝에 ‘떡’이 숨어 있어요!' },
+      boksil: { question: '제일 바쁜 떡은 무슨 떡일까요?', hint: '누군가 급하게 뛰어오는 모습을 나타내는 네 글자 말이에요.', reason: '급할 때 헐레벌떡 뛰잖아요. 이름 끝에 ‘떡’이 숨어 있어요!' },
       hodam: { question: '제일 바쁜 떡은 무슨 떡일까유?', hint: '급하게 뛰어오는 모습이에유. 네 글자예유.', reason: '급하면 헐레벌떡 뛰쥬. 끝에 ‘떡’이 숨어 있어유!' },
       dodam: { question: '어떤 떡이 제일 바쁠까유?', hint: '네 글자예유. 급하게 뛰어올 때 쓰는 말이에유.', reason: '헐레벌떡 뛰어오면 말끝에 ‘떡’이 따라와유!' },
       boksoon: { question: '어떤 떡이 제일 바쁠까요잉?', hint: '급하게 뛰어오는 모습을 네 글자로 떠올려 보세요잉.', reason: '급하면 헐레벌떡 뛰잖아요. 끝에 ‘떡’이 붙었구먼요!' },

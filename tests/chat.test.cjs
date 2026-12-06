@@ -14,11 +14,11 @@ require.extensions['.ts'] = (module, file) => {
 
 const { POST } = require('../src/app/api/chat+api.ts');
 const { requestReply } = require('../src/chat.ts');
-const auth = require('../src/server/auth.ts');
+const trial = require('../src/server/trial.ts');
 const { setSession } = require('../src/auth/state.ts');
 beforeEach(t => {
   const user = { id: 'test-member', provider: 'kakao', name: '가상 사용자' };
-  t.mock.method(auth, 'authorizeProviderRequest', async (_request, prepare) => (await prepare()).value);
+  t.mock.method(trial, 'completeTurn', async (_request, prepare) => (await prepare()).answer());
   setSession({ user, token: 'a'.repeat(64), expiresAt: Date.now() + 60000 });
 });
 const originalFetch = global.fetch;
@@ -65,6 +65,7 @@ for (const topic of ['말동무', '유머']) {
     assert.equal(result.calls[0].tools, undefined);
     assert.equal(result.calls[0].model, 'gpt-6-luna');
     assert.match(result.calls[0].instructions, /60자/);
+    assert.match(result.calls[0].instructions, /한 문단/);
     assert.match(result.calls[0].instructions, /호담이/);
     assert.match(result.calls[0].instructions, /어떠슈/);
     assert.match(result.calls[0].instructions, topic === '유머' ? /직전 수수께끼/ : /마무리/);
@@ -141,24 +142,26 @@ test('API 키 없음, 사용량 초과와 빈 답변을 명시적으로 전달',
   assert.equal((await run('말동무', [user('안녕')], [[message('')]])).status, 502);
 });
 
-test('앱 요청 함수가 서버의 본문과 링크를 함께 전달', async () => {
-  const answer = { reply: '확인했어요.', sources: [{ url, title: '질병관리청' }] };
+const memberTurn = () => ({ guest: false, turnId: '488cd102-15ec-418d-a512-b75ed46ed024', signal: new AbortController().signal });
+
+test('앱 요청 함수가 서버의 본문과 링크, 체험 상태와 음성 이용 정보를 함께 전달', async () => {
+  const answer = { reply: '확인했어요.', sources: [{ url, title: '질병관리청' }], voiceTicket: 'test', exhausted: true };
   global.fetch = async () => Response.json(answer);
-  assert.deepEqual(await requestReply({}, new AbortController().signal), answer);
+  assert.deepEqual(await requestReply({}, memberTurn()), answer);
 });
 
-test('회원의 하루 한도를 공급자의 일시적인 요청 제한과 구분한다', async () => {
-  for (const [status, code, expected] of [[429, 'daily_limit', 'daily_limit'], [429], [503, 'daily_limit'], [429, 'temporary']]) {
+test('손님과 회원의 체험 종료를 공급자의 일시적인 요청 제한과 구분한다', async () => {
+  for (const [status, code, expected] of [[429, 'login_required', 'login_required'], [429, 'payment_required', 'payment_required'], [429, 'daily_limit', 'daily_limit'], [429], [503, 'login_required'], [429, 'temporary']]) {
     global.fetch = async () => Response.json({ error: '이용 안내', code }, { status });
-    await assert.rejects(requestReply({}, new AbortController().signal), error => error.message === '이용 안내' && error.code === expected);
+    await assert.rejects(requestReply({}, memberTurn()), error => error.message === '이용 안내' && error.code === expected);
   }
 });
 
 test('불완전한 출처가 온 건강 답변은 화면이나 기록에 넘기기 전에 재시도를 안내한다', async () => {
   for (const sources of [{ url }, [null], [{ title: {}, url }], [{ title: '출처', url: 'https://' }],
     [{ title: '출처', url: 'https://name:password@example.test' }], [{ title: '출처', url: 'tel:1234' }]]) {
-    global.fetch = async () => Response.json({ reply: '아래 출처를 확인해 주세요.', sources });
-    await assert.rejects(requestReply({}, new AbortController().signal), /출처/);
+    global.fetch = async () => Response.json({ reply: '아래 출처를 확인해 주세요.', sources, voiceTicket: 'test', exhausted: false });
+    await assert.rejects(requestReply({}, memberTurn()), /출처/);
   }
 });
 
@@ -193,8 +196,9 @@ test('긴 건강 답변은 재검색 없이 한 번만 줄이고 같은 출처�
 });
 
 test('말풍선과 읽어주기에 강조 기호가 남지 않고, 형식만 길 때는 모델을 다시 부르지 않음', async () => {
-  const sentence = '밤'.repeat(58);
-  const normal = await run('말동무', [user('밤 이야기를 해 줘')], [[message('**' + sentence + '**')]]);
+  const sentence = '밤'.repeat(55) + ' 두 밤';
+  const modelText = '**' + '밤'.repeat(55) + ' \r\n\n 두\u2028밤**';
+  const normal = await run('말동무', [user('밤 이야기를 해 줘')], [[message(modelText)]]);
   assert.equal(normal.body.reply, sentence);
   assert.equal(normal.calls.length, 1);
   const health = await run('건강정보', [user('건강정보')], [
@@ -224,7 +228,7 @@ test('건강 질문 분류 응답을 해석하지 못했을 때 다시 말해 �
 
 test('HTML로 돌아온 일시적인 서비스 오류도 사용자에게 재시도 동작을 안내', async () => {
   global.fetch = async () => new Response('<html>Gateway Timeout</html>', { status: 504 });
-  await assert.rejects(requestReply({}, new AbortController().signal), {
+  await assert.rejects(requestReply({}, memberTurn()), {
     name: 'Error', message: /답변이 늦어지고 있어요/,
   });
 });

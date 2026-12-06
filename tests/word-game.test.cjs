@@ -183,7 +183,7 @@ test('a requested hint gives a clue and keeps the word or riddle available to so
   assert.equal(canRequestHint(start), true);
   const clue = answer('deoksu', start, '힌트 좀 주세요.');
   assert.equal(canRequestHint(clue), false);
-  assert.match(clue.text, /2글자.*\n.*ㄱ · ㅈ/);
+  assert.match(clue.text, /2글자.* 초성은 ㄱ · ㅈ/);
   assert.doesNotMatch(clue.text, /과자/);
   assert.equal(clue.usedWords, start.usedWords);
   assert.match(answer('deoksu', clue, '과자').text, /자두/);

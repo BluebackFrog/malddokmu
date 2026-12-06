@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ChatSource } from './chat';
 import { companionProfiles, defaultFriend } from './companionProfiles';
 import type { FriendId, Topic } from './conversation';
+import { replyParagraph } from './replyText';
 import { historicalHealthSource, healthSources, type HealthSource } from './healthEducation';
 
 const archiveKey = 'malddokmu.conversations.v2';
@@ -63,7 +64,7 @@ function decodeArchive(raw: string, legacy: boolean): ConversationArchive {
     if (!isFriend(friend) || !isTopic(topic) || key !== `${friend}/${topic}`) return invalidArchive();
     if (!legacy) {
       if (!Array.isArray(chat) || !chat.every(validExchange)) return invalidArchive();
-      chats[key] = chat.slice(-historyLimit);
+      chats[key] = chat.slice(-historyLimit).map(item => ({ ...item, reply: replyParagraph(item.reply) }));
       continue;
     }
     // 이전 판의 진행 상태와 연습 예시는 복원하지 않고, 실제로 주고받은 문답만 가져온다.
@@ -72,7 +73,8 @@ function decodeArchive(raw: string, legacy: boolean): ConversationArchive {
       if (!isRecord(item)) return invalidArchive();
       const exchange = { ...item, id: `v1/${key}/${index}` };
       if (!validExchange(exchange)) return invalidArchive();
-      const { id, sent, reply, sources } = exchange;
+      const { id, sent, sources } = exchange;
+      const reply = replyParagraph(exchange.reply);
       const healthSource = topic === '건강정보' ? historicalHealthSource(reply, exchange.healthSource) : undefined;
       return { id, sent, reply, sources, healthSource };
     }).slice(-historyLimit);

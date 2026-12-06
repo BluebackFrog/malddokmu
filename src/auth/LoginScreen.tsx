@@ -49,6 +49,11 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
               <Text style={styles.kakaoText}>로그인</Text>
             </View>
           </Pressable>
+          <Link href="/guest" asChild>
+            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.button, styles.guest, pressed && styles.pressed]}>
+              <Text style={styles.status}>로그인 없이 무료로 대화하기</Text>
+            </Pressable>
+          </Link>
           {!appleEnabled && <Pressable disabled accessibilityRole="button" accessibilityState={{ disabled: true }}
             accessibilityLabel={appleLoginPendingLabel} style={[styles.button, styles.unavailable]}>
             <Text style={styles.unavailableLabel}>{appleLoginPendingLabel}</Text>
@@ -72,7 +77,6 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
             style={styles.error}>{error || notice}</Text>}
           {!!notice && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.status}>연결 다시 확인</Text></Pressable>}
           <Text style={styles.help}>처음 오셨다면 로그인 후 가입이 완료돼요.</Text>
-          {Platform.OS === 'web' && <Link href="/guest" style={styles.dataLink}>손님으로 대화하기</Link>}
           <Link href="/privacy" style={styles.dataLink}>개인정보 이용 안내</Link>
         </View>
       </ScrollView>
@@ -91,6 +95,7 @@ const styles = StyleSheet.create({
   greeting: { color: colors.green, fontSize: 22, textAlign: 'center', marginTop: 8 },
   buttons: { width: '100%', maxWidth: 380, gap: 14 },
   button: { minHeight: 56, padding: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  guest: { borderWidth: 1, borderColor: colors.green },
   kakao: { backgroundColor: '#FEE500', flexDirection: 'row', gap: 10 },
   kakaoLabel: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 5 },
   kakaoText: { color: '#191919', fontWeight: '600', fontSize: 21, textAlign: 'center' },

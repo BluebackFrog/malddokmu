@@ -1,5 +1,5 @@
 import type { FriendId } from '../../conversation';
-import { authorizeProviderRequest } from '../../server/auth';
+import { authorizeVoice, trialOwner } from '../../server/trial';
 import { ApiError, apiError, readJson } from '../../server/sheets';
 
 const voices: Record<FriendId, string> = {
@@ -12,16 +12,17 @@ const voices: Record<FriendId, string> = {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const { voiceId, text, key } = await authorizeProviderRequest(request, async () => {
-      const { friend, text } = await readJson(request);
-      if (typeof friend !== 'string' || !Object.hasOwn(voices, friend) ||
-          typeof text !== 'string' || !text.trim() || text.length > 1400) {
-        throw new ApiError(400, '말동무와 읽을 답변을 확인해 주세요.');
-      }
-      const key = process.env.TYPECAST_API_KEY?.trim();
-      if (!key) throw new ApiError(503, '캐릭터 음성 연결을 준비하고 있어요.');
-      return { value: { voiceId: voices[friend as FriendId], text, key }, service: 'tts' };
-    });
+    const owner = await trialOwner(request);
+    const { friend, text, voiceTicket } = await readJson(request);
+    if (typeof friend !== 'string' || !Object.hasOwn(voices, friend) ||
+        typeof text !== 'string' || !text.trim() || text.length > 1400) {
+      throw new ApiError(400, '말동무와 읽을 답변을 확인해 주세요.');
+    }
+    const key = process.env.TYPECAST_API_KEY?.trim();
+    if (!key) throw new ApiError(503, '캐릭터 음성 연결을 준비하고 있어요.');
+    request.signal.throwIfAborted();
+    const voiceId = voices[friend as FriendId];
+    await authorizeVoice(owner, friend as FriendId, text, voiceTicket);
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
     signal.throwIfAborted();
     const response = await fetch('https://api.typecast.ai/v1/text-to-speech/stream', {

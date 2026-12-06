@@ -15,7 +15,7 @@ export const healthSources = {
 export type HealthSource = keyof typeof healthSources;
 type HealthFact = { text: Record<FriendId, string>; suggestion: string; healthSource: HealthSource };
 
-export const medicationAnswer = '약을 얼마나, 어떻게 드실지는\n담당 의사나 약사에게 확인해 주세요.';
+export const medicationAnswer = '약을 얼마나, 어떻게 드실지는 담당 의사나 약사에게 확인해 주세요.';
 
 // 사실·수치·출처는 공유하고 마지막 어미만 캐릭터의 대사로 들려준다.
 const endings = {
@@ -33,7 +33,7 @@ function healthLine(start: string, end: Record<FriendId, string>): Record<Friend
 }
 
 const sleepHabits: HealthFact = {
-  healthSource: 'sleep', text: healthLine('매일 비슷한 시각에 잠자리에 들고 일어나 보세요.\n오후나 저녁에는 카페인을 피하는 것도 ', endings.helps), suggestion: handwashingQuestion,
+  healthSource: 'sleep', text: healthLine('매일 비슷한 시각에 잠자리에 들고 일어나 보세요. 오후나 저녁에는 카페인을 피하는 것도 ', endings.helps), suggestion: handwashingQuestion,
 };
 
 const coffeeTiming: HealthFact = {
@@ -42,15 +42,15 @@ const coffeeTiming: HealthFact = {
 
 const handwashing = {
   meals: { healthSource: 'hands', text: healthLine('네. 음식을 먹기 전과 먹은 뒤 모두 손을 씻는 게 ', endings.good), suggestion: '손을 어떻게 씻으면 좋을까요?' },
-  timing: { healthSource: 'hands', text: healthLine('음식을 준비하거나 먹기 전, 화장실에 다녀온 뒤에는 손을 씻으세요.\n코를 풀거나 기침한 뒤에도 씻는 게 ', endings.good), suggestion: sleepQuestion },
-  steps: { healthSource: 'hands', text: healthLine('손을 물에 적시고 비누 거품을 내세요.\n손등, 손가락 사이, 손톱 밑까지 20초 이상 문지른 뒤 헹구고 ', endings.dry), suggestion: handwashingQuestion },
-  reason: { healthSource: 'soap', text: healthLine('비누는 손에 붙은 기름때와 세균을 떼어 내요.\n흐르는 물로 헹구면 함께 ', endings.rinse), suggestion: '손을 어떻게 씻으면 좋을까요?' },
-  duration: { healthSource: 'hands', text: healthLine('비누 거품을 낸 손을 20초 이상 문지르세요.\n손등과 손가락 사이, 손톱 밑도 함께 문지르면 ', endings.good), suggestion: handwashingQuestion },
+  timing: { healthSource: 'hands', text: healthLine('음식을 준비하거나 먹기 전, 화장실에 다녀온 뒤에는 손을 씻으세요. 코를 풀거나 기침한 뒤에도 씻는 게 ', endings.good), suggestion: sleepQuestion },
+  steps: { healthSource: 'hands', text: healthLine('손을 물에 적시고 비누 거품을 내세요. 손등, 손가락 사이, 손톱 밑까지 20초 이상 문지른 뒤 헹구고 ', endings.dry), suggestion: handwashingQuestion },
+  reason: { healthSource: 'soap', text: healthLine('비누는 손에 붙은 기름때와 세균을 떼어 내요. 흐르는 물로 헹구면 함께 ', endings.rinse), suggestion: '손을 어떻게 씻으면 좋을까요?' },
+  duration: { healthSource: 'hands', text: healthLine('비누 거품을 낸 손을 20초 이상 문지르세요. 손등과 손가락 사이, 손톱 밑도 함께 문지르면 ', endings.good), suggestion: handwashingQuestion },
 } satisfies Record<string, HealthFact>;
 
-const waterFact: HealthFact = { healthSource: 'water', text: healthLine('물은 우리 몸이 체온을 조절하고 노폐물을 내보내는 데 쓰여요.\n물을 충분히 마시면 탈수를 예방하는 데 ', endings.helps), suggestion: handwashingQuestion };
+const waterFact: HealthFact = { healthSource: 'water', text: healthLine('물은 우리 몸이 체온을 조절하고 노폐물을 내보내는 데 쓰여요. 물을 충분히 마시면 탈수를 예방하는 데 ', endings.helps), suggestion: handwashingQuestion };
 
-const activityFact: HealthFact = { healthSource: 'activity', text: healthLine('빠르게 걷기 같은 운동을 꾸준히 하면 잠을 더 잘 자는 데 도움이 돼요.\n심장을 건강하게 지키는 데도 ', endings.good), suggestion: sleepQuestion };
+const activityFact: HealthFact = { healthSource: 'activity', text: healthLine('빠르게 걷기 같은 운동을 꾸준히 하면 잠을 더 잘 자는 데 도움이 돼요. 심장을 건강하게 지키는 데도 ', endings.good), suggestion: sleepQuestion };
 
 // 출처를 따로 저장하기 전의 기록은 당시 답변 전문이 일치할 때만 연결합니다.
 const sourceByAnswer = new Map<string, HealthSource>(

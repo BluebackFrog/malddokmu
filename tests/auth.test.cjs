@@ -89,7 +89,7 @@ beforeEach(t => {
       assert.equal(body.writer, 'writer-test-only');
       assert.ok(!body.sessionHash || /^[a-f0-9]{64}$/.test(body.sessionHash));
       try { return Response.json(db.call(body)); }
-      catch (error) { return Response.json({ ok: false, status: error.status || 502 }); }
+      catch (error) { return Response.json({ ok: false, status: error.status || 502, code: error.code }); }
     }
     if (url === 'https://kauth.kakao.com/oauth/token') {
       assert.equal(options.body.get('client_id'), 'web-app-test');
@@ -231,6 +231,7 @@ for (const provider of ['kakao', 'apple']) {
     const endpoint = 'https://login.example.test/api/auth/session';
     const restored = await sessionRoute.GET(new Request(endpoint, { headers }));
     assert.deepEqual(await restored.json(), session);
+    assert.match(restored.headers.get('set-cookie'), /malddokmu_guest=.*HttpOnly/);
     const foreign = new Request(endpoint, { headers: { ...headers, Origin: 'https://other.example.test' } });
     assert.equal((await sessionRoute.GET(foreign)).status, 403);
     assert.equal((await sessionRoute.GET(request('auth/session', session.token, undefined, 'GET'))).status, 401);
@@ -246,6 +247,30 @@ for (const provider of ['kakao', 'apple']) {
     assert.equal((await sessionRoute.GET(request('auth/session', native.token, undefined, 'GET'))).status, 200);
   });
 }
+
+test('업데이트 전 로그인한 회원도 앱을 다시 열면 이 기기의 손님 체험과 한 번만 합산된다', async () => {
+  const guestRoute = require('../src/app/api/trial/guest+api.ts');
+  const localRoute = require('../src/app/api/trial/local+api.ts');
+  const member = await login();
+  const begin = request('trial/guest', null, {});
+  begin.headers.set('X-Malddokmu-Guest', 'native');
+  const { guestToken } = await (await guestRoute.POST(begin)).json();
+  const guestHeaders = { 'X-Malddokmu-Guest': 'native', 'X-Malddokmu-Guest-Token': guestToken };
+  const local = headers => localRoute.POST(new Request(process.env.AUTH_PUBLIC_URL + '/api/trial/local', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ friend: 'dodam', text: '다음 단어를 말해 봐.' }),
+  }));
+  assert.equal((await local(guestHeaders)).status, 200);
+  const memberHeaders = { Authorization: 'Bearer ' + member.token };
+  const restore = () => sessionRoute.GET(new Request(process.env.AUTH_PUBLIC_URL + '/api/auth/session', {
+    headers: { ...memberHeaders, ...guestHeaders },
+  }));
+  assert.equal((await (await restore()).json()).guestToken, guestToken);
+  assert.equal((await restore()).status, 200);
+  assert.equal((await (await local(guestHeaders)).json()).code, 'login_required');
+  for (let used = 1; used < 30; used++) assert.equal((await local(memberHeaders)).status, 200);
+  assert.equal((await (await local(memberHeaders)).json()).code, 'payment_required');
+});
 
 test('카카오 웹 인증 취소는 로그인 화면으로 복귀하고 잘못된 콜백에서는 티켓을 발급하지 않는다', async () => {
   const initial = await start('kakao', 'web');
@@ -316,7 +341,7 @@ test('하루 한도는 같은 회원의 기기가 공유하며 음성과 대화�
   assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 200, 429]);
   const chatLimit = await concurrent.find(r => r.status === 429).json();
   assert.equal(chatLimit.code, 'daily_limit');
-  assert.match(chatLimit.error, /기기 답변/);
+  assert.match(chatLimit.error, /내일/);
   assert.equal((await speak(b.token)).status, 200);
   const capped = await speak(a.token);
   assert.equal(capped.status, 429);
@@ -324,6 +349,8 @@ test('하루 한도는 같은 회원의 기기가 공유하며 음성과 대화�
   assert.deepEqual(services, { chat: 2, tts: 1 });
   kakaoSubject = 987;
   const other = await login();
+  assert.equal((await speak(other.token)).status, 409);
+  assert.equal((await chat(other.token)).status, 200);
   assert.equal((await speak(other.token)).status, 200);
   const rows = db.tables.get('회원별 이용 횟수').rows;
   assert.equal(rows.length, 3);
@@ -333,14 +360,14 @@ test('하루 한도는 같은 회원의 기기가 공유하며 음성과 대화�
   assert.equal((await sessionRoute.DELETE(request('auth/session', a.token, undefined, 'DELETE'))).status, 200);
   assert.deepEqual(rows.slice(1).map(row => row[0]), [other.user.id]);
   assert.equal((await chat(b.token)).status, 401);
-  assert.equal(services.chat, 3);
+  assert.equal(services.chat, 4);
   process.env.CHAT_DAILY_LIMIT = '잘못된 값';
   assert.equal((await chat(other.token)).status, 503);
-  assert.equal(services.chat, 3);
+  assert.equal(services.chat, 4);
   delete process.env.CHAT_DAILY_LIMIT;
   assert.equal((await chat(other.token)).status, 200);
-  assert.equal(services.chat, 4);
-  assert.deepEqual(Array.from(rows[1]).slice(2), ['0', '1']);
+  assert.equal(services.chat, 5);
+  assert.deepEqual(Array.from(rows[1]).slice(2), ['1', '1']);
 });
 
 for (const provider of ['kakao', 'apple']) {
@@ -379,4 +406,130 @@ test('계정을 바꾼 뒤 늦게 도착한 이전 계정의 오류는 새 로�
   assert.throws(() => state.sessionHeaders('member-a'));
   state.invalidateSession('Bearer ' + 'b'.repeat(64));
   assert.equal(state.getSession(), null);
+});
+
+test('손님과 회원이 같은 AI·음성을 쓰며, 로그인 후 사용분과 마지막 음성이 보존된다', async t => {
+  const guestRoute = require('../src/app/api/trial/guest+api.ts');
+  const localRoute = require('../src/app/api/trial/local+api.ts');
+  const origin = process.env.AUTH_PUBLIC_URL;
+  const guestHeaders = { 'X-Malddokmu-Guest': '1', Origin: origin };
+  const api = (path, body, headers) => new Request(origin + '/api/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+  const calls = { ai: 0, voice: 0 };
+  let failNext = true;
+  const otherFetch = global.fetch;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (String(url) === 'https://api.openai.com/v1/responses') {
+      calls.ai++;
+      if (failNext) { failNext = false; return new Response(null, { status: 502 }); }
+      return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: '반가워유.' }] }] });
+    }
+    if (String(url).startsWith('https://api.typecast.ai/')) {
+      assert.equal(JSON.parse(options.body).voice_id, 'tc_68662745779b66ba84fc4d84');
+      calls.voice++;
+      return new Response('test-mp3');
+    }
+    return otherFetch(url, options);
+  });
+  for (const key of ['OPENAI_API_KEY', 'TYPECAST_API_KEY']) {
+    const previous = process.env[key];
+    process.env[key] = 'test-value';
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+
+  const launch = () => guestRoute.POST(api('trial/guest', {}, guestHeaders));
+  const spoof = await guestRoute.POST(api('trial/guest', {}, { ...guestHeaders, Origin: 'https://other.test' }));
+  assert.equal(spoof.status, 403);
+  const startGuest = await launch();
+  assert.equal(startGuest.status, 204);
+  assert.match(startGuest.headers.get('set-cookie'), /HttpOnly/);
+  const cookie = startGuest.headers.get('set-cookie').split(';')[0];
+  const guest = { ...guestHeaders, Cookie: cookie };
+  assert.equal((await guestRoute.POST(api('trial/guest', {}, guest))).headers.has('set-cookie'), false);
+
+  const chat = headers => chatRoute.POST(api('chat', {
+    friend: 'hodam', topic: '말동무', messages: [{ role: 'user', content: '안녕' }],
+  }, headers));
+  const word = headers => localRoute.POST(api('trial/local', { friend: 'hodam', text: '이어 주셔유.' }, headers));
+  const voice = (headers, receipt, text) => speechRoute.POST(api('tts', {
+    friend: 'hodam', voiceTicket: receipt.voiceTicket, text,
+  }, headers));
+  assert.equal((await chat(guestHeaders)).status, 401);
+  assert.equal((await chat(guest)).status, 502);
+  assert.equal((await chat(guest)).status, 200);
+  for (let count = 2; count < 10; count++) assert.equal((await word(guest)).status, 200);
+  const last = await chat(guest);
+  const receipt = await last.json();
+  assert.equal(receipt.reply, '반가워유.');
+  assert.equal(receipt.exhausted, true);
+  const otherGuest = { ...guestHeaders, Cookie: (await launch()).headers.get('set-cookie').split(';')[0] };
+  assert.notEqual((await voice(otherGuest, receipt, receipt.reply)).status, 200);
+  assert.notEqual((await voice(guest, receipt, '다른 대사')).status, 200);
+  assert.equal((await voice(guest, receipt, receipt.reply)).status, 200);
+  assert.notEqual((await voice(guest, receipt, receipt.reply)).status, 200);
+  const blocked = await chat(guest);
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).code, 'login_required');
+  assert.deepEqual(calls, { ai: 3, voice: 1 });
+  assert.equal(db.tables.has('대화 기록'), false);
+
+  const initial = await start('kakao', 'web');
+  const redirect = await auth.kakaoCallback(new URLSearchParams({ state: initial.state, code: 'web-code' }));
+  const exchange = await completeRoute.POST(api('auth/complete', { verifier, ticket: new URL(redirect).searchParams.get('ticket') },
+    { Origin: origin, Cookie: cookie, 'X-Malddokmu-Browser': '1' }));
+  assert.equal(exchange.status, 200);
+  const member = { Authorization: 'Bearer ' + (await exchange.json()).token, Origin: origin,
+    Cookie: exchange.headers.get('set-cookie').split(';')[0] };
+  const signedInGuest = { ...guest, Cookie: cookie + '; ' + member.Cookie };
+  for (const response of [await guestRoute.POST(api('trial/guest', {}, signedInGuest)), await word(signedInGuest)]) {
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, 'member_session');
+  }
+  // 같은 카카오 회원이 다른 기기에서 이어 보내도 남은 체험은 공유한다.
+  const anotherDevice = { Authorization: 'Bearer ' + (await login()).token };
+  for (let count = 11; count < 30; count++) {
+    assert.equal((await word(count % 2 ? member : anotherDevice)).status, 200);
+  }
+  const memberLast = await (await chat(anotherDevice)).json();
+  assert.equal(memberLast.exhausted, true);
+  assert.equal((await voice(member, memberLast, memberLast.reply)).status, 200);
+  const pay = await word(member);
+  assert.equal(pay.status, 429);
+  assert.equal((await pay.json()).code, 'payment_required');
+  assert.equal((await word(guest)).status, 429);
+  assert.deepEqual(calls, { ai: 4, voice: 2 });
+});
+
+test('모바일 손님 자격 정보를 재사용하고 카카오 네이티브 로그인 시 같은 체험으로 연결한다', async () => {
+  const guestRoute = require('../src/app/api/trial/guest+api.ts');
+  const localRoute = require('../src/app/api/trial/local+api.ts');
+  const native = { 'X-Malddokmu-Guest': 'native' };
+  const post = (path, headers, body = {}) => new Request(process.env.AUTH_PUBLIC_URL + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+  const begin = headers => guestRoute.POST(post('/api/trial/guest', headers));
+  assert.equal((await begin({ ...native, Origin: process.env.AUTH_PUBLIC_URL })).status, 403);
+  const issued = await begin(native);
+  assert.equal(issued.headers.has('Set-Cookie'), false);
+  const { guestToken } = await issued.json();
+  assert.ok(guestToken);
+  const device = { ...native, 'X-Malddokmu-Guest-Token': guestToken };
+  assert.equal((await (await begin(device)).json()).guestToken, guestToken);
+  const play = headers => localRoute.POST(post('/api/trial/local', headers, { friend: 'dodam', text: '이어 봐유.' }));
+  assert.equal((await play({ ...native, 'X-Malddokmu-Guest-Token': 'invalid' })).status, 401);
+  assert.equal((await play({ 'X-Malddokmu-Guest': '1', Cookie: 'malddokmu_guest=' + guestToken })).status, 401);
+  for (let i = 0; i < 10; i++) assert.equal((await play(device)).status, 200);
+  assert.equal((await (await play(device)).json()).code, 'login_required');
+  const challenge = await start('kakao', 'android');
+  const response = await completeRoute.POST(post('/api/auth/complete', device, {
+    verifier, state: challenge.state, accessToken: 'test-access-token',
+  }));
+  assert.equal(response.status, 200);
+  const session = await response.json();
+  assert.equal(session.guestToken, guestToken);
+  const membership = { Authorization: 'Bearer ' + session.token };
+  for (let i = 10; i < 30; i++) assert.equal((await play(membership)).status, 200);
+  assert.equal((await (await play(membership)).json()).code, 'payment_required');
+  assert.equal((await (await play(device)).json()).code, 'login_required');
 });

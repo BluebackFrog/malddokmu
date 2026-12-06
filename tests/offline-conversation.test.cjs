@@ -188,7 +188,7 @@ test('a question about a flower quotes the relevant user statement instead of th
   const name = answer('boksil', planted, '내가 아까 말한 꽃 이름이 뭐였지?', afterQuestion);
   assert.match(name.text, /“꽃집에서 장미를 봤어요.”/);
   const first = answer('boksil', start, '처음에 내가 어떤 꽃을 심었다고 했지?', history);
-  assert.match(first.text, /남아 있는 대화.*\n“작년에는 마당에 국화를 심었어요.”/);
+  assert.match(first.text, /남아 있는 대화.* “작년에는 마당에 국화를 심었어요.”/);
 });
 
 test('unrelated words and companion replies cannot supply a missing flower name', () => {

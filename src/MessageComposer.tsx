@@ -93,7 +93,7 @@ export function MessageComposer({ guest, inputRef, draft, placeholder, error, on
           {length} / {limit}자
         </Text>}
         {scrollActions && errorMessage}
-        <Text style={styles.inputNotice}>{guest ? '손님 대화는 이 브라우저에 저장돼요.' : '보낸 말과 답변은 운영자의 비공개 기록표에 저장돼요.'}</Text>
+        <Text style={styles.inputNotice}>{guest ? 'AI 답변을 만들 때 대화가 전송돼요. 손님 대화 기록은 이 기기에만 남아요.' : '보낸 말과 답변은 운영자의 비공개 기록표에 저장돼요.'}</Text>
         {scrollActions && actions}
       </ScrollView>
       {!scrollActions && actions}

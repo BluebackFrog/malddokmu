@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@netlify/blobs": "11.1.12",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-seoul/kakao-login": "^6.0.4",
     "expo": "~58.1.1",

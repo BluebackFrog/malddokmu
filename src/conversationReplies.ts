@@ -1,10 +1,10 @@
-import { ChatServiceError, maxChatMessages, requestReply, type ChatMessage } from './chat';
+import { ChatServiceError, maxChatMessages, registerLocalReply, requestReply, type ChatMessage, type TrialReceipt, type TurnRequest } from './chat';
 import { answer, type Exchange, type FriendId, type Turn } from './conversation';
 import { getLocalModelConfig, requestLocalReply } from './localModel';
 
-type ConversationReply = Turn & { replyNotice?: string };
+type ConversationReply = Turn & { replyNotice?: string; trial?: TrialReceipt };
 
-type ReplyOptions = {
+type ReplyOptions = TurnRequest & {
   friend: FriendId;
   turn: Turn;
   opener: string;
@@ -12,13 +12,12 @@ type ReplyOptions = {
   recent: Exchange[];
   archive: readonly Exchange[];
   deviceOnly: boolean;
-  signal: AbortSignal;
 };
 
-export async function conversationReply({ friend, turn, opener, message, recent, archive, deviceOnly, signal }: ReplyOptions): Promise<ConversationReply> {
+export async function conversationReply({ friend, turn, opener, message, recent, archive, deviceOnly, guest, turnId, signal }: ReplyOptions): Promise<ConversationReply> {
   const topic = turn.topic;
   const local = getLocalModelConfig();
-  if (deviceOnly || topic === '끝말잇기' || process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || local) {
+  if (process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || local) {
     const next = answer(friend, turn, message, archive);
     if (deviceOnly || !local || process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || next.topic !== '말동무' || next.localOnly) {
       return next;
@@ -36,6 +35,13 @@ export async function conversationReply({ friend, turn, opener, message, recent,
     throw new ChatServiceError('로컬 모델의 주소와 이름을 확인해 주세요.');
   }
 
+  const request = { guest, turnId, signal };
+  if (deviceOnly || topic === '끝말잇기') {
+    const next = answer(friend, turn, message, archive);
+    const trial = await registerLocalReply(friend, next.text, request);
+    return { ...next, trial };
+  }
+
   const pairs = Math.floor((maxChatMessages - 1) / 2);
   const messages: ChatMessage[] = [];
   if (recent.length <= pairs) messages.push({ role: 'assistant', content: opener });
@@ -43,7 +49,7 @@ export async function conversationReply({ friend, turn, opener, message, recent,
     messages.push({ role: 'user', content: exchange.sent }, { role: 'assistant', content: exchange.reply });
   }
   messages.push({ role: 'user', content: message });
-  const { reply, sources } = await requestReply({ friend, topic, messages }, signal);
+  const { reply, sources, ...trial } = await requestReply({ friend, topic, messages }, request);
   const next: Turn = { topic, word: turn.word, text: reply, sent: message, sources, pose: topic === '유머' ? 'wave' : 'relax' };
-  return next;
+  return { ...next, trial };
 }

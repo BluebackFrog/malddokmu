@@ -3,10 +3,11 @@ import { File as AudioFile, Paths } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 
-import { invalidateSession, sessionHeaders } from './auth/state';
+import { invalidateSession } from './auth/state';
+import { conversationHeaders } from './chat';
 import type { FriendId } from './conversation';
 
-export type SpokenReply = { id: string; friend: FriendId; text: string; deviceOnly: boolean };
+export type SpokenReply = { id: string; friend: FriendId; text: string; deviceOnly: boolean; guest: boolean; voiceTicket?: string };
 
 async function temporaryAudio(id: string, bytes: ArrayBuffer) {
   if (Platform.OS === 'web') {
@@ -83,13 +84,13 @@ export async function playReply(reply: SpokenReply, signal: AbortSignal, onStart
   if (signal.aborted || volume === 0) return;
   if (reply.deviceOnly) return readOnDevice(reply.text, signal, onStart, volume);
 
-  const headers = sessionHeaders();
+  const headers = conversationHeaders(reply.guest);
   let response: Response;
   try {
     response = await fetch('/api/tts', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ friend: reply.friend, text: reply.text }),
+      body: JSON.stringify({ friend: reply.friend, text: reply.text, voiceTicket: reply.voiceTicket }),
       signal,
     });
   } catch {
@@ -97,7 +98,7 @@ export async function playReply(reply: SpokenReply, signal: AbortSignal, onStart
     throw new Error('캐릭터 음성에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
   }
   if (signal.aborted) return;
-  if (response.status === 401) invalidateSession(headers.Authorization);
+  if (response.status === 401 && !reply.guest) invalidateSession(headers.Authorization);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const message = typeof body?.error === 'string' && body.error.trim() ? body.error : '캐릭터 음성에 연결하지 못했어요.';

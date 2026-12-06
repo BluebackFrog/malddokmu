@@ -1,5 +1,6 @@
-import { invalidateSession, sessionHeaders } from './auth/state';
 import { countGraphemes } from 'unicode-segmenter/grapheme';
+import { clearCachedDeviceGuest, deviceGuestHeaders, prepareDeviceGuest, usesDeviceGuest } from './auth/guestDevice';
+import { invalidateSession, sessionHeaders } from './auth/state';
 import type { FriendId, Topic } from './conversation';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -22,8 +23,12 @@ export function chatTextLength(text: string): number {
   return countGraphemes(text);
 }
 
+export type TrialGate = 'login_required' | 'payment_required';
+export type TurnRequest = { turnId: string; guest: boolean; signal: AbortSignal };
+export type TrialReceipt = { voiceTicket: string; exhausted: boolean };
+
 export class ChatServiceError extends Error {
-  constructor(message: string, public readonly code?: 'daily_limit') { super(message); }
+  constructor(message: string, public readonly code?: TrialGate | 'daily_limit' | 'member_session') { super(message); }
 }
 
 function isReplySource(value: unknown): value is ChatSource {
@@ -36,15 +41,51 @@ function isReplySource(value: unknown): value is ChatSource {
   } catch { return false; }
 }
 
-export async function requestReply(chat: ChatRequest, signal: AbortSignal): Promise<ChatAnswer> {
-  const authorization = sessionHeaders();
-  const response = await fetch('/api/chat', {
+export function conversationHeaders(guest: boolean): Record<string, string> {
+  if (!guest) return sessionHeaders();
+  return usesDeviceGuest ? deviceGuestHeaders() : { 'X-Malddokmu-Guest': '1' };
+}
+
+let guestReady = false;
+let openingGuest: Promise<void> | undefined;
+
+export function prepareGuest(recheck = false): Promise<void> {
+  if (usesDeviceGuest) return prepareDeviceGuest();
+  if (openingGuest) return openingGuest;
+  if (guestReady && !recheck) return Promise.resolve();
+  guestReady = false;
+
+  const signal = AbortSignal.timeout(15000);
+  async function openGuestSession() {
+    const response = await fetch('/api/trial/guest', { method: 'POST', headers: conversationHeaders(true), signal });
+    if (response.status === 409 && (await response.json().catch(() => null))?.code === 'member_session') {
+      throw new ChatServiceError('회원 대화방으로 이동해 주세요.', 'member_session');
+    }
+    if (!response.ok) throw new ChatServiceError('손님 대화를 준비하지 못했어요. 잠시 후 다시 보내 주세요.');
+    guestReady = true;
+  }
+
+  // 처음 연 탭들이 동시에 서로 다른 손님 쿠키를 받지 않도록 순서대로 준비한다.
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  const opening = locks ? locks.request('malddokmu-guest-session', { signal }, openGuestSession) : openGuestSession();
+  openingGuest = opening.finally(() => { openingGuest = undefined; });
+  return openingGuest;
+}
+
+async function requestTurn(path: string, payload: ChatRequest | { friend: FriendId; text: string }, { guest, turnId, signal }: TurnRequest) {
+  if (guest) await prepareGuest();
+  const headers = conversationHeaders(guest);
+  const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authorization },
-    body: JSON.stringify(chat),
+    headers: { ...headers, 'Content-Type': 'application/json', 'X-Malddokmu-Turn': turnId, 'X-Malddokmu-Quota': 'after-turn' },
+    body: JSON.stringify(payload),
     signal,
   });
-  if (response.status === 401) invalidateSession(authorization.Authorization);
+  if (response.status === 401) {
+    if (!guest) invalidateSession(headers.Authorization);
+    else if (usesDeviceGuest) clearCachedDeviceGuest();
+    else guestReady = false;
+  }
   // 게이트웨이 오류는 앱 서버의 JSON 대신 HTML이나 빈 본문을 보낼 수 있다.
   let body;
   try {
@@ -53,18 +94,36 @@ export async function requestReply(chat: ChatRequest, signal: AbortSignal): Prom
     if (signal.aborted || !(error instanceof SyntaxError)) throw error;
   }
   if (!response.ok) {
+    if (guest && response.status === 409 && body?.code === 'member_session') {
+      guestReady = false;
+      throw new ChatServiceError('회원 대화방으로 이동해 주세요.', 'member_session');
+    }
     if (typeof body?.error === 'string' && body.error.trim()) {
-      const code = response.status === 429 && body.code === 'daily_limit' ? 'daily_limit' : undefined;
+      const code = response.status === 429 && (body.code === 'login_required' || body.code === 'payment_required' || body.code === 'daily_limit')
+        ? body.code : undefined;
       throw new ChatServiceError(body.error, code);
     }
     if (response.status === 504) throw new ChatServiceError('답변이 늦어지고 있어요. 잠시 후 다시 보내 주세요.');
     throw new ChatServiceError('지금은 답변을 받기 어려워요. 잠시 후 다시 보내 주세요.');
   }
-  if (typeof body?.reply !== 'string' || !body.reply.trim()) {
+  if (typeof body?.voiceTicket !== 'string' || !body.voiceTicket.trim() || typeof body.exhausted !== 'boolean') {
+    throw new ChatServiceError('대화 이용 상태를 확인하지 못했어요. 다시 보내 주세요.');
+  }
+  return body as TrialReceipt & { reply?: unknown; sources?: unknown };
+}
+
+export async function registerLocalReply(friend: FriendId, text: string, request: TurnRequest): Promise<TrialReceipt> {
+  const { voiceTicket, exhausted } = await requestTurn('/api/trial/local', { friend, text }, request);
+  return { voiceTicket, exhausted };
+}
+
+export async function requestReply(chat: ChatRequest, request: TurnRequest): Promise<ChatAnswer & TrialReceipt> {
+  const body = await requestTurn('/api/chat', chat, request);
+  if (typeof body.reply !== 'string' || !body.reply.trim()) {
     throw new ChatServiceError('답변을 읽지 못했어요. 다시 보내 주세요.');
   }
   if (body.sources !== undefined && !(Array.isArray(body.sources) && body.sources.every(isReplySource))) {
     throw new ChatServiceError('답변의 출처를 확인하지 못했어요. 다시 보내 주세요.');
   }
-  return { reply: body.reply, sources: body.sources };
+  return { reply: body.reply, sources: body.sources, voiceTicket: body.voiceTicket, exhausted: body.exhausted };
 }

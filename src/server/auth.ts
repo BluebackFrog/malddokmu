@@ -2,6 +2,7 @@ import { createRemoteJWKSet, EncryptJWT, importPKCS8, jwtDecrypt, jwtVerify, Sig
 import type { LoginProvider, Member, Session } from '../auth/types';
 import { appleLoginPendingLabel, isAppleLoginEnabled } from '../auth/availability';
 import { ApiError, field, sheets } from './sheets';
+import { removeMemberState } from './turnStore';
 
 type LoginState = { provider: LoginProvider; platform: string; challenge: string; jti: string };
 type Identity = { provider: LoginProvider; subject: string; name: string; credential: string };
@@ -25,17 +26,17 @@ export async function hash(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function randomToken(): string {
+export function randomToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function seal(data: Record<string, unknown>, audience: string, expiry?: string): Promise<string> {
+export async function seal(data: Record<string, unknown>, audience: string, expiry?: string): Promise<string> {
   let token = new EncryptJWT(data).setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }).setIssuer(issuer).setAudience(audience).setIssuedAt();
   if (expiry) token = token.setExpirationTime(expiry);
   return token.encrypt(await secret());
 }
 
-async function unseal(token: string, audience: string): Promise<Record<string, unknown>> {
+export async function unseal(token: string, audience: string): Promise<Record<string, unknown>> {
   try { return (await jwtDecrypt(token, await secret(), { issuer, audience })).payload; }
   catch (error) {
     if (error instanceof ApiError) throw error;
@@ -188,7 +189,7 @@ export async function appleCallback(form: URLSearchParams): Promise<string> {
   return browserTicket(identity, state, destination);
 }
 
-export async function completeLogin(body: Record<string, unknown>): Promise<Session> {
+export async function completeLogin(body: Record<string, unknown>, guestHash?: string): Promise<Session> {
   let state: LoginState;
   let identity: Identity;
   const verifier = field(body, 'verifier', 128);
@@ -208,7 +209,7 @@ export async function completeLogin(body: Record<string, unknown>): Promise<Sess
   const token = randomToken();
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
   const { user } = await sheets<{ user: Member }>('auth.login', {
-    identity, nonce: state.jti, sessionHash: await hash(token), expiresAt,
+    identity, nonce: state.jti, sessionHash: await hash(token), expiresAt, guestHash,
   });
   return { token, expiresAt, user };
 }
@@ -225,7 +226,7 @@ export async function sessionHash(request: Request): Promise<string> {
   return hash(token);
 }
 
-const cookieName = '__Secure-malddokmu_session';
+export const browserCookieName = '__Secure-malddokmu_session';
 const cookieAttributes = 'Path=/api/; HttpOnly; Secure; SameSite=Strict';
 
 function browserHandle(token: string) {
@@ -240,60 +241,37 @@ export function assertBrowserOrigin(request: Request) {
   }
 }
 
-export const clearBrowserCookie = `${cookieName}=; ${cookieAttributes}; Max-Age=0`;
+export const clearBrowserCookie = `${browserCookieName}=; ${cookieAttributes}; Max-Age=0`;
 
-export async function browserLoginResponse(session: Session) {
+export async function browserLoginResponse(session: Session, newGuestCookie?: string) {
   const cookie = await seal({ token: session.token, expiresAt: session.expiresAt }, 'browser-session', '30d');
-  return Response.json({ ...session, token: await browserHandle(session.token) }, { headers: {
-    'Cache-Control': 'no-store', 'Set-Cookie': `${cookieName}=${cookie}; ${cookieAttributes}; Expires=${new Date(session.expiresAt).toUTCString()}`,
-  } });
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  headers.append('Set-Cookie', `${browserCookieName}=${cookie}; ${cookieAttributes}; Expires=${new Date(session.expiresAt).toUTCString()}`);
+  if (newGuestCookie) headers.append('Set-Cookie', newGuestCookie);
+  return Response.json({ ...session, token: await browserHandle(session.token) }, { headers });
 }
 
 async function browserCredential(request: Request) {
   assertBrowserOrigin(request);
-  const cookie = request.headers.get('cookie')?.split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='));
+  const cookie = request.headers.get('cookie')?.split(';').map(part => part.trim()).find(part => part.startsWith(browserCookieName + '='));
   if (!cookie) return null;
-  const { token, expiresAt } = await unseal(cookie.slice(cookieName.length + 1), 'browser-session');
+  const { token, expiresAt } = await unseal(cookie.slice(browserCookieName.length + 1), 'browser-session');
   if (typeof token !== 'string' || typeof expiresAt !== 'number' || expiresAt <= Date.now()) {
     throw new ApiError(401, '로그인이 만료됐어요. 다시 로그인해 주세요.');
   }
   return { token, expiresAt };
 }
 
-export async function restoreBrowserSession(request: Request): Promise<Session | null> {
+export async function restoreBrowserSession(request: Request, guestHash?: string): Promise<Session | null> {
   const saved = await browserCredential(request);
   if (!saved) return null;
-  const { user } = await sheets<{ user: Member }>('auth.session', { sessionHash: await hash(saved.token) });
+  const { user } = await sheets<{ user: Member }>('auth.session', { sessionHash: await hash(saved.token), guestHash });
   return { user, expiresAt: saved.expiresAt, token: await browserHandle(saved.token) };
 }
 
-export async function requireMember(request: Request): Promise<Member> {
-  const result = await sheets<{ user: Member }>('auth.session', { sessionHash: await sessionHash(request) });
+export async function requireMember(request: Request, guestHash?: string): Promise<Member> {
+  const result = await sheets<{ user: Member }>('auth.session', { sessionHash: await sessionHash(request), guestHash });
   return result.user;
-}
-
-type PaidService = 'chat' | 'tts';
-
-export async function authorizeProviderRequest<T>(request: Request, prepare: () => Promise<{ value: T; service?: PaidService }>): Promise<T> {
-  const digest = await sessionHash(request);
-  request.signal.throwIfAborted();
-  let prepared;
-  let validationError;
-  try { prepared = await prepare(); } catch (error) { validationError = error; }
-  request.signal.throwIfAborted();
-  const service = prepared?.service;
-  const setting = service && (service === 'chat' ? process.env.CHAT_DAILY_LIMIT : process.env.TTS_DAILY_LIMIT)?.trim();
-  if (setting && (!/^[1-9]\d*$/.test(setting) || !Number.isSafeInteger(Number(setting)))) {
-    throw new ApiError(503, '하루 이용 횟수 설정을 확인하고 있어요. 잠시 후 다시 시도해 주세요.');
-  }
-  // 잘못된 입력에는 횟수를 쓰지 않는다. 정상 요청은 한 번의 시트 왕복으로 회원과 한도를 함께 확인한다.
-  const result = setting
-    ? await sheets<{ user: Member }>('usage.reserve', { sessionHash: digest, service, limit: Number(setting) })
-    : await sheets<{ user: Member }>('auth.session', { sessionHash: digest });
-  if (result.user.deleting) throw new ApiError(401, '회원 탈퇴를 완료해 주세요.');
-  if (!prepared) throw validationError;
-  request.signal.throwIfAborted();
-  return prepared.value;
 }
 
 export async function deleteMember(request: Request): Promise<void> {
@@ -320,5 +298,8 @@ export async function deleteMember(request: Request): Promise<void> {
     });
     if (!response.ok) throw new ApiError(502, 'Apple 연결 해제를 완료하지 못했어요. 탈퇴를 다시 눌러 주세요.');
   }
+  // 삭제 중인 회원의 마지막 이용 확인 정보도 함께 정리한다.
+  const { user } = await sheets<{ user: Member }>('auth.session', { sessionHash: digest });
+  await removeMemberState('member-' + await hash(user.id));
   await sheets('auth.delete.finish', { sessionHash: digest });
 }

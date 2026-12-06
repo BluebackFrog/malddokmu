@@ -69,10 +69,14 @@ test('one press starts Korean recognition on iOS, Android and a supported browse
     service.listeners.get('result')({ results: [{ transcript: '오늘 산책' }], isFinal: false });
     stop();
     assert.equal(service.stops, 1);
-    service.listeners.get('result')({ results: [{ transcript: '오늘 산책했어요.' }], isFinal: true });
-    service.listeners.get('result')({ results: [], isFinal: true });
-    service.listeners.get('end')();
-    assert.equal(await result, '오늘 산책했어요.');
+    const onResult = service.listeners.get('result');
+    const onEnd = service.listeners.get('end');
+    onResult({ results: [{ transcript: '오늘 산책했어요.' }], isFinal: true });
+    // 뒤늦은 빈 결과와 종료 통지 없이도 바로 한 번만 보낸다.
+    assert.equal(await Promise.race([result, new Promise(r => setImmediate(() => r('대기 중')))]), '오늘 산책했어요.');
+    assert.equal(service.aborts, 1);
+    onResult({ results: [], isFinal: true });
+    onEnd();
     assert.equal(service.starts[0].interimResults, false);
     assert.equal(service.listeners.size, 0);
   }
@@ -152,7 +156,6 @@ test('an installed on-device service can recognize Korean even without a system 
   await new Promise(setImmediate);
   assert.equal(service.starts[0].requiresOnDeviceRecognition, true);
   service.listeners.get('result')({ results: [{ transcript: '오늘은 비가 와요.' }], isFinal: true });
-  service.listeners.get('end')();
   assert.equal(await result, '오늘은 비가 와요.');
 });
 

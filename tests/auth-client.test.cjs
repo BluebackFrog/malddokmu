@@ -6,6 +6,8 @@ const ts = require('typescript');
 
 const sessionKey = 'malddokmu.auth.session.v1';
 const pendingKey = 'malddokmu.auth.pending.v1';
+const guestKey = 'malddokmu.trial.guest.v1';
+const guestToken = 'server-issued-test-credential';
 const session = { token: 'example-session', expiresAt: Date.now() + 600_000, user: { id: 'example-member', provider: 'apple', name: '예시' } };
 const filename = require.resolve('../src/auth/client.ts');
 const script = ts.transpileModule(readFileSync(filename, 'utf8'), {
@@ -15,6 +17,15 @@ const stateFile = require.resolve('../src/auth/state.ts');
 const stateScript = ts.transpileModule(readFileSync(stateFile, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+
+function guestScript(native) {
+  const file = require.resolve(native ? '../src/auth/guestDevice.native.ts' : '../src/auth/guestDevice.ts');
+  return ts.transpileModule(readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+}
+const nativeGuestScript = guestScript(true), browserGuestScript = guestScript(false);
+function mobileLoginResponse(session) { return Response.json({ ...session, guestToken }); }
 
 function openApp(storage, fetch, cleaned = [], secureStore = {}) {
   const state = {};
@@ -26,18 +37,27 @@ function openApp(storage, fetch, cleaned = [], secureStore = {}) {
       deleteItemAsync: async key => { storage.delete(key); },
       ...secureStore,
     },
-    'react-native': { Platform: { OS: secureStore.browser ? 'web' : 'android' } },
+    'react-native': { Platform: { OS: secureStore.browser ? 'web' : secureStore.platform ?? 'android' } },
     'expo-crypto': {
       getRandomBytes: () => new Uint8Array(32),
       CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
       digestStringAsync: async () => 'example-challenge',
     },
     'expo-web-browser': { openAuthSessionAsync: async () => ({ type: 'dismiss' }) },
-    'expo-apple-authentication': {},
+    'expo-apple-authentication': {
+      isAvailableAsync: async () => true, AppleAuthenticationScope: { FULL_NAME: 1 },
+      signInAsync: async ({ state }) => ({ state, authorizationCode: 'apple-code' }),
+    },
+    '@react-native-seoul/kakao-login': { login: async () => ({ accessToken: 'kakao-token' }) },
     '../conversationStorage': { clearConversation: async id => { cleaned.push(['conversation', id]); } },
     '../history/device': { clearHistory: async id => { cleaned.push(['history', id]); } },
     './state': state,
   };
+  const guest = {};
+  vm.runInNewContext(secureStore.browser ? browserGuestScript : nativeGuestScript, {
+    exports: guest, fetch, AbortSignal, require: name => dependencies[name],
+  });
+  dependencies['./guestDevice'] = guest;
   const exports = {};
   vm.runInNewContext(script, {
     exports, fetch, AbortSignal, URL, window: secureStore.browser, require: name => {
@@ -45,7 +65,7 @@ function openApp(storage, fetch, cleaned = [], secureStore = {}) {
       return dependencies[name];
     },
   }, { filename });
-  return { ...exports, currentSession: state.getSession, invalidateSession: state.invalidateSession };
+  return { ...exports, guest, currentSession: state.getSession, invalidateSession: state.invalidateSession };
 }
 
 test('웹은 두 제공자의 브라우저 인증을 마치고 새 탭에서 현재 회원을 복원한다', async () => {
@@ -91,16 +111,17 @@ test('다른 회원이 로그인하면 이전 세션의 늦은 복원 성공·�
     const storage = new Map([[sessionKey, JSON.stringify(session)], [pendingKey, JSON.stringify({ verifier: 'example-verifier' })]]);
     const started = gate(), reply = gate();
     const app = openApp(storage, async path => {
-      if (path === '/api/auth/complete') return Response.json(nextSession);
+      if (path === '/api/auth/complete') return mobileLoginResponse(nextSession);
       started.release();
       await reply.promise;
-      return Response.json({ user: session.user }, { status });
+      return Response.json({ user: session.user, guestToken: 'stale-credential' }, { status });
     });
     const restoring = app.restoreSession();
     await started.promise;
     await app.finishBrowserLogin('next-ticket');
     reply.release();
     await restoring;
+    assert.equal(storage.get(guestKey), guestToken);
     assert.equal(app.currentSession()?.token, nextSession.token);
     assert.deepEqual(JSON.parse(storage.get(sessionKey)), nextSession);
   }
@@ -114,9 +135,9 @@ test('기기 저장이 늦어져도 최신 로그인이 마지막에 저장되�
     const app = openApp(storage, async path => {
       if (path === '/api/auth/complete') {
         issued.release();
-        return Response.json(nextSession);
+        return mobileLoginResponse(nextSession);
       }
-      return Response.json({ user: session.user });
+      return Response.json({ user: session.user, guestToken });
     }, [], {
       async setItemAsync(key, value) {
         if (hold && key === sessionKey && JSON.parse(value).token === session.token) {
@@ -147,11 +168,11 @@ test('앱 시작과 현재 화면이 모두 로그아웃 상태여도 그 사이
   const storage = new Map([[sessionKey, JSON.stringify(session)], [pendingKey, JSON.stringify({ verifier: 'example-verifier' })]]);
   const started = gate(), reply = gate();
   const app = openApp(storage, async (path, init) => {
-    if (path === '/api/auth/complete') return Response.json(nextSession);
+    if (path === '/api/auth/complete') return mobileLoginResponse(nextSession);
     if (init.method === 'POST') return Response.json({ ok: true });
     started.release();
     await reply.promise;
-    return Response.json({ user: session.user });
+    return Response.json({ user: session.user, guestToken });
   });
   const restoring = app.restoreSession();
   await started.promise;
@@ -168,8 +189,8 @@ test('이전 로그아웃·탈퇴가 늦게 끝나도 다음 회원의 로그인
     const storage = new Map([[sessionKey, JSON.stringify(session)], [pendingKey, JSON.stringify({ verifier: 'example-verifier' })]]);
     const started = gate(), reply = gate(), cleaned = [];
     const app = openApp(storage, async (path, init) => {
-      if (path === '/api/auth/complete') return Response.json(nextSession);
-      if (!init.method) return Response.json({ user: session.user });
+      if (path === '/api/auth/complete') return mobileLoginResponse(nextSession);
+      if (!init.method) return Response.json({ user: session.user, guestToken });
       assert.equal(init.headers.Authorization, 'Bearer ' + session.token);
       started.release();
       await reply.promise;
@@ -198,7 +219,7 @@ test('Android 브라우저가 먼저 닫히고 앱이 재시작돼도 같은 복
     exchanges++;
     assert.equal(path, '/api/auth/complete');
     assert.deepEqual(JSON.parse(init.body), { ticket: 'example-ticket', verifier: '00'.repeat(32) });
-    return Response.json(session);
+    return mobileLoginResponse(session);
   });
   await Promise.all([reopened.finishBrowserLogin('example-ticket'), reopened.finishBrowserLogin('example-ticket')]);
   await reopened.finishBrowserLogin('example-ticket');
@@ -212,7 +233,7 @@ test('연결이 끊긴 복귀 티켓은 다시 시도할 수 있고 명시적 �
   let offline = true;
   const app = openApp(storage, async () => {
     if (offline) throw new Error('offline');
-    return Response.json(session);
+    return mobileLoginResponse(session);
   });
   await assert.rejects(app.finishBrowserLogin('example-ticket'), error =>
     error instanceof app.RetryableAuthError && /연결/.test(error.message));
@@ -230,7 +251,7 @@ test('일시적인 서버 장애만 같은 티켓으로 다시 확인할 수 있
     let attempts = 0;
     const app = openApp(storage, () => {
       attempts++;
-      return attempts === 1 ? Response.json({ error: '테스트 응답' }, { status }) : Response.json(session);
+      return attempts === 1 ? Response.json({ error: '테스트 응답' }, { status }) : mobileLoginResponse(session);
     });
     const retryable = [408, 429, 502, 503].includes(status);
     await assert.rejects(app.finishBrowserLogin('qa-ticket'), error =>
@@ -260,7 +281,7 @@ test('탈퇴 확인 즉시 대화 화면을 잠그고 네트워크 중단 후 �
   const started = new Promise(resolve => { notifyStarted = resolve; });
   let requests = 0;
   const app = openApp(storage, async (_path, init) => {
-    if (init.method !== 'DELETE') return Response.json({ user: session.user });
+    if (init.method !== 'DELETE') return Response.json({ user: session.user, guestToken });
     requests++;
     notifyStarted();
     return new Promise((_resolve, reject) => { failRequest = reject; });
@@ -287,4 +308,144 @@ test('탈퇴 확인 즉시 대화 화면을 잠그고 네트워크 중단 후 �
   assert.equal(storage.has(sessionKey), false);
   assert.equal(reopened.currentSession(), null);
   assert.deepEqual(cleaned, [['history', session.user.id], ['conversation', session.user.id]]);
+});
+
+test('iOS와 Android 손님은 동시에 입장해도 한 번만 발급받고 재시작 뒤 같은 자격을 쓴다', async () => {
+  for (const platform of ['ios', 'android']) {
+    const storage = new Map();
+    let issues = 0;
+    const app = openApp(storage, async (path, init) => {
+      issues++;
+      assert.equal(path, '/api/trial/guest');
+      assert.equal(init.method, 'POST');
+      assert.deepEqual({ ...init.headers }, { 'X-Malddokmu-Guest': 'native' });
+      return Response.json({ guestToken });
+    }, [], { platform });
+    await Promise.all([app.guest.prepareDeviceGuest(), app.guest.prepareDeviceGuest()]);
+    assert.equal(issues, 1);
+    assert.equal(storage.get(guestKey), guestToken);
+    const restarted = openApp(storage, () => assert.fail('저장된 자격을 다시 발급했습니다.'), [], { platform });
+    await restarted.guest.prepareDeviceGuest();
+    assert.equal(restarted.guest.deviceGuestHeaders()['X-Malddokmu-Guest-Token'], guestToken);
+  }
+});
+
+test('iOS·Android 카카오와 Apple 완료는 기존 기기 체험을 보내며 첫 로그인은 별도 발급 요청이 없다', async () => {
+  for (const platform of ['ios', 'android']) {
+    for (const provider of ['kakao', 'apple']) {
+      for (const hasGuest of [true, false]) {
+        const storage = new Map(hasGuest ? [[guestKey, guestToken]] : []);
+        const requests = [];
+        const app = openApp(storage, async (path, init) => {
+          requests.push(path);
+          if (path === '/api/auth/start') return Response.json({ state: 'test-state', nonce: 'test-nonce', url: 'https://example.test/login' });
+          assert.equal(path, '/api/auth/complete');
+          assert.equal(init.headers['X-Malddokmu-Guest'], 'native');
+          assert.equal(init.headers['X-Malddokmu-Guest-Token'], hasGuest ? guestToken : undefined);
+          return mobileLoginResponse(session);
+        }, [], { platform });
+        await app.signIn(provider);
+        if (platform === 'android' && provider === 'apple') await app.finishBrowserLogin('test-callback');
+        assert.deepEqual(requests, ['/api/auth/start', '/api/auth/complete']);
+        assert.equal(storage.get(guestKey), guestToken);
+        assert.deepEqual(JSON.parse(storage.get(sessionKey)), session);
+        assert.equal(app.currentSession().user.id, session.user.id);
+        assert.equal(app.currentSession().guestToken, undefined);
+      }
+    }
+  }
+});
+
+test('첫 로그인 저장이 끝나기 전에는 회원 상태를 공개하거나 다른 손님 자격을 발급하지 않는다', async () => {
+  const storage = new Map([[pendingKey, JSON.stringify({ verifier: 'verifier' })]]);
+  const writing = gate(), releaseWrite = gate();
+  const app = openApp(storage, async path => {
+    assert.equal(path, '/api/auth/complete');
+    return mobileLoginResponse(session);
+  }, [], { async setItemAsync(key, value) {
+    if (key === guestKey) { writing.release(); await releaseWrite.promise; }
+    storage.set(key, value);
+  } });
+  const loggingIn = app.finishBrowserLogin('ticket');
+  await writing.promise;
+  const openingGuest = app.guest.prepareDeviceGuest();
+  assert.equal(app.currentSession(), null);
+  assert.equal(storage.has(sessionKey), false);
+  releaseWrite.release();
+  await Promise.all([loggingIn, openingGuest]);
+  assert.equal(storage.get(guestKey), guestToken);
+  assert.equal(app.currentSession().user.id, session.user.id);
+});
+
+test('401 후에는 기존 자격을 제시해 복구하고 로그아웃이나 회원 탈퇴도 설치 자격은 유지한다', async () => {
+  for (const operation of ['signOut', 'closeAccount']) {
+    const storage = new Map([[sessionKey, JSON.stringify(session)], [guestKey, 'old-token']]);
+    let checked = 0;
+    const app = openApp(storage, async (path, init) => {
+      if (path === '/api/trial/guest') {
+        checked++;
+        assert.equal(init.headers['X-Malddokmu-Guest-Token'], 'old-token');
+        return Response.json({ guestToken });
+      }
+      assert.equal(path, '/api/auth/session');
+      return Response.json(init.method ? { ok: true } : { user: session.user });
+    });
+    await app.guest.prepareDeviceGuest();
+    app.guest.clearCachedDeviceGuest();
+    await app.guest.prepareDeviceGuest();
+    await app.restoreSession();
+    await app[operation]();
+    assert.equal(checked, 1);
+    assert.equal(storage.has(sessionKey), false);
+    assert.equal(storage.get(guestKey), guestToken);
+  }
+});
+
+test('첫 자격 발급 실패는 다음 시도를 허용하며 자격이 빠진 첫 로그인은 회원 상태를 게시하지 않는다', async () => {
+  const storage = new Map([[pendingKey, JSON.stringify({ verifier: 'verifier' })]]);
+  let attempts = 0;
+  const app = openApp(storage, async path => {
+    if (path === '/api/auth/complete') return Response.json(session);
+    if (++attempts === 1) return new Response(null, { status: 503 });
+    return Response.json({ guestToken });
+  });
+  await assert.rejects(app.finishBrowserLogin('ticket'), /기기 체험/);
+  assert.equal(app.currentSession(), null);
+  await assert.rejects(app.guest.prepareDeviceGuest(), /손님 대화/);
+  await app.guest.prepareDeviceGuest();
+  assert.equal(storage.get(guestKey), guestToken);
+});
+
+test('이미 로그인한 이전 앱의 세션 복원은 기기 체험을 한 번에 연결하고 로그아웃 뒤에도 보존한다', async () => {
+  for (const existing of [false, true]) {
+    const storage = new Map([[sessionKey, JSON.stringify(session)]]);
+    if (existing) storage.set(guestKey, guestToken);
+    const app = openApp(storage, async (path, init) => {
+      assert.equal(path, '/api/auth/session');
+      if (init.method === 'POST') return Response.json({ ok: true });
+      assert.equal(init.headers.Authorization, 'Bearer ' + session.token);
+      assert.equal(init.headers['X-Malddokmu-Guest'], 'native');
+      assert.equal(init.headers['X-Malddokmu-Guest-Token'], existing ? guestToken : undefined);
+      return Response.json({ user: session.user, guestToken });
+    });
+    await app.restoreSession();
+    assert.equal(storage.get(guestKey), guestToken);
+    assert.equal(app.currentSession().user.id, session.user.id);
+    await app.signOut();
+    const reopened = openApp(storage, () => assert.fail('새 체험을 다시 발급했습니다.'));
+    await reopened.guest.prepareDeviceGuest();
+    assert.equal(reopened.guest.deviceGuestHeaders()['X-Malddokmu-Guest-Token'], guestToken);
+  }
+});
+
+test('만료되거나 연결되지 않은 이전 회원 세션은 기기 체험을 새로 발급하지 않는다', async () => {
+  for (const status of [401, 503]) {
+    const storage = new Map([[sessionKey, JSON.stringify(session)]]);
+    const app = openApp(storage, async () => Response.json({ guestToken: 'ignore-on-failure' }, { status }));
+    if (status === 401) await app.restoreSession();
+    else await assert.rejects(app.restoreSession(), /확인하지 못했어요/);
+    assert.equal(storage.has(guestKey), false);
+    assert.equal(storage.has(sessionKey), status === 503);
+    assert.equal(app.currentSession(), null);
+  }
 });

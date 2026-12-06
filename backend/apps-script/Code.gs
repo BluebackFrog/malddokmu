@@ -73,6 +73,7 @@ function doPost(e) {
     } finally { lock.releaseLock(); }
   } catch (error) {
     result = { ok: false, saved: false, status: error.status || 502 };
+    if (error.code) result.code = error.code;
   }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -95,8 +96,9 @@ function authTabs(book) {
 }
 
 function tableRows(sheet) {
-  if (sheet.getLastRow() < 2) return [];
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  const last = sheet.getLastRow();
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, sheet.getLastColumn()).getValues();
 }
 
 function textRow(sheet, number, row) {
@@ -104,9 +106,10 @@ function textRow(sheet, number, row) {
   sheet.getRange(number, 1, 1, text.length).setNumberFormat('@').setValues([text]);
 }
 
-function databaseError(status) {
+function databaseError(status, code) {
   const error = new Error('회원 요청 실패');
   error.status = status;
+  if (code) error.code = code;
   throw error;
 }
 
@@ -118,9 +121,10 @@ function authenticatedMember(tabs, sessionHash, allowDeleting) {
   if (typeof sessionHash !== 'string' || !/^[a-f0-9]{64}$/.test(sessionHash)) databaseError(401);
   const session = tableRows(tabs.sessions).find(row => row[0] === sessionHash && Number(row[2]) > Date.now());
   if (!session) databaseError(401);
-  const index = tableRows(tabs.members).findIndex(row => row[0] === session[1]);
+  const members = tableRows(tabs.members);
+  const index = members.findIndex(row => row[0] === session[1]);
   if (index < 0) databaseError(401);
-  const member = tabs.members.getRange(index + 2, 1, 1, MEMBER_HEADERS.length).getValues()[0];
+  const member = members[index];
   if (member[7] !== 'active' && !(allowDeleting && member[7] === 'deleting')) databaseError(401);
   return { member, number: index + 2 };
 }
@@ -145,14 +149,153 @@ function reserveUsage(book, memberId, service, limit) {
   const column = service === 'chat' ? 2 : 3;
   const count = Number(row[column]);
   if (!Number.isSafeInteger(count) || count < 0) databaseError(502);
-  if (count >= limit) databaseError(429);
+  if (count >= limit) databaseError(429, 'daily_limit');
   row[column] = count + 1;
   textRow(sheet, number, row);
 }
 
+const TRIAL_TURNS = '체험 대화 이용';
+const TRIAL_HEADERS = ['대화 요청 ID', '최초 이용 주체', '상태', '변경 시각', '답변 해시'];
+const TRIAL_CLAIMS = '체험 계정 연결';
+const TRIAL_CLAIM_HEADERS = ['게스트 해시', '회원 ID'];
+const GUEST_TURN_LIMIT = 10;
+const MEMBER_TURN_LIMIT = 30;
+const TRIAL_PENDING_MS = 10 * 60000;
+const TRIAL_VOICE_MS = 15 * 60000;
+const TRIAL_ACTIONS = ['trial.reserve', 'trial.finish', 'trial.cancel', 'trial.voice'];
+
+function isTrialHash(value) {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+
+function guestClaims(book) {
+  const sheet = book.getSheetByName(TRIAL_CLAIMS);
+  return sheet ? tableRows(sheet) : [];
+}
+
+// 대화의 원래 소유자는 유지한다. 연결 한 행으로 진행 중인 대화까지 같은 회원 한도에 포함한다.
+function claimGuestTrial(book, guestHash, memberId) {
+  const sheet = initializeTab(book, TRIAL_CLAIMS, TRIAL_CLAIM_HEADERS);
+  const count = sheet.getLastRow() - 1;
+  if (count && sheet.getRange(2, 1, count, 1).createTextFinder(guestHash).matchEntireCell(true).findNext()) return;
+  textRow(sheet, count + 2, [guestHash, memberId]);
+}
+
+function memberTrialOwners(claims, memberId) {
+  const owners = new Set([memberId]);
+  for (const [guestHash, linkedId] of claims) {
+    if (linkedId === memberId) owners.add(guestHash);
+  }
+  return owners;
+}
+
+function removeMemberTrial(book, memberId) {
+  const claims = book.getSheetByName(TRIAL_CLAIMS);
+  const owners = memberTrialOwners(claims ? tableRows(claims) : [], memberId);
+  const turns = book.getSheetByName(TRIAL_TURNS);
+  if (turns) removeRows(turns, row => owners.has(row[1]));
+  if (claims) removeRows(claims, row => row[1] === memberId);
+}
+
+function trialPrincipal(book, input) {
+  const claims = guestClaims(book);
+  if (input.sessionHash !== undefined) {
+    if (input.guestHash !== undefined) databaseError(400);
+    const { member } = authenticatedMember(authTabs(book), input.sessionHash, false);
+    return { owner: member[0], owners: memberTrialOwners(claims, member[0]), memberId: member[0], limit: MEMBER_TURN_LIMIT };
+  }
+  if (!isTrialHash(input.guestHash)) databaseError(401);
+  return {
+    owner: input.guestHash, owners: new Set([input.guestHash]), limit: GUEST_TURN_LIMIT,
+    claimed: claims.some(row => row[0] === input.guestHash),
+  };
+}
+
+function completedTurn(row) {
+  return row[2] === 'done' || row[2] === 'voiced';
+}
+
+function pendingTurn(row, now) {
+  return row[2] === 'pending' && Number(row[3]) + TRIAL_PENDING_MS > now;
+}
+
+function canVoiceTurn(row, replyHash, now) {
+  return row[2] === 'done' && row[4] === replyHash && Number(row[3]) + TRIAL_VOICE_MS > now;
+}
+
+function trialAction(book, input) {
+  const principal = trialPrincipal(book, input);
+  const action = input.action;
+  // 이전 회원 앱은 음성 요청에 대화 ID를 보내지 않는다. 동일한 회원·답변의 미사용 영수증만 허용한다.
+  const lookupByReply = action === 'trial.voice' && principal.memberId && input.turnId === undefined;
+  if (!lookupByReply && (typeof input.turnId !== 'string'
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.turnId))) databaseError(400);
+  if ((action === 'trial.finish' || action === 'trial.voice') && !isTrialHash(input.replyHash)) databaseError(400);
+
+  const turnId = lookupByReply ? undefined : input.turnId.toLowerCase();
+  let sheet = book.getSheetByName(TRIAL_TURNS);
+  const last = sheet ? sheet.getLastRow() : 0;
+  let rows = [];
+  if (last > 0) {
+    // 헤더와 이용 내역을 한 번에 읽어 잠금 중 시트 왕복을 줄인다.
+    const [header, ...records] = sheet.getRange(1, 1, last, TRIAL_HEADERS.length).getValues();
+    if (!TRIAL_HEADERS.every((value, i) => header[i] === value)) throw new Error('열 제목을 확인하세요.');
+    rows = records;
+  } else {
+    sheet = initializeTab(book, TRIAL_TURNS, TRIAL_HEADERS);
+  }
+  const owned = rows.filter(row => principal.owners.has(row[1]));
+  const now = Date.now();
+  const completed = owned.filter(completedTurn).length;
+  let index = rows.findIndex(row => row[0] === turnId);
+  if (action === 'trial.reserve') {
+    if (index !== -1) databaseError(409);
+    if (principal.claimed || completed >= principal.limit) databaseError(429, 'trial_exhausted');
+    if (completed + owned.filter(row => pendingTurn(row, now)).length >= principal.limit) databaseError(409);
+    if (principal.memberId && input.dailyLimit !== undefined) reserveUsage(book, principal.memberId, 'chat', input.dailyLimit);
+    if (input.replyHash !== undefined) {
+      if (!isTrialHash(input.replyHash)) databaseError(400);
+      textRow(sheet, rows.length + 2, [turnId, principal.owner, 'done', now, input.replyHash]);
+      return { ok: true, exhausted: completed + 1 >= principal.limit };
+    }
+    textRow(sheet, rows.length + 2, [turnId, principal.owner, 'pending', now, '']);
+    return { ok: true };
+  }
+
+  if (lookupByReply) {
+    rows.forEach((row, i) => {
+      if (principal.owners.has(row[1]) && canVoiceTurn(row, input.replyHash, now)
+          && (index < 0 || Number(row[3]) >= Number(rows[index][3]))) index = i;
+    });
+  }
+  const row = rows[index];
+  if (!row || !principal.owners.has(row[1])) databaseError(409);
+
+  if (action === 'trial.voice') {
+    if (!canVoiceTurn(row, input.replyHash, now)) databaseError(409);
+    if (principal.memberId && input.dailyLimit !== undefined) reserveUsage(book, principal.memberId, 'tts', input.dailyLimit);
+    textRow(sheet, index + 2, [row[0], row[1], 'voiced', row[3], row[4]]);
+    return { ok: true };
+  }
+  if (action === 'trial.cancel') {
+    if (completedTurn(row)) databaseError(409);
+    if (row[2] === 'pending') textRow(sheet, index + 2, [row[0], row[1], 'cancelled', now, '']);
+    return { ok: true };
+  }
+
+  if (completedTurn(row)) {
+    if (row[4] !== input.replyHash) databaseError(409);
+    return { ok: true, exhausted: completed >= principal.limit };
+  }
+  if (!pendingTurn(row, now)) databaseError(409);
+  textRow(sheet, index + 2, [row[0], row[1], 'done', now, input.replyHash]);
+  return { ok: true, exhausted: completed + 1 >= principal.limit };
+}
+
 function memberAction(book, input) {
+  if (TRIAL_ACTIONS.includes(input.action)) return trialAction(book, input);
   const tabs = authTabs(book);
-  if (input.action === 'auth.login') return loginMember(tabs, input);
+  if (input.action === 'auth.login') return loginMember(book, tabs, input);
   if (input.action === 'auth.logout') {
     removeRows(tabs.sessions, row => row[0] === input.sessionHash);
     return { ok: true };
@@ -170,7 +313,13 @@ function memberAction(book, input) {
     }
   }
   const { member, number } = authenticatedMember(tabs, input.sessionHash, deleting || input.action === 'auth.session');
-  if (input.action === 'auth.session') return { ok: true, user: publicMember(member) };
+  if (input.action === 'auth.session') {
+    if (input.guestHash !== undefined) {
+      if (!isTrialHash(input.guestHash)) databaseError(400);
+      if (member[7] === 'active') claimGuestTrial(book, input.guestHash, member[0]);
+    }
+    return { ok: true, user: publicMember(member) };
+  }
   if (input.action === 'usage.reserve') {
     reserveUsage(book, member[0], input.service, input.limit);
     return { ok: true, user: publicMember(member) };
@@ -185,6 +334,7 @@ function memberAction(book, input) {
     if (member[7] !== 'deleting') databaseError(409);
     const history = book.getSheetByName(LIVE);
     if (history) removeRows(history, row => row[1] === member[0]);
+    removeMemberTrial(book, member[0]);
     const usage = book.getSheetByName(USAGE);
     if (usage) removeRows(usage, row => row[0] === member[0]);
     removeRows(tabs.sessions, row => row[1] === member[0] && row[0] !== input.sessionHash);
@@ -207,7 +357,8 @@ function memberAction(book, input) {
   databaseError(400);
 }
 
-function loginMember(tabs, input) {
+function loginMember(book, tabs, input) {
+  if (input.guestHash !== undefined && !isTrialHash(input.guestHash)) databaseError(400);
   const identity = input.identity;
   if (!identity || !['kakao', 'apple'].includes(identity.provider) || typeof identity.subject !== 'string'
       || !identity.subject || identity.subject.length > 255 || typeof identity.name !== 'string'
@@ -235,6 +386,7 @@ function loginMember(tabs, input) {
     member[6] = timestamp;
   }
   textRow(tabs.members, index < 0 ? tabs.members.getLastRow() + 1 : index + 2, member);
+  if (input.guestHash && member[7] === 'active') claimGuestTrial(book, input.guestHash, member[0]);
   textRow(tabs.sessions, tabs.sessions.getLastRow() + 1, [input.sessionHash, member[0], input.expiresAt]);
   return { ok: true, user: publicMember(member) };
 }

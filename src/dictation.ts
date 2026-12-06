@@ -106,7 +106,6 @@ export async function dictateKorean(options: Options = {}): Promise<string | nul
 function listen(recognizer: SpeechService, { signal, onListening }: Options, onDevice = false): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const listeners: { remove: () => void }[] = [];
-    let words = '';
     let finished = false;
     let started = false;
     let timeout = setTimeout(expire, 12_000);
@@ -115,7 +114,7 @@ function listen(recognizer: SpeechService, { signal, onListening }: Options, onD
     }
     function expire() {
       if (finished) return;
-      settle(words || new DictationError('empty', emptyResultMessage));
+      settle(new DictationError('empty', emptyResultMessage));
       abortMicrophone();
     }
     function settle(result: string | null | DictationError) {
@@ -148,14 +147,18 @@ function listen(recognizer: SpeechService, { signal, onListening }: Options, onD
       listeners.push(recognizer.addListener('result', event => {
         if (finished || !event.isFinal) return;
         const transcript = event.results[0]?.transcript.trim();
-        if (transcript) words = transcript;
-        // 일부 서비스는 마지막 결과 뒤 종료 알림이 늦다. 마이크를 닫고 답변으로 넘어간다.
-        clearTimeout(timeout);
-        timeout = setTimeout(expire, 1_200);
+        if (transcript) {
+          // 단일 발화가 확정되면 늦게 오는 종료 이벤트를 기다리지 않는다.
+          settle(transcript);
+          abortMicrophone();
+        } else {
+          clearTimeout(timeout);
+          timeout = setTimeout(expire, 1_200);
+        }
       }));
       listeners.push(recognizer.addListener('error', event => settle(event.error === 'aborted' ? null : serviceError(event.error))));
       listeners.push(recognizer.addListener('end', () => {
-        if (started || words) settle(words || new DictationError('empty', emptyResultMessage));
+        if (started) settle(new DictationError('empty', emptyResultMessage));
       }));
       recognizer.start({
         lang: 'ko-KR', continuous: false, interimResults: false, maxAlternatives: 1,

@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, type TextInput, useWindowDimensions, View,
@@ -32,8 +33,8 @@ function TopicButton({ topic, selected, wide, onSelect }: { topic: Topic; select
   );
 }
 
-type Panel = 'friends' | 'keyboard' | 'history' | 'settings' | 'sources' | null;
-const panelTitles = { friends: '말동무 선택', keyboard: '글자로 쓰기', history: '이전 대화', settings: '설정', sources: '답변 출처' };
+type Panel = 'friends' | 'keyboard' | 'history' | 'settings' | 'sources' | 'payment' | null;
+const panelTitles = { friends: '말동무 선택', keyboard: '글자로 쓰기', history: '이전 대화', settings: '설정', sources: '답변 출처', payment: '결제 안내' };
 type ScreenProps = { initialArchive: ConversationArchive; readFailed: boolean; user?: Member };
 type RecognitionRequest = { controller: AbortController; stop?: () => void };
 type DictationRecovery = { canDownload: boolean; busy?: boolean; notice?: string };
@@ -43,7 +44,7 @@ const friendIds = Object.keys(friends) as FriendId[];
 export function ConversationScreen({ initialArchive, readFailed, user }: ScreenProps) {
   const archiveId = user?.id ?? webGuestId;
   const conversation = useConversation(initialArchive, readFailed, archiveId, !user);
-  const { friend, turn, archive, pending, notice } = conversation;
+  const { friend, turn, archive, pending, notice, gate } = conversation;
   const [panel, setPanel] = useState<Panel>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [dictationNotice, setDictationNotice] = useState('');
@@ -164,7 +165,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   }
 
   async function send(message: string, options: SendOptions = {}) {
-    if (pending || !message.trim()) return;
+    if (gate || pending || !message.trim()) return;
     closePanel();
     stopReading();
     clearSendError();
@@ -178,7 +179,12 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
       setDrafts(current => current[key] === message ? { ...current, [key]: '' } : current);
       return;
     }
-    setFailedSends(current => ({ ...current, [key]: { message, voice: fromVoice, error: result.error, preferDevice: result.preferDevice, entryId: result.entryId } }));
+    if (result.code === 'member_session') {
+      router.replace('/member');
+      return;
+    }
+    if (result.code === 'login_required' || result.code === 'payment_required') return;
+    setFailedSends(current => ({ ...current, [key]: { ...result, message, voice: fromVoice } }));
     if (fromVoice) return;
     setDrafts(current => current[key]?.trim() ? current : { ...current, [key]: message });
     // 사용자가 이미 기록이나 친구 목록을 보고 있으면 그 창에서 계속 읽도록 둔다.
@@ -194,7 +200,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   }
 
   async function startDictation() {
-    if (recognition.current || pending) return;
+    if (gate || recognition.current || pending) return;
     const request: RecognitionRequest = { controller: new AbortController() };
     recognition.current = request;
     focusOnShow.current = false;
@@ -328,11 +334,9 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
               <View style={styles.bubbleTail} />
               <View style={styles.bubble}>
                 <View style={styles.bubbleCopy} accessibilityLiveRegion="polite">
-                  {pending ? <ReplyPending name={companion.name} /> : conversation.voiceReply ? (
-                    <Text style={styles.caption}>{speechStatus === 'speaking' ? '말하고 있어요.' : '이전 대화에서 다시 볼 수 있어요.'}</Text>
-                  ) : <Text style={styles.quote}>{turn.text}</Text>}
+                  {pending ? <ReplyPending name={companion.name} /> : <Text style={styles.quote}>{turn.text}</Text>}
                   {speechStatus === 'preparing' && <Text style={styles.caption}>음성을 준비하고 있어요.</Text>}
-                  {!pending && canRequestHint(turn) && <Pressable accessibilityRole="button"
+                  {!gate && !pending && canRequestHint(turn) && <Pressable accessibilityRole="button"
                     onPress={() => void send('힌트 주세요.')} style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
                     <Text style={styles.keyboardLabel}>힌트 보기</Text>
                   </Pressable>}
@@ -349,10 +353,10 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                     style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
                     <Text style={styles.keyboardLabel}>{deviceSpeechFailed ? '기기 음성 다시 듣기' : '기기 음성으로 듣기'}</Text>
                   </Pressable>}
-                  {failed?.voice && <Pressable accessibilityRole="button"
-                    onPress={() => void send(failed.message, { inputMethod: 'voice', deviceOnly: failed.preferDevice, retryEntryId: failed.entryId })}
+                  {!gate && failed?.voice && <Pressable accessibilityRole="button"
+                    onPress={() => void send(failed.message, { inputMethod: 'voice', deviceOnly: failed.code === 'daily_limit', retryEntryId: failed.entryId })}
                     style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
-                    <Text style={styles.keyboardLabel}>{failed.preferDevice ? '기기 답변 듣기' : '다시 보내기'}</Text>
+                    <Text style={styles.keyboardLabel}>{failed.code === 'daily_limit' ? '기기 답변 듣기' : '다시 보내기'}</Text>
                   </Pressable>}
                   {bubbleNotice && <Text accessibilityRole="alert" style={styles.notice}>{bubbleNotice}</Text>}
                 </View>
@@ -367,12 +371,21 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             <View style={{ flex: 1, minHeight: compactScene ? 128 : 240, alignSelf: 'stretch' }} pointerEvents="none"
               onLayout={({ nativeEvent: { layout } }) => setActorSpace({ y: layout.y, height: layout.height })} />
             <View style={[styles.dock, { marginBottom: Math.max(14, bottom + 4) }]}>
-              <View style={[styles.controls, wideControls && styles.stackedControls]}>
+              {gate ? <>
+                <Text accessibilityLiveRegion="polite" style={styles.caption}>{gate === 'login_required'
+                  ? '손님 무료 체험을 마쳤어요. 계속 이야기하려면 로그인해 주세요.'
+                  : '회원 무료 체험을 마쳤어요. 계속 이야기하려면 결제가 필요해요.'}</Text>
+                <Pressable accessibilityRole="button"
+                  onPress={() => gate === 'login_required' ? router.push('/member') : openPanel('payment')}
+                  style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
+                  <Text style={styles.submitLabel}>{gate === 'login_required' ? '카카오 로그인하기' : '결제 안내 보기'}</Text>
+                </Pressable>
+              </> : <View style={[styles.controls, wideControls && styles.stackedControls]}>
                 {wideControls && voiceButton}
                 <View style={[styles.column, wideControls && styles.topicRow]}>{topicButton('말동무')}{topicButton('끝말잇기')}</View>
                 {!wideControls && voiceButton}
                 <View style={[styles.column, wideControls && styles.topicRow]}>{topicButton('건강정보')}{topicButton('유머')}</View>
-              </View>
+              </View>}
               {!!(recovery?.notice || dictationNotice) && <Text accessibilityRole="alert" style={styles.caption}>{recovery?.notice || dictationNotice}</Text>}
               {recovery && <View style={styles.dockActions}>
                 {recovery.canDownload && <Pressable accessibilityRole="button" disabled={recovery.busy}
@@ -385,11 +398,11 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                 </Pressable>
               </View>}
               <View style={styles.dockActions}>
-                <Pressable accessibilityRole="button" onPress={pending ? cancelReply : openTypedInput}
-                style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
-                <Icon name={pending ? 'stop' : 'keyboard'} size={19} color={colors.green} />
+                {!gate && <Pressable accessibilityRole="button" onPress={pending ? cancelReply : openTypedInput}
+                  style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
+                  <Icon name={pending ? 'stop' : 'keyboard'} size={19} color={colors.green} />
                   <Text style={styles.keyboardLabel}>{pending ? '답변 기다리기 취소' : canRetry ? '작성한 글 보기' : '글자로 쓰기'}</Text>
-                </Pressable>
+                </Pressable>}
                 <Pressable accessibilityRole="button" onPress={() => openPanel('history')}
                   style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
                   <Text style={styles.keyboardLabel}>이전 대화</Text>
@@ -419,11 +432,16 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             {panel === 'settings' && <ScrollView>
               <SoundSettings voice={voice} />
               <Text accessibilityRole="header" style={styles.sectionHeading}>계정</Text>
-              {user ? <AccountPanel user={user} /> : <Text style={styles.caption}>손님 대화는 이 브라우저에 저장돼요.</Text>}
+              {user ? <AccountPanel user={user} /> : <>
+                <Text style={styles.caption}>손님 대화 기록은 이 기기에만 남아요. AI 답변을 만들거나 캐릭터 음성으로 읽을 때는 대화 처리를 위해 글을 전송해요.</Text>
+                <Link href="/member" style={styles.sourceLink}>카카오 로그인하기</Link>
+              </>}
               {Platform.OS === 'web' && <View style={{ gap: 12, marginTop: 12 }}>
-                {!user && <a href="/member">회원 로그인</a>}
                 <a href="/">앱 소개로 돌아가기</a>
               </View>}
+            </ScrollView>}
+            {panel === 'payment' && <ScrollView>
+              <Text style={styles.caption}>현재 결제를 준비하고 있어요. 지금까지 나눈 이야기는 ‘이전 대화’에서 다시 볼 수 있어요.</Text>
             </ScrollView>}
             {panel === 'sources' && <ScrollView><SourceLinks exchange={turn} /></ScrollView>}
             {panel === 'friends' && <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
@@ -440,9 +458,9 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             {panel === 'history' && <ConversationHistory archive={archive} friend={friend} topic={turn.topic} pending={conversation.pendingExchange} />}
             {panel === 'keyboard' && (
               <MessageComposer guest={!user} inputRef={composerInput} draft={draft}
-                onChange={changeDraft} onSend={() => void send(draft)} error={failed?.voice ? undefined : failed?.error}
-                onDeviceReply={canRetry ? () => void send(draft, { deviceOnly: true }) : undefined}
-                preferDevice={failed?.preferDevice}
+                onChange={changeDraft} onSend={() => void send(draft, { retryEntryId: canRetry ? failed.entryId : undefined })}
+                onDeviceReply={canRetry ? () => void send(draft, { deviceOnly: true, retryEntryId: failed.entryId }) : undefined}
+                preferDevice={failed?.code === 'daily_limit'} error={failed?.voice ? undefined : failed?.error}
                 onNewRound={turn.topic === '끝말잇기' && (turn.usedWords?.length ?? 0) > 1 && !draft.trim() ? () => void send('새 판') : undefined}
                 placeholder={turn.topic === '끝말잇기' ? wordChainStartPhrase(turn.word) + ' 시작하는 단어' : '하고 싶은 이야기를 써 주세요.'}
               />

@@ -5,8 +5,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { clearConversation } from '../conversationStorage';
 import { clearHistory } from '../history/device';
+import { completeDeviceGuestLogin, restoreDeviceGuestSession } from './guestDevice';
 import { getSession, getSessionRevision, sessionHeaders, setSession } from './state';
-import type { LoginProvider, Session } from './types';
+import type { LoginProvider, Member, Session } from './types';
 
 const sessionKey = 'malddokmu.auth.session.v1';
 const pendingKey = 'malddokmu.auth.pending.v1';
@@ -103,15 +104,30 @@ export async function restoreSession(): Promise<void> {
   // 웹에서는 다른 탭에서 바꾼 계정까지 현재 브라우저 쿠키로 확인한다.
   if (Platform.OS === 'web' && session.token.startsWith('web-')) return restoreWebSession(stillCurrent);
   try {
-    const response = await fetchAuth('session', { headers: { Authorization: `Bearer ${session.token}` } }, 15000);
-    if (!stillCurrent()) return;
-    if (response.status === 401) { await persistSession(null, stillCurrent); return; }
-    if (!response.ok) throw new Error('로그인 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
-    const { user } = await response.json();
-    await acceptSession({ ...session, user }, stillCurrent);
+    const restored = await restoreDeviceGuestSession(async guestHeaders => {
+      const headers = { Authorization: `Bearer ${session.token}`, ...guestHeaders };
+      const response = await fetchAuth('session', { headers }, 15000);
+      if (!stillCurrent()) return;
+      if (response.status === 401) { await persistSession(null, stillCurrent); return; }
+      if (!response.ok) throw new Error('로그인 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+      return await response.json() as { user: Member; guestToken?: string };
+    }, stillCurrent);
+    if (restored) await acceptSession({ ...session, user: restored.user }, stillCurrent);
   } catch (error) {
     if (stillCurrent()) throw error;
   }
+}
+
+async function completeSession(body: Record<string, string>): Promise<void> {
+  const init = post(body);
+  if (Platform.OS === 'web') {
+    init.headers = { ...init.headers, 'X-Malddokmu-Browser': '1' };
+    await acceptSession(await authRequest('complete', init));
+    return;
+  }
+  const { user, token, expiresAt } = await completeDeviceGuestLogin(headers =>
+    authRequest('complete', { ...init, headers: { ...init.headers, ...headers } }));
+  await acceptSession({ user, token, expiresAt });
 }
 
 async function exchangeBrowserTicket(ticket: string): Promise<void> {
@@ -126,10 +142,7 @@ async function exchangeBrowserTicket(ticket: string): Promise<void> {
     await write(pendingKey, null);
     throw new Error('로그인을 다시 시작해 주세요.');
   }
-  const init = post({ ticket, verifier });
-  if (Platform.OS === 'web') init.headers = { ...init.headers, 'X-Malddokmu-Browser': '1' };
-  const session = await authRequest('complete', init);
-  await acceptSession(session);
+  await completeSession({ ticket, verifier });
   await write(pendingKey, null);
 }
 
@@ -159,7 +172,7 @@ export async function signIn(provider: LoginProvider): Promise<void> {
     if (provider === 'kakao') {
       const Kakao = await import('@react-native-seoul/kakao-login');
       const token = await Kakao.login();
-      await acceptSession(await authRequest('complete', post({ state: start.state, verifier, accessToken: token.accessToken })));
+      await completeSession({ state: start.state, verifier, accessToken: token.accessToken });
     } else if (Platform.OS === 'ios') {
       if (!await AppleAuthentication.isAvailableAsync()) throw new Error('이 기기에서는 Apple 로그인을 사용할 수 없어요. 카카오 로그인을 이용해 주세요.');
       const credential = await AppleAuthentication.signInAsync({
@@ -167,7 +180,7 @@ export async function signIn(provider: LoginProvider): Promise<void> {
       });
       if (credential.state !== start.state || !credential.authorizationCode) throw new Error('Apple 로그인 요청을 확인하지 못했어요.');
       const name = credential.fullName ? AppleAuthentication.formatFullName(credential.fullName) : '';
-      await acceptSession(await authRequest('complete', post({ state: start.state, verifier, code: credential.authorizationCode, name })));
+      await completeSession({ state: start.state, verifier, code: credential.authorizationCode, name });
     } else {
       await write(pendingKey, JSON.stringify({ verifier }));
       const result = await WebBrowser.openAuthSessionAsync(start.url, returnUrl);

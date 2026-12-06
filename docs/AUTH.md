@@ -1,6 +1,6 @@
 # 카카오·Apple 로그인 연결
 
-첫 화면에서는 **카카오톡으로 로그인**할 수 있다. 웹·Android·iOS 모두 **Apple 로그인 준비 중**을 표시한다. Apple 인증을 열 때는 아래 개발자 설정을 마친 뒤 앱과 웹 배포 환경에 `EXPO_PUBLIC_APPLE_LOGIN_ENABLED=true`를 설정하고 다시 빌드한다. 처음 인증하면 회원을 만들고 다음부터는 같은 회원으로 연결한다.
+iOS·Android·웹의 첫 화면에서 **로그인 없이 무료로 대화하기** 또는 **카카오톡으로 로그인**을 선택한다. 웹·Android·iOS 모두 **Apple 로그인 준비 중**을 표시한다. Apple 인증을 열 때는 아래 개발자 설정을 마친 뒤 앱과 웹 배포 환경에 `EXPO_PUBLIC_APPLE_LOGIN_ENABLED=true`를 설정하고 다시 빌드한다. 처음 인증하면 회원을 만들고 다음부터는 같은 회원으로 연결한다.
 
 카카오 네이티브 앱 키는 저장소의 `app.json`에 포함되어 있다. 실제 계정 인증에는 아래의 개발자 콘솔·서버 설정과 Apps Script 배포도 필요하다. 테스트의 소셜 응답은 가상 데이터이며 실제 인증 성공을 대신하지 않는다.
 
@@ -15,8 +15,8 @@
 
    이 값은 로그인 요청 서명과 Apple 연결 해제 정보 암호화에 사용한다. 운영 중 임의로 교체하면 기존 Apple 회원의 연결 해제 정보를 읽을 수 없으므로 안전하게 백업한다.
 3. [Apps Script 코드](../backend/apps-script/Code.gs)를 기존 시트에 연결된 편집기에 반영하고 `setupDatabase`를 실행한다. 기존 대화 행은 유지되며 **회원**, **로그인 세션**, **사용한 로그인 요청** 탭이 추가된다.
-4. Apps Script의 **배포 관리 → 수정 → 새 버전**으로 웹 앱을 갱신한다. 기존 `CHAT_SHEETS_URL`, `CHAT_SHEETS_KEY`, 스크립트 속성 `WRITER_SHA256` 설정은 유지한다. 시트는 비공개로 둔다.
-5. Expo API 서버를 HTTPS로 배포하고 그 주소를 `AUTH_PUBLIC_URL`에 넣는다. 예: `https://api.example.com`. 네이티브 빌드가 이 주소로 대화·회원 API를 요청하므로, **서버를 먼저 배포하고 그 주소로 앱을 빌드**한다. Netlify Drop의 정적 파일 업로드만으로는 이 API 서버가 실행되지 않는다. [Expo API 배포](https://docs.expo.dev/router/web/api-routes/#native-deployment)
+4. Apps Script에서 **배포 → 배포 관리 → 기존 웹 앱 → 수정(연필) → 버전 → 새 버전 → 배포**를 선택한다. 같은 배포를 수정하면 서버가 쓰는 `/exec` 주소(`CHAT_SHEETS_URL`)가 유지된다. 웹 앱은 소유자 권한으로 실행하고, 서버의 `CHAT_SHEETS_KEY`와 스크립트 속성 `WRITER_SHA256`으로 요청을 검증한다. 시트는 비공개로 둔다. [Google 배포 안내](https://developers.google.com/apps-script/guides/versions)
+5. 운영 웹과 `/api/*`를 같은 HTTPS 주소에서 제공하고 `AUTH_PUBLIC_URL`을 그 주소로 설정한다. 말똑무의 운영 주소는 `https://malddokmu.netlify.app`이며 `/api/*`는 Netlify Functions가 처리한다. 네이티브 빌드도 이 서버에 요청하므로 서버 주소를 설정한 뒤 앱을 빌드한다. [Expo API 배포](https://docs.expo.dev/router/web/api-routes/#native-deployment)
 
 로컬 iOS 개발 서버에서는 카카오와 Apple 네이티브 인증을 테스트할 수 있다. Android의 Apple 인증은 브라우저 콜백을 받기 때문에 공개 HTTPS 서버가 먼저 필요하다.
 
@@ -24,24 +24,33 @@
 
 ## 2. 카카오 개발자 앱
 
-1. [Kakao Developers](https://developers.kakao.com/)에서 말똑무 앱을 만든다.
-2. iOS Bundle ID와 Android 패키지명을 각각 `com.malddokmu.app`으로 등록한다. Android는 사용하는 개발·배포 서명 인증서의 **키 해시**도 등록한다. 빌드마다 서명키가 달라지면 해당 해시를 추가한다.
-3. 카카오 로그인을 활성화한다. 닉네임 동의 항목을 설정할 수 있지만, 닉네임을 받지 못해도 로그인은 가능하다. 나이·이메일은 이번 구현에서 요청하지 않는다.
-4. 네이티브 앱 키는 저장소에서 공유한다. 서버에는 앱 ID와 Admin 키를 설정한다.
+### 웹 로그인 연결
 
-   | 설정 | 값 | 위치 |
-   | --- | --- | --- |
-   | `kakaoAppKey` | Native 앱 키 | `app.json`의 `@react-native-seoul/kakao-login` 플러그인 |
-   | `KAKAO_APP_ID` | 개발자 앱의 숫자 ID | 서버 전용 |
-   | `KAKAO_ADMIN_KEY` | Admin 키 | 서버 전용, 탈퇴 시 연결 해제 |
-   | `KAKAO_REST_API_KEY` | 같은 앱의 REST API 키 | 서버의 웹 로그인 |
-   | `KAKAO_CLIENT_SECRET` | REST API 키의 카카오 로그인 Client secret | 활성화된 경우 서버에 설정 |
+1. [카카오 앱 관리](https://developers.kakao.com/console/app)에서 Android 패키지와 키 해시를 등록한 **기존 말똑무 앱**을 연다. **카카오 로그인 → 일반 → 사용 설정**에서 상태가 **ON**인지 확인한다.
+2. **앱 → 플랫폼 키 → REST API 키**에서 서버가 사용하는 키를 선택한다. **리다이렉트 URI → 카카오 로그인 리다이렉트 URI**에 아래 주소가 있는지 확인하고, 없으면 추가해 저장한다.
 
-   REST API 키의 카카오 로그인 Redirect URI에는 운영 `AUTH_PUBLIC_URL`에 `/api/auth/kakao-callback`을 붙인 전체 주소를 등록한다. 웹 브라우저에서 받은 인가 코드는 서버에서 교환하며, 앱에서도 같은 카카오 회원번호로 기존 회원을 찾는다.
+   ```text
+   https://malddokmu.netlify.app/api/auth/kakao-callback
+   ```
 
-5. 새 기기에서는 저장소를 받은 뒤 iOS·Android 앱을 빌드하면 플러그인이 네이티브 앱 키와 로그인 복귀용 URL 스킴을 설정한다. 네이티브 앱 키를 교체할 때는 `app.json`을 수정하고 다시 빌드한다.
+3. 같은 키의 값을 서버 환경 변수 `KAKAO_REST_API_KEY`에 설정한다. 해당 키의 **클라이언트 시크릿 → 카카오 로그인**이 켜져 있으면 코드를 `KAKAO_CLIENT_SECRET`에 설정한다. 새 REST API 키는 기본으로 켜져 있다. 운영 값은 Netlify의 **Project configuration → Environment variables**에서 확인하고, 변경할 때는 **Production** 환경의 **Functions**에서 읽을 수 있게 저장한다. 값 변경은 다음 배포에 반영된다. 로컬에서 쓸 값은 `.env.local`에 보관한다. [카카오 플랫폼 키](https://developers.kakao.com/docs/ko/app-setting/app) · [Netlify 함수 환경 변수](https://docs.netlify.com/build/functions/environment-variables/)
+4. 같은 브라우저 탭에서 **카카오톡으로 로그인**을 눌러 동의한 뒤, 말똑무의 설정에 계정이 표시되는지 확인한다. 새로고침해서 로그인이 유지되는지 확인하고 로그아웃한다. [운영 웹 로그인](https://malddokmu.netlify.app/talk)
 
-[카카오 설정 안내](https://developers.kakao.com/docs/ko/kakaologin/prerequisite) · [사용 중인 React Native 라이브러리](https://github.com/crossplatformkorea/react-native-kakao-login)
+서버가 카카오 REST API로 인가 코드를 교환한다. 이 흐름에는 JavaScript SDK 도메인 등록이 필요 없다. `KOE006`이 표시되면 서버가 사용하는 REST API 키에 등록한 주소의 도메인과 경로가 위 주소와 정확히 일치하는지 확인한다. [카카오 로그인 설정](https://developers.kakao.com/docs/ko/kakaologin/prerequisite) · [카카오 오류 코드](https://developers.kakao.com/docs/ko/kakaologin/trouble-shooting)
+
+### 로컬 웹에서 확인할 수 있는 범위
+
+`npm run web`으로 여는 기본 HTTP 주소에서는 로그인 화면과 손님 화면을 확인할 수 있다. 실제 웹 로그인을 개발 서버에서 끝까지 확인하려면 웹과 `/api/*`를 **같은 HTTPS 개발 주소**에서 열고 `AUTH_PUBLIC_URL`을 그 주소로 지정한다. 카카오에는 그 주소에 `/api/auth/kakao-callback`을 붙여 추가 등록하고, 같은 탭에서 로그인을 시작한다. 로그인 요청을 확인하는 값은 시작한 탭과 주소에 보관되고 서버는 같은 주소에 보안 쿠키를 발급하므로, `http://localhost`에서 시작해 운영 주소로 돌아오면 로그인을 마칠 수 없다.
+
+### 네이티브 앱과 공용 서버 설정
+
+| 설정 | 용도 |
+| --- | --- |
+| `kakaoAppKey` | `app.json`의 카카오 네이티브 플러그인에 설정된 Native 앱 키 |
+| `KAKAO_APP_ID` | 서버가 로그인 결과를 확인할 때 쓰는 같은 카카오 앱의 숫자 ID |
+| `KAKAO_ADMIN_KEY` | 탈퇴할 때 카카오 연결을 해제하는 서버 전용 Admin 키 |
+
+네이티브 앱의 iOS Bundle ID와 Android 패키지명은 `com.malddokmu.app`이다. Android 서명 인증서가 바뀌면 **앱 → 플랫폼 키 → 네이티브 앱 키**에 새 키 해시를 추가한다. 네이티브 키를 교체하면 `app.json`을 수정하고 앱을 다시 빌드한다. 닉네임은 선택 사항이며 말똑무는 나이·이메일을 요청하지 않는다. [카카오 플랫폼 키](https://developers.kakao.com/docs/ko/app-setting/app) · [React Native 카카오 로그인](https://github.com/crossplatformkorea/react-native-kakao-login)
 
 ## 3. Apple Developer
 
@@ -83,7 +92,7 @@ npx expo run:android
 - **내 계정**에서 로그아웃하거나 회원 탈퇴를 진행한다. 탈퇴는 제공자 연결 해제, 서버의 해당 회원·대화·세션 삭제, 현재 기기의 해당 회원 기록 삭제를 수행한다. 삭제 요청을 다시 확인하기 위한 익명 토큰 해시 영수증은 최대 하루 뒤 새 로그인 시 정리된다.
 - 다른 기기의 로컬 기록을 원격으로 지우는 기능은 없다. 서버 세션이 차단되면 해당 기기에서 재로그인이 필요하며, 이전 회원 기록은 다른 계정에 표시되지 않는다.
 - **이전 대화**는 현재 기기의 회원별 최근 기록이다. 서버의 다른 기기 기록을 내려받는 기능은 아직 없다. 로그인 도입 전의 설치별 기록은 보존하되 새 회원에게 임의로 귀속하거나 업로드하지 않는다.
-- 회원별 하루 AI 대화·캐릭터 음성 한도를 쓰려면 최신 Apps Script를 먼저 배포하고 서버에서 `CHAT_DAILY_LIMIT`·`TTS_DAILY_LIMIT`를 설정한다. 첫 예약 시 **회원별 이용 횟수** 탭을 만든다. 회원별로 마지막 이용 날짜와 두 요청 횟수만 저장하고, 탈퇴할 때 해당 행도 삭제한다.
+- 서버에서 손님 체험과 회원 이용량을 확인하려면 위의 절차로 최신 Apps Script를 기존 웹 앱에 배포한다. 손님 체험을 식별하는 정보는 iOS·Android 앱의 기기 보안 저장소 또는 웹 브라우저의 쿠키에 보관한다. 손님 대화 원문은 사용한 기기의 앱 또는 브라우저에 남고, 시트에는 이용량 확인을 위한 요청 ID·처리 상태·시각과 답변을 확인하는 해시를 저장한다. 같은 앱이나 브라우저에서 처음 카카오 계정으로 로그인하면 그 손님의 누적 이용량이 해당 회원에게 합산된다. 손님 대화 원문은 회원 기록표에 복사하지 않는다. 회원 대화 기록은 비공개 시트에 저장하며, 같은 계정으로 로그인한 기기는 이용량을 공유한다.
 - 로그인 화면과 **내 계정 → 개인정보 이용 안내**에서 계정·대화·음성의 처리 방식과 탈퇴 경로를 읽을 수 있다. 웹의 `/privacy`도 로그인 없이 열린다. 제공자 측 연결 해제 웹훅은 별도 출시 준비 항목이다.
 
 ## 스토어에 등록할 개인정보처리방침
