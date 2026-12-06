@@ -143,19 +143,44 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   width: 100%;
   max-width: 760px;
   margin: 0;
-  mix-blend-mode: multiply;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr);
+  align-items: center;
+  background: #f3ecdf;
+  border-radius: 20px;
+  overflow: hidden;
 }
-.intro-scene > img {
-  --intro-fade-x: linear-gradient(to right, transparent, #0000001f 5%, #0000006b 10%, #000000c7 17%, #000 24%, #000 78%, #0000008c 87%, #0000001f 96%, transparent);
-  --intro-fade-y: linear-gradient(to bottom, transparent, #00000047 5%, #000000bf 10%, #000 16%, #000 80%, #00000073 90%, #00000024 96%, transparent);
-  width: 100%;
+.intro-scene > .daughter-art {
+  display: block;
+  align-self: stretch;
+  width: 105%;
   height: auto;
-  aspect-ratio: 3 / 2;
-  -webkit-mask-image: var(--intro-fade-x), var(--intro-fade-y);
-  mask-image: var(--intro-fade-x), var(--intro-fade-y);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  object-fit: cover;
+  object-position: 52% 50%;
+  mask-image: linear-gradient(to right, #000 84%, transparent);
 }
+.family-chat {
+  position: relative;
+  margin: clamp(8px, 2.8cqw, 22px) clamp(6px, 2.4cqw, 18px) clamp(8px, 2.8cqw, 22px) 0;
+  padding: clamp(9px, 2.6cqw, 20px);
+  background: #dce7e9;
+  border-radius: clamp(12px, 2.8cqw, 22px);
+  color: #29332f;
+  box-shadow: 0 3px 16px #3b4b4112;
+}
+.family-chat-title { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid #bacccd; }
+.family-chat-title img { width: clamp(26px, 6cqw, 38px); height: auto; border-radius: 50%; background: #faf3e9; }
+.family-chat-title small, .family-chat-title strong { display: block; }
+.family-chat-title small { font-size: 12px; color: #495d60; }
+.family-chat-title strong { font-size: clamp(18px, 3.8cqw, 24px); line-height: 1.25; }
+.family-messages { display: grid; gap: clamp(8px, 2.2cqw, 16px); margin: 14px 0 0; padding: 0; list-style: none; }
+.family-messages li {
+  max-width: 92%; padding: .5em .65em; font-size: clamp(14px, 3cqw, 20px); line-height: 1.42;
+  word-break: keep-all; overflow-wrap: anywhere; text-align: left;
+}
+.family-messages .from-daughter { justify-self: end; background: #ffe783; border-radius: 12px 3px 12px 12px; }
+.family-messages .from-mother { justify-self: start; background: #fffdf7; border-radius: 3px 12px 12px 12px; }
 .intro .thoughts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
