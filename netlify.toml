@@ -1,5 +1,7 @@
 [build]
   base = "webapp"
+  # Git 푸시로 시작한 빌드는 건너뛴다. 요청받은 배포는 수동으로 진행한다.
+  ignore = "exit 0"
   command = "npm run build:site"
   publish = "dist/client"
   functions = "netlify/functions"
