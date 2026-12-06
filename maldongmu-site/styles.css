@@ -360,30 +360,72 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
 .footer .font-credit { font-size: 12px; line-height: 1.7; margin-top: 5px; }
 .font-credit a { text-decoration: underline; text-underline-offset: 3px; }
 
-/* Source-check conversation and side-by-side examples of familiar phone screens. */
+/* 덕수의 질문과 복실이의 답을 한 장면으로 보여 줍니다. */
 .source-story { background: #f4f0e6; }
 .source-story-grid {
-  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-  align-items: center; gap: clamp(28px, 5vw, 84px);
+  display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  align-items: center; gap: clamp(28px, 4vw, 68px);
 }
 .source-story h2 {
   margin: 16px 0 22px; color: var(--ink); font-size: clamp(32px, 4.4vw, 58px);
   letter-spacing: -.055em; line-height: 1.2; word-break: keep-all;
 }
 .source-story h2 span { color: var(--green); }
-.source-story-copy p { max-width: 40em; font-size: clamp(17px, 1.6vw, 21px); line-height: 1.75; word-break: keep-all; }
+.source-story-copy p { max-width: 28em; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.8; word-break: keep-all; }
 .source-story-copy p + p { margin-top: 14px; }
-.source-example { margin: 0; width: min(100%, 435px); justify-self: center; }
-.health-history {
-  display: block; position: relative; overflow: hidden; aspect-ratio: 390 / 464;
-  border-radius: 20px; background: #fffcf6; box-shadow: 0 6px 26px #453e2f15;
+.source-example { margin: 0; width: min(100%, 670px); justify-self: center; container-type: inline-size; }
+.source-scene {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center;
+  gap: clamp(12px, 3cqw, 22px); padding: clamp(16px, 4cqw, 30px);
+  border-radius: 24px; background: #e4ebe2;
 }
-.health-history img { position: absolute; bottom: 0; display: block; width: 100%; height: auto; }
+.spoken-question { display: grid; align-content: center; justify-items: center; }
+.spoken-question blockquote {
+  position: relative; z-index: 1; width: 100%; margin: 0; padding: clamp(14px, 3cqw, 22px);
+  background: #fffdf8; border-radius: 18px; color: #2d3b32;
+  font-size: clamp(17px, 3.4cqw, 22px); font-weight: 550; line-height: 1.5; letter-spacing: -.025em;
+}
+.spoken-question blockquote::after {
+  content: ''; position: absolute; top: 100%; left: 36%; border: 10px solid transparent;
+  border-top-color: #fffdf8; border-left-color: #fffdf8;
+}
+.spoken-question .speaker {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 7px;
+  font-size: .83em; color: #48654f;
+}
+.speaker svg { width: 14px; height: 18px; }
+.spoken-question img { display: block; width: min(100%, 248px); height: auto; margin-top: 10px; }
+.companion-answer { display: grid; justify-items: center; gap: 8px; width: min(100%, 270px); justify-self: center; }
+.companion-answer img {
+  display: block; width: 100%; height: auto; aspect-ratio: 720 / 1000; object-fit: cover; object-position: top;
+  border: 3px solid #415248; border-radius: 22px; background: #fffdf8; box-shadow: 0 6px 16px #3243361c;
+}
+.companion-answer > span { font-size: .875rem; color: var(--deep); text-decoration: underline; text-underline-offset: .2em; }
 .source-example figcaption {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline;
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline;
   margin-top: 12px; color: #52604e; font-size: .94rem; line-height: 1.65;
 }
-.source-example a { color: var(--deep); text-decoration: underline; text-underline-offset: .22em; }
+.example-sources { justify-self: end; }
+.example-sources summary { cursor: pointer; color: var(--deep); text-decoration: underline; text-underline-offset: .22em; }
+.example-sources p { margin-block: 6px; }
+.example-sources a { display: block; color: var(--deep); text-decoration: underline; text-underline-offset: .22em; }
+@container (max-width: 455px) {
+  .source-scene { grid-template-columns: 1fr; gap: 18px; }
+  .spoken-question { grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); align-items: center; }
+  .spoken-question blockquote { grid-area: 1 / 2; }
+  .spoken-question blockquote::after {
+    top: 50%; left: -8px; width: 14px; height: 14px; border: 0; background: #fffdf8; transform: rotate(45deg);
+  }
+  .spoken-question img { grid-area: 1 / 1; margin: 0; }
+  .companion-answer { width: min(88%, 280px); }
+  .source-example figcaption { grid-template-columns: 1fr; }
+  .example-sources { justify-self: start; }
+}
+@media (min-width: 800px) and (max-width: 1020px) {
+  .source-story-grid { grid-template-columns: 1fr; }
+  .source-story-copy { width: min(100%, 670px); justify-self: center; }
+  .source-story-copy p { max-width: 36em; }
+}
 .app-friend-picker {
   margin-top: 24px; max-width: 440px; padding: 16px 20px 8px; color: #30362f;
   background: #fffcf7; border-radius: 20px; box-shadow: 0 6px 26px #453e2f12;
