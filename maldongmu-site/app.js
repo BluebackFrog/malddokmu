@@ -4,11 +4,11 @@
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 const characters = {
-  boksil: {name: '복실이', description: '마당에서 반겨주는 강아지', title: '반가운 친구 복실이', file: '01-boksil.png', width: 1199, height: 1312, greeting: '“오셨어요? 오늘 이야기가 궁금해요!”'},
-  hodam: {name: '호담이', description: '어흥보다 수다가 좋은 호랑이', title: '입담 좋은 친구 호담이', file: '02-hodam.png', width: 1024, height: 1536, greeting: '“어흥~ 놀라셨슈?\n저 수다 떨러 왔어유.”'},
-  dodam: {name: '도담이', description: '이야기보따리를 푸는 도깨비', title: '능청스러운 친구 도담이', file: '03-dodam.png', width: 1222, height: 1287, greeting: '“반가워유. 오늘은 어땠어유?”'},
-  boksoon: {name: '복순 할머니', description: '살가운 전라도 이웃', title: '정겨운 친구 복순 할머니', file: '05-boksoon.png', width: 1024, height: 1536, greeting: '“어서 오세요잉. 오늘은 어찌 지내셨어요?”'},
-  deoksu: {name: '덕수 할아버지', description: '느긋한 경상도 이야기꾼', title: '푸근한 친구 덕수 할아버지', file: '06-deoksu.png', width: 1024, height: 1536, greeting: '“어서 오이소. 오늘 하루는 어땠습니꺼?”'}
+  boksil: {name: '복실이', home: '햇살 드는 마당', file: '01-boksil.webp', width: 1199, height: 1312},
+  hodam: {name: '호담이', home: '소나무 숲', file: '02-hodam.webp', width: 1024, height: 1536},
+  dodam: {name: '도담이', home: '숲속 정자', file: '03-dodam.webp', width: 1222, height: 1287},
+  boksoon: {name: '복순 할머니', home: '아늑한 거실', file: '05-boksoon.webp', width: 1024, height: 1536},
+  deoksu: {name: '덕수 할아버지', home: '한옥 마루', file: '06-deoksu.webp', width: 1024, height: 1536}
 };
 let activeCharacter = 'hodam';
 if ('IntersectionObserver' in window) {
@@ -46,7 +46,7 @@ function updateClosingArtwork() {
   $$('[data-closing-companion]').forEach((silhouette, index) => {
     const friend = otherFriends[index];
     silhouette.dataset.closingCompanion = friend;
-    silhouette.style.setProperty('--friend-art', `url("assets/optimized/${characters[friend].file.replace('.png', '.webp')}")`);
+    silhouette.style.setProperty('--friend-art', `url("assets/optimized/${characters[friend].file}")`);
   });
 }
 function selectCharacter(key, announce = false) {
@@ -55,18 +55,26 @@ function selectCharacter(key, announce = false) {
   activeCharacter = key;
   document.body.dataset.character = key;
   $$('[data-companion-image]').forEach(image => {
-    image.src = `assets/optimized/${character.file.replace('.png', '.webp')}`;
+    image.src = `assets/optimized/${character.file}`;
     image.width = character.width;
     image.height = character.height;
-    image.alt = image.dataset.companionImage === 'decorative' ? '' : `${character.description} ${character.name}`;
   });
   updateClosingArtwork();
-  $('#friend-greeting').textContent = character.greeting;
-  $('#friend-description').textContent = character.description;
-  $('#friend-name').textContent = character.title;
+  const room = `assets/optimized/app-scenes/${key}-room.webp`;
+  const roomLink = $('#friend-room-link');
+  roomLink.href = room;
+  $('#friend-room-image').src = room;
+  $('#friend-room-image').alt = `${character.home}에서 반겨 주는 ${character.name}의 앱 대화방`;
+  $('#friend-room-name').textContent = `${character.name} 대화방`;
   $$('[data-character-select]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.characterSelect === key)));
   setScene(Math.max(0, activeScene), true);
-  if (announce) $('#character-announcement').textContent = `${character.name}의 모습을 보고 있어요. ${character.greeting}`;
+  if (announce) {
+    $('#character-announcement').textContent = `${character.name} 대화방을 보고 있어요.`;
+    if (window.matchMedia('(max-width: 799px)').matches) {
+      roomLink.focus({preventScroll: true});
+      roomLink.scrollIntoView({block: 'start'});
+    }
+  }
 }
 $$('[data-character-select]').forEach(button => {
   const key = button.dataset.characterSelect;
