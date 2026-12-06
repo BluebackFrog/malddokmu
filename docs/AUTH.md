@@ -37,7 +37,7 @@
    | `KAKAO_REST_API_KEY` | 같은 앱의 REST API 키 | 서버의 웹 로그인 |
    | `KAKAO_CLIENT_SECRET` | REST API 키의 카카오 로그인 Client secret | 활성화된 경우 서버에 설정 |
 
-   REST API 키의 카카오 로그인 Redirect URI에 `https://malddokmu.netlify.app/api/auth/kakao-callback`을 등록한다. 웹 브라우저에서 받은 인가 코드는 서버에서 교환하며, 앱에서도 같은 카카오 회원번호로 기존 회원을 찾는다.
+   REST API 키의 카카오 로그인 Redirect URI에는 운영 `AUTH_PUBLIC_URL`에 `/api/auth/kakao-callback`을 붙인 전체 주소를 등록한다. 웹 브라우저에서 받은 인가 코드는 서버에서 교환하며, 앱에서도 같은 카카오 회원번호로 기존 회원을 찾는다.
 
 5. 새 기기에서는 저장소를 받은 뒤 iOS·Android 앱을 빌드하면 플러그인이 네이티브 앱 키와 로그인 복귀용 URL 스킴을 설정한다. 네이티브 앱 키를 교체할 때는 `app.json`을 수정하고 다시 빌드한다.
 
@@ -52,7 +52,7 @@
 5. Services ID의 웹 설정에 `AUTH_PUBLIC_URL`의 도메인과 다음 Return URL을 정확히 등록한다.
 
    ```text
-   https://malddokmu.netlify.app/api/auth/apple-callback
+   ${AUTH_PUBLIC_URL}/api/auth/apple-callback
    ```
 
 iPhone에서는 Apple의 네이티브 로그인 창을 사용한다. Android에서는 시스템 브라우저 인증 후 `malddokmu://auth`로 돌아온다. 웹 콜백에는 짧게 유효한 암호화 티켓만 전달하고, 인증을 시작한 앱의 검증값이 있어야 로그인 세션으로 교환한다.
