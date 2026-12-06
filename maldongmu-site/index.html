@@ -11,7 +11,7 @@
   <script src="app.js" defer></script>
   <script src="signup.js" defer></script>
 </head>
-<body data-character="hodam">
+<body data-character="boksil">
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
     <symbol id="icon-mic" viewBox="0 0 32 40"><rect x="10" y="2" width="12" height="22" rx="6" fill="currentColor"/><path d="M4 18v3a12 12 0 0 0 24 0v-3M16 33v5M10 38h12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
     <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -78,7 +78,7 @@
         </div>
         <figure class="source-example">
           <a class="health-history" href="assets/optimized/vitamin-c-history.webp">
-            <img src="assets/optimized/vitamin-c-history.webp" width="780" height="1620" loading="lazy" decoding="async" alt="말똑무 앱 대화 예시. 비타민 C 영양제로 감기를 예방할 수 있느냐는 질문에 호담이가 답해요. 대부분의 사람에게는 감기를 막아 주지 않아요. 다만 평소 꾸준히 먹은 사람은 감기에 걸렸을 때 앓는 기간이 조금 짧아질 수 있어요.">
+            <img src="assets/optimized/vitamin-c-history.webp" width="780" height="1620" loading="lazy" decoding="async" alt="말똑무 앱 대화 예시. 비타민 C 영양제로 감기를 예방할 수 있느냐는 질문에 복실이가 답해요. 대부분의 사람에게는 감기를 막아 주지 않아요. 다만 평소 꾸준히 먹은 사람은 감기에 걸렸을 때 앓는 기간이 조금 짧아질 수 있어요.">
             <span class="sr-only">전체 앱 화면 크게 보기</span>
           </a>
           <figcaption><span>앱에 담은 건강정보 대화 예시</span><a href="https://ods.od.nih.gov/factsheets/VitaminC-consumer/" target="_blank" rel="noopener noreferrer">답변 근거 · 미국 국립보건원 <span aria-hidden="true">↗</span></a></figcaption>
@@ -94,18 +94,18 @@
           <p>오늘 이야기하고 싶은 친구를 눌러 보세요. 그 친구가 지내는 대화방을 미리 볼 수 있어요.</p>
           <div class="app-friend-picker" role="group" aria-labelledby="friend-picker-title">
             <h3 id="friend-picker-title" tabindex="-1">말동무 선택</h3>
-            <button type="button" data-character-select="hodam" aria-pressed="true"><img src="assets/optimized/app-portraits/02-hodam-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>호담이</strong><small>어흥보다 수다가 좋은 호랑이</small></span></button>
-            <button type="button" data-character-select="boksil" aria-pressed="false"><img src="assets/optimized/app-portraits/01-boksil-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>복실이</strong><small>마당에서 반겨주는 강아지</small></span></button>
+            <button type="button" data-character-select="boksil" aria-pressed="true"><img src="assets/optimized/app-portraits/01-boksil-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>복실이</strong><small>마당에서 반겨주는 강아지</small></span></button>
+            <button type="button" data-character-select="hodam" aria-pressed="false"><img src="assets/optimized/app-portraits/02-hodam-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>호담이</strong><small>어흥보다 수다가 좋은 호랑이</small></span></button>
             <button type="button" data-character-select="dodam" aria-pressed="false"><img src="assets/optimized/app-portraits/03-dodam-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>도담이</strong><small>이야기보따리를 푸는 도깨비</small></span></button>
-            <button type="button" data-character-select="boksoon" aria-pressed="false"><img src="assets/optimized/app-portraits/05-boksoon-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>복순 할머니</strong><small>살가운 전라도 이웃</small></span></button>
-            <button type="button" data-character-select="deoksu" aria-pressed="false"><img src="assets/optimized/app-portraits/06-deoksu-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>덕수 할아버지</strong><small>느긋한 경상도 이야기꾼</small></span></button>
+            <button type="button" data-character-select="boksoon" aria-pressed="false"><img src="assets/optimized/app-portraits/05-boksoon-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>복순 할머니</strong><small>살갑게 안부를 묻는 이웃</small></span></button>
+            <button type="button" data-character-select="deoksu" aria-pressed="false"><img src="assets/optimized/app-portraits/06-deoksu-thumb.webp" width="48" height="50" alt="" loading="lazy"><span><strong>덕수 할아버지</strong><small>옛이야기를 좋아하는 이야기꾼</small></span></button>
           </div>
           <span class="sr-only" id="character-announcement" role="status"></span>
         </div>
         <figure class="friend-room">
-          <a id="friend-room-link" href="assets/optimized/app-scenes/hodam-room.webp">
-            <img id="friend-room-image" src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="소나무 숲에서 반겨 주는 호담이의 앱 대화방">
-            <span><strong id="friend-room-name">호담이 대화방</strong> · 크게 보기 <span aria-hidden="true">↗</span></span>
+          <a id="friend-room-link" href="assets/optimized/app-scenes/boksil-room.webp">
+            <img id="friend-room-image" src="assets/optimized/app-scenes/boksil-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="햇살 드는 마당에서 반겨 주는 복실이의 앱 대화방">
+            <span><strong id="friend-room-name">복실이 대화방</strong> · 크게 보기 <span aria-hidden="true">↗</span></span>
           </a>
           <a class="pick-again" href="#friend-picker-title">다른 친구 고르기 <span aria-hidden="true">↑</span></a>
         </figure>
@@ -117,8 +117,8 @@
       <div class="story-layout wrap">
         <div class="device-column">
           <div class="device-stage" data-screen="room">
-            <a class="app-preview" id="scene-link" href="assets/optimized/app-scenes/hodam-room.webp">
-              <img id="scene-image" src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="호담이 · 대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면">
+            <a class="app-preview" id="scene-link" href="assets/optimized/app-scenes/boksil-room.webp">
+              <img id="scene-image" src="assets/optimized/app-scenes/boksil-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="복실이 · 대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면">
               <span>화면 크게 보기 <span aria-hidden="true">↗</span></span>
             </a>
           </div>
@@ -135,8 +135,8 @@
               <span class="story-number">목소리로 이야기하고</span>
               <h3>가운데 마이크를 눌러<br><em>내 이야기를 건네요.</em></h3>
               <p>카카오톡에서는 채팅방을, 유튜브에서는 영상을 골라요. 말똑무는 대화방을 열면 바로 가운데에 큰 마이크가 보여요. <strong>‘받아쓰기’</strong>를 눌러 말하고, 적힌 내용을 확인한 뒤 보내세요.</p>
-              <a class="inline-app" href="assets/optimized/app-scenes/hodam-room.webp">
-                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" alt="호담이 · 대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면" loading="lazy" decoding="async"></span>
+              <a class="inline-app" href="assets/optimized/app-scenes/boksil-room.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/boksil-room.webp" width="624" height="1296" alt="복실이 · 대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면" loading="lazy" decoding="async"></span>
                 <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
               </a>
               <div class="familiar-apps">
@@ -156,9 +156,9 @@
             <div class="story-copy reveal">
               <span class="story-number">마음이 가는 친구와</span>
               <h3>낯익은 얼굴이<br><em>먼저 반겨줘요.</em></h3>
-              <p>어흥보다 수다가 좋은 호담이, 전라도 말투가 정겨운 복순 할머니. 대화방 위의 이름을 눌러 마음이 가는 친구를 고르면, 그 친구가 자기 말투로 인사해요.</p>
-              <a class="inline-app" href="assets/optimized/app-scenes/hodam-friends.webp">
-                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-friends.webp" width="624" height="1296" alt="호담이 · 다섯 말동무의 얼굴과 이름, 지금 고른 친구의 체크 표시가 있는 화면" loading="lazy" decoding="async"></span>
+              <p>마당에서 꼬리를 흔들며 반기는 복실이, 살갑게 안부를 묻는 복순 할머니. 대화방 위의 이름을 눌러 마음이 가는 친구를 고르면, 그 친구가 자기 말투로 인사해요.</p>
+              <a class="inline-app" href="assets/optimized/app-scenes/boksil-friends.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/boksil-friends.webp" width="624" height="1296" alt="복실이 · 다섯 말동무의 얼굴과 이름, 지금 고른 친구의 체크 표시가 있는 화면" loading="lazy" decoding="async"></span>
                 <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
               </a>
             </div>
@@ -168,8 +168,8 @@
               <span class="story-number">함께 웃고 즐기며</span>
               <h3>첫마디가 안 떠오르면<br><em>이야기를 골라요.</em></h3>
               <p>‘말동무’를 누르면 친구가 먼저 안부를 물어요. 가볍게 웃고 싶은 날엔 ‘유머’를 눌러 보세요. “왕이 넘어지면 뭐라고 할까요?” 하고 먼저 이야깃거리를 건네요.</p>
-              <a class="inline-app" href="assets/optimized/app-scenes/hodam-topics.webp">
-                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-topics.webp" width="624" height="1296" alt="호담이 · 유머를 골랐을 때 친구가 왕이 넘어지면 뭐라고 할지 묻는 화면" loading="lazy" decoding="async"></span>
+              <a class="inline-app" href="assets/optimized/app-scenes/boksil-topics.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/boksil-topics.webp" width="624" height="1296" alt="복실이 · 유머를 골랐을 때 친구가 왕이 넘어지면 뭐라고 할지 묻는 화면" loading="lazy" decoding="async"></span>
                 <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
               </a>
             </div>
@@ -179,8 +179,8 @@
               <span class="story-number">천천히 편안하게</span>
               <h3>친구가 건넨 답을<br><em>내 속도로 읽어요.</em></h3>
               <p>산책 다녀온 이야기를 건네면 친구의 답이 말풍선에 큰 글씨로 떠요. 듣는 게 더 편한 날에는 말풍선의 스피커를 눌러 ‘답변 자동 읽기’를 켜세요. 다음 답부터 소리로 들을 수 있어요.</p>
-              <a class="inline-app" href="assets/optimized/app-scenes/hodam-reply.webp">
-                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-reply.webp" width="624" height="1296" alt="호담이 · 산책 이야기에 답한 큰 글씨 말풍선과 답변 자동 읽기 스피커가 보이는 화면" loading="lazy" decoding="async"></span>
+              <a class="inline-app" href="assets/optimized/app-scenes/boksil-reply.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/boksil-reply.webp" width="624" height="1296" alt="복실이 · 산책 이야기에 답한 큰 글씨 말풍선과 답변 자동 읽기 스피커가 보이는 화면" loading="lazy" decoding="async"></span>
                 <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
               </a>
             </div>
@@ -189,14 +189,14 @@
       </div>
     </section>
 
-    <section class="invitation section" id="invitation" aria-labelledby="invitation-title"><div class="wrap invitation-inner reveal"><span class="eyebrow">우리가 바라는 건 웃을 일이 있는 하루</span><h2 id="invitation-title">“오늘은 이런 이야기를 했어.”</h2><p>다음 통화에는 부모님의 이야기가<br>하나 더 늘어 있기를.</p><div class="friends-lineup" aria-label="말똑무의 다섯 친구"><img src="assets/optimized/01-boksil.webp" alt="복실이" width="1199" height="1312" loading="lazy"><img src="assets/optimized/05-boksoon.webp" alt="복순 할머니" width="1024" height="1536" loading="lazy"><img src="assets/optimized/02-hodam.webp" alt="호담이" width="1024" height="1536" loading="lazy"><img src="assets/optimized/06-deoksu.webp" alt="덕수 할아버지" width="1024" height="1536" loading="lazy"><img src="assets/optimized/03-dodam.webp" alt="도담이" width="1222" height="1287" loading="lazy"></div><div class="invitation-sign"><span></span> 말똑무 <span></span></div></div></section>
+    <section class="invitation section" id="invitation" aria-labelledby="invitation-title"><div class="wrap invitation-inner reveal"><span class="eyebrow">우리가 바라는 건 웃을 일이 있는 하루</span><h2 id="invitation-title">“오늘은 이런 이야기를 했어.”</h2><p>다음 통화에는 부모님의 이야기가<br>하나 더 늘어 있기를.</p><div class="friends-lineup" aria-label="말똑무의 다섯 친구"><img src="assets/optimized/02-hodam.webp" alt="호담이" width="1024" height="1536" loading="lazy"><img src="assets/optimized/05-boksoon.webp" alt="복순 할머니" width="1024" height="1536" loading="lazy"><img src="assets/optimized/01-boksil.webp" alt="복실이" width="1199" height="1312" loading="lazy"><img src="assets/optimized/06-deoksu.webp" alt="덕수 할아버지" width="1024" height="1536" loading="lazy"><img src="assets/optimized/03-dodam.webp" alt="도담이" width="1222" height="1287" loading="lazy"></div><div class="invitation-sign"><span></span> 말똑무 <span></span></div></div></section>
     <section class="questions section" id="questions" aria-labelledby="questions-title"><div class="wrap faq-grid"><div class="reveal"><span class="eyebrow">궁금한 점</span><h2 id="questions-title">조금만 더<br>알려드릴게요.</h2></div><div class="faq-list reveal"><details><summary>누구를 위한 말동무인가요?<span aria-hidden="true">+</span></summary><p>부모님과 할머니 할아버지처럼 일상에서 편히 이야기할 친구가 필요한 분들을 생각하며 준비하고 있어요.</p></details><details><summary>지금 이용할 수 있나요?<span aria-hidden="true">+</span></summary><p>네. ‘말똑무 만나보기’를 누르면 설치나 회원가입 없이 휴대폰에서 바로 대화할 수 있어요.</p></details><details><summary>소개된 모습 그대로 만나게 되나요?<span aria-hidden="true">+</span></summary><p>더 편안하게 쓰실 수 있도록 다듬고 있어요. 캐릭터와 서비스 내용은 출시 과정에서 달라질 수 있어요.</p></details></div></div></section>
     <section class="closing"><div class="wrap"><div class="closing-copy reveal"><span class="eyebrow">사랑하는 가족이 떠오르셨다면</span><h2>그 하루에<br>이야기할 친구를 선물하세요.</h2><a class="pill light" href="/talk">말똑무 만나보기 <span aria-hidden="true">→</span></a></div><div class="closing-friends" aria-hidden="true">
-      <span class="closing-silhouette" data-closing-companion="boksil"></span>
+      <span class="closing-silhouette" data-closing-companion="hodam"></span>
       <span class="closing-silhouette" data-closing-companion="boksoon"></span>
       <span class="closing-silhouette" data-closing-companion="deoksu"></span>
       <span class="closing-silhouette" data-closing-companion="dodam"></span>
-      <img class="closing-person" data-companion-image="decorative" src="assets/optimized/02-hodam.webp" alt="" width="1024" height="1536" loading="lazy">
+      <img class="closing-person" data-companion-image="decorative" src="assets/optimized/01-boksil.webp" alt="" width="1199" height="1312" loading="lazy">
     </div></div></section>
     <section class="section feedback-section" id="feedback" aria-labelledby="feedback-title">
       <div class="wrap feedback-wrap" id="class-form">

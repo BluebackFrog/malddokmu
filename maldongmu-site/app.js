@@ -10,7 +10,7 @@ const characters = {
   boksoon: {name: '복순 할머니', home: '아늑한 거실', file: '05-boksoon.webp', width: 1024, height: 1536},
   deoksu: {name: '덕수 할아버지', home: '한옥 마루', file: '06-deoksu.webp', width: 1024, height: 1536}
 };
-let activeCharacter = 'hodam';
+let activeCharacter = 'boksil';
 if ('IntersectionObserver' in window) {
   document.documentElement.classList.add('js-motion');
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
@@ -41,7 +41,7 @@ function setScene(index, force = false) {
 }
 function updateClosingArtwork() {
   if (!closingArtworkVisible) return;
-  const otherFriends = ['boksil', 'boksoon', 'hodam', 'deoksu', 'dodam'].filter(friend => friend !== activeCharacter);
+  const otherFriends = ['hodam', 'boksoon', 'boksil', 'deoksu', 'dodam'].filter(friend => friend !== activeCharacter);
   $$('[data-closing-companion]').forEach((silhouette, index) => {
     const friend = otherFriends[index];
     silhouette.dataset.closingCompanion = friend;
