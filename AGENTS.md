@@ -36,6 +36,8 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
+- 사용자가 Netlify 배포를 명시적으로 요청한 경우에만 배포한다. 일반적인 커밋·GitHub 푸시 요청은 GitHub 반영까지만 진행하며, 연결된 `sw` 저장소의 자동 배포 차단 설정을 유지한다.
+
 - 사용자가 다른 브랜치를 명시적으로 지정하지 않으면 작업, 실행, 커밋, 푸시는 모두 `main`에서 한다. 새 브랜치를 만들지 않는다. 작업 전에 현재 브랜치와 작업 폴더가 `main`에 연결되어 있는지 확인한다.
 
 - Write all Git commit messages in English, including the subject and any body.
