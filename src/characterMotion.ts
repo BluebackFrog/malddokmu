@@ -36,9 +36,41 @@ export function fitRestingScene(friend: FriendId, width: number, height: number,
   return { actor, foot, room };
 }
 
-export function breathingScale(phase: number, height: number) {
+export function breathLift(seconds: number, period: number, lift: number, scale: number) {
   'worklet';
-  // 발은 고정하고, 정수리도 한 호흡 동안 최대 1.2dp만 움직인다.
-  const depth = Math.min(0.004, 1.2 / Math.max(1, height));
-  return 1 + depth * (1 - Math.cos(phase * 2 * Math.PI)) / 2;
+  const distance = Math.min(lift, 1.8 / Math.max(0.001, scale));
+  return distance * (1 - Math.cos(seconds * 2 * Math.PI / period)) / 2;
+}
+
+function pulse(t: number) {
+  'worklet';
+  if (t <= 0 || t >= 1) return 0;
+  return Math.sin(Math.PI * t) ** 2;
+}
+
+export function idleAngle(friend: FriendId, seconds: number) {
+  'worklet';
+  if (friend === 'boksil' || friend === 'hodam') {
+    const puppy = friend === 'boksil';
+    const t = (seconds % (puppy ? 5.3 : 9.6)) - (puppy ? 0.65 : 1.35);
+    const duration = puppy ? 2.35 : 4.9;
+    const cycles = puppy ? 3 : 1.5;
+    return (puppy ? 14 : 7.5) * pulse(t / duration) * Math.sin(2 * Math.PI * cycles * t / duration);
+  }
+  if (friend === 'boksoon') {
+    const t = seconds % 16.4;
+    // 손을 들었다가 무릎에서 멈춘다. 가끔 두 번 토닥이고 충분히 쉰다.
+    return 3.7 * (pulse((t - 2.1) / 0.82) + pulse((t - 10.4) / 0.88)) + 2.1 * pulse((t - 11.45) / 0.68);
+  }
+  if (friend === 'deoksu') return 2.25 * pulse(((seconds % 7.8) - 1.5) / 3.2);
+  return 0;
+}
+
+export function mouthOpening(seconds: number) {
+  'worklet';
+  // 짧은 음절과 어절 사이의 쉼. 음성 재생 시작·종료는 실제 플레이어에서 받는다.
+  const phrase = seconds % 1.48;
+  if (phrase >= 1.23) return 0;
+  const syllable = (1 - Math.cos(2 * Math.PI * (phrase * 3.8 + 0.08 * Math.sin(phrase * 8)))) / 2;
+  return Math.min(1, syllable * 1.45) * Math.min(1, (1.23 - phrase) / 0.09);
 }

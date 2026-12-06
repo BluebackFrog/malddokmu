@@ -60,7 +60,8 @@ export function ConversationHistory({ archive, friend, topic, pending }: History
       renderItem={({ item }) => (
         <View style={styles.exchange}>
           <Message sender="나" text={item.sent} mine />
-          <Message sender={friendName} text={item.reply} />
+          {!!item.reply && <Message sender={friendName} text={item.reply} />}
+          {!item.reply && item.id === pending?.id && <ReplyPending name={friendName} />}
           <SourceLinks exchange={item} />
         </View>
       )} />

@@ -61,6 +61,7 @@ export const styles = StyleSheet.create({
     width: 108, minHeight: 108, borderRadius: 54, padding: 6, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.green, borderColor: '#bed0af', borderWidth: 3, gap: 5,
   },
+  activeMic: { backgroundColor: '#365c50', borderColor: '#93bbaa' },
   wideMic: { width: '100%', minHeight: 54, borderRadius: 16, flexDirection: 'row' },
   micLabel: { color: '#fff', fontWeight: '700', fontSize: 19, textAlign: 'center' },
   keyboardButton: {

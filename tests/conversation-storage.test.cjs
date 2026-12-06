@@ -184,3 +184,18 @@ test('두 설정을 연속으로 바꿔도 최신 선택을 저장하고, 오래
   assert.match(render().error, /저장하지 못했어요/);
   assert.equal(render().volume, 0.5);
 });
+
+test('확정된 음성 입력은 답변 전에도 남고 주제가 바뀌거나 다시 보내도 하나의 문답으로 남는다', async () => {
+  const rows = new Map();
+  const storage = open(rows);
+  const input = exchange('voice', '');
+  await storage.saveExchange('hodam', '말동무', input, 'member');
+  const waiting = await open(rows).loadConversation('member');
+  assert.equal(waiting.chats['hodam/말동무'][0].sent, input.sent);
+  await storage.saveExchange('hodam', '말동무', input, 'member');
+  await storage.saveExchange('hodam', '끝말잇기', { ...input, reply: '사과' }, 'member', '말동무');
+  const archive = await open(rows).loadConversation('member');
+  assert.equal(archive.chats['hodam/말동무'].length, 0);
+  assert.equal(archive.chats['hodam/끝말잇기'].length, 1);
+  assert.equal(archive.chats['hodam/끝말잇기'][0].reply, '사과');
+});

@@ -14,13 +14,13 @@ const paths = {
 
 export function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {
   if (name === 'mic') return (
-    <Svg width={size} height={size} viewBox="0 0 32 40" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 32 40" aria-hidden={true}>
       <Rect x="10" y="2" width="12" height="22" rx="6" fill={color} />
       <Path d="M4 18v3a12 12 0 0 0 24 0v-3M16 33v5M10 38h12" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" />
     </Svg>
   );
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden={true}>
       {name === 'stop' ? <Rect x="5" y="5" width="14" height="14" rx="3" fill={color} />
         : <Path d={paths[name]} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />}
     </Svg>

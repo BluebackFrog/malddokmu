@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  Alert, AppState, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, type TextInput, useWindowDimensions, View,
+  Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, type TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { KoreanText as Text } from './KoreanText';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { chatTextLength, maxInputLength } from './chat';
 import { canRequestHint, friends, wordChainStartPhrase, type FriendId, type Topic } from './conversation';
 import { webGuestId, type ConversationArchive } from './conversationStorage';
 import { ConversationHistory, SourceLinks } from './ConversationHistory';
@@ -20,7 +21,7 @@ import { colors, styles } from './styles';
 import { AccountPanel } from './auth/AccountPanel';
 import type { Member } from './auth/types';
 import { useBubbleSpeech } from './useBubbleSpeech';
-import { useConversation, type SendFailure } from './useConversation';
+import { useConversation, type SendFailure, type SendOptions } from './useConversation';
 
 function TopicButton({ topic, selected, wide, onSelect }: { topic: Topic; selected: boolean; wide: boolean; onSelect: (topic: Topic) => void }) {
   return (
@@ -36,6 +37,7 @@ const panelTitles = { friends: '말동무 선택', keyboard: '글자로 쓰기',
 type ScreenProps = { initialArchive: ConversationArchive; readFailed: boolean; user?: Member };
 type RecognitionRequest = { controller: AbortController; stop?: () => void };
 type DictationRecovery = { canDownload: boolean; busy?: boolean; notice?: string };
+const micLabels = { idle: '받아쓰기', preparing: '준비 중', listening: '듣는 중', finishing: '마치는 중' } as const;
 const friendIds = Object.keys(friends) as FriendId[];
 
 export function ConversationScreen({ initialArchive, readFailed, user }: ScreenProps) {
@@ -44,12 +46,10 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   const { friend, turn, archive, pending, notice } = conversation;
   const [panel, setPanel] = useState<Panel>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [inputNotice, setInputNotice] = useState('');
-  const [failedSends, setFailedSends] = useState<Record<string, (SendFailure & { message: string }) | undefined>>({});
+  const [dictationNotice, setDictationNotice] = useState('');
+  const [failedSends, setFailedSends] = useState<Record<string, (SendFailure & { message: string; voice: boolean }) | undefined>>({});
   const recognition = useRef<RecognitionRequest | null>(null);
-  const [dictationState, setDictationState] = useState<'idle' | 'preparing' | 'listening' | 'finishing'>('idle');
-  const [spokenDraft, setSpokenDraft] = useState('');
-  const [voiceInput, setVoiceInput] = useState(false);
+  const [dictationState, setDictationState] = useState<keyof typeof micLabels>('idle');
   const [recovery, setRecovery] = useState<DictationRecovery | null>(null);
   const recoveryRequest = useRef<DictationRecovery | null>(null);
   const focusOnShow = useRef(false);
@@ -65,18 +65,18 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   const companion = friends[friend];
   const voice = useVoiceSettings(archiveId, initialArchive, readFailed);
   const { speechStatus, stopReading, speechError, readOnDevice, deviceSpeechFailed } = useBubbleSpeech(
-    conversation.spokenReply, voice, panel === null,
+    conversation.spokenReply, voice, panel === null && dictationState === 'idle',
   );
   const key = friend + '/' + turn.topic;
   const draft = drafts[key] ?? '';
   const failed = failedSends[key];
-  const canRetry = !!failed && draft.trim() === failed.message.trim();
+  const canRetry = !!failed && !failed.voice && draft.trim() === failed.message.trim();
   const bubbleNotice = failed?.error || notice;
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
-      // System permission sheets and the Android recognizer dialog can temporarily cover the app.
-      if (state === 'background' && recognition.current?.stop) recognition.current.controller.abort();
+      // iOS 권한 안내 중에는 inactive가 된다. 앱이나 브라우저 탭을 실제로 벗어나면 취소한다.
+      if (state === 'background') recognition.current?.controller.abort();
     });
     return () => {
       subscription.remove();
@@ -114,14 +114,13 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
     recognition.current = null;
     request?.controller.abort();
     setDictationState('idle');
-    setSpokenDraft('');
+    setDictationNotice('');
     recoveryRequest.current = null;
     setRecovery(null);
   }
 
   function closePanel() {
     focusOnShow.current = false;
-    setVoiceInput(false);
     cancelDictation();
     setPanel(null);
   }
@@ -136,12 +135,10 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
     } else input.focus();
   }
 
-  function openPanel(next: Exclude<Panel, null>, instruction = '') {
+  function openPanel(next: Exclude<Panel, null>) {
     cancelDictation();
     focusOnShow.current = next === 'keyboard';
-    setVoiceInput(false);
     stopReading();
-    setInputNotice(instruction);
     setPanel(next);
   }
 
@@ -166,47 +163,46 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
 
-  async function send(message: string, deviceOnly = false) {
+  async function send(message: string, options: SendOptions = {}) {
     if (pending || !message.trim()) return;
     closePanel();
     stopReading();
     clearSendError();
-    setInputNotice('');
     scroll.current?.scrollTo({ y: 0, animated: false });
-    const result = await conversation.send(message, deviceOnly);
+    const result = await conversation.send(message, options);
     if (!result) return;
+    const fromVoice = options.inputMethod === 'voice';
     if (result.ok) {
+      if (fromVoice) return;
       // 답변이 도착하기 전에 말동무를 바꾸거나 취소하면 작성하던 문장을 남긴다.
       setDrafts(current => current[key] === message ? { ...current, [key]: '' } : current);
       return;
     }
+    setFailedSends(current => ({ ...current, [key]: { message, voice: fromVoice, error: result.error, preferDevice: result.preferDevice, entryId: result.entryId } }));
+    if (fromVoice) return;
     setDrafts(current => current[key]?.trim() ? current : { ...current, [key]: message });
-    setFailedSends(current => ({ ...current, [key]: { message, error: result.error, preferDevice: result.preferDevice } }));
     // 사용자가 이미 기록이나 친구 목록을 보고 있으면 그 창에서 계속 읽도록 둔다.
     setPanel(current => current ?? 'keyboard');
   }
 
   function cancelReply() {
-    if (!draft) changeDraft(pending);
+    const fromVoice = conversation.pendingExchange?.inputMethod === 'voice';
     conversation.cancel();
+    if (fromVoice) return;
+    if (!draft) changeDraft(pending);
     openPanel('keyboard');
   }
 
-  async function startDictation(append: boolean) {
+  async function startDictation() {
     if (recognition.current || pending) return;
     const request: RecognitionRequest = { controller: new AbortController() };
     recognition.current = request;
     focusOnShow.current = false;
     recoveryRequest.current = null;
     setRecovery(null);
-    setVoiceInput(true);
-    if (!append) changeDraft('');
     stopReading();
-    Keyboard.dismiss();
-    setPanel('keyboard');
-    setSpokenDraft('');
+    setDictationNotice('');
     setDictationState('preparing');
-    setInputNotice('마이크를 준비하고 있어요.');
     try {
       const words = await dictateKorean({
         signal: request.controller.signal,
@@ -214,40 +210,29 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
           if (recognition.current !== request) return;
           request.stop = undefined;
           setDictationState('preparing');
-          setInputNotice('설치된 한국어 음성 팩으로 받아쓰기를 시작해요.');
         },
         onListening(stop) {
           if (recognition.current !== request) return;
           request.stop = stop;
           setDictationState('listening');
-          setInputNotice('듣고 있어요. 편하게 말씀해 주세요.');
-        },
-        onPartial(words) {
-          if (recognition.current === request) setSpokenDraft(words);
         },
       });
-      if (recognition.current !== request) return;
-      if (!words) {
-        setInputNotice('받아쓰기를 취소했어요.');
+      if (recognition.current !== request || request.controller.signal.aborted || !words) return;
+      if (chatTextLength(words) > maxInputLength) {
+        setDictationNotice(`한 번에 ${maxInputLength}자까지 보낼 수 있어요. 나눠서 말씀해 주세요.`);
         return;
       }
-      clearSendError();
-      setDrafts(current => {
-        const original = append ? current[key]?.trimEnd() : '';
-        return { ...current, [key]: original ? original + ' ' + words : words };
-      });
-      setInputNotice('들린 내용을 확인하고 보내 주세요.');
+      void send(words, { inputMethod: 'voice' });
     } catch (error) {
       if (recognition.current !== request) return;
       if (error instanceof DictationError && error.code === 'android-service') {
         setRecovery({ canDownload: canDownloadKoreanDictationPack() });
       }
-      setInputNotice(error instanceof Error ? error.message : '음성 입력을 사용할 수 없어요. 글자로 써 주세요.');
+      setDictationNotice(error instanceof Error ? error.message : '음성 입력을 사용할 수 없어요. 글자로 써 주세요.');
     } finally {
       if (recognition.current === request) {
         recognition.current = null;
         setDictationState('idle');
-        setSpokenDraft('');
       }
     }
   }
@@ -278,11 +263,29 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
     return <TopicButton topic={topic} selected={turn.topic === topic} wide={wideControls} onSelect={selectTopic} />;
   }
 
+  const listening = dictationState === 'listening';
+  const micBusy = !!pending || dictationState === 'finishing';
+  function pressMic() {
+    const request = recognition.current;
+    if (!request) {
+      void startDictation();
+    } else if (request.stop) {
+      const stop = request.stop;
+      request.stop = undefined;
+      setDictationState('finishing');
+      stop();
+    } else if (dictationState === 'preparing') {
+      cancelDictation();
+    }
+  }
+
   const voiceButton = (
-    <Pressable accessibilityRole="button" accessibilityLabel="받아쓰기" disabled={!!pending} onPress={() => void startDictation(false)}
-      style={({ pressed }) => [styles.mic, wideControls && styles.wideMic, pressed && styles.pressed]}>
-      <Icon name="mic" color="#fff" size={31} />
-      <Text style={styles.micLabel}>받아쓰기</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={listening ? '듣는 중, 받아쓰기 마치기' : micLabels[dictationState]}
+      accessibilityHint={listening ? '다시 누르면 지금까지 한 말을 보냅니다.' : undefined}
+      disabled={micBusy} accessibilityState={{ disabled: micBusy, busy: dictationState === 'preparing' || micBusy }} onPress={pressMic}
+      style={({ pressed }) => [styles.mic, dictationState !== 'idle' && styles.activeMic, wideControls && styles.wideMic, pressed && styles.pressed]}>
+      <Icon name={listening ? 'stop' : 'mic'} color="#fff" size={31} />
+      <Text accessibilityLiveRegion="polite" style={styles.micLabel}>{micLabels[dictationState]}</Text>
     </Pressable>
   );
 
@@ -319,13 +322,15 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
         </View>
         <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
           <View style={[styles.scene, { minHeight: 490 + bottom }]}>
-            <SceneArtwork friend={friend} listening={!!pending}
+            <SceneArtwork friend={friend} listening={listening || !!pending}
               speaking={speechStatus === 'speaking'} paused={panel !== null} actorSpace={actorSpace} />
             <View style={styles.bubbleArea}>
               <View style={styles.bubbleTail} />
               <View style={styles.bubble}>
                 <View style={styles.bubbleCopy} accessibilityLiveRegion="polite">
-                  {pending ? <ReplyPending name={companion.name} /> : <Text style={styles.quote}>{turn.text}</Text>}
+                  {pending ? <ReplyPending name={companion.name} /> : conversation.voiceReply ? (
+                    <Text style={styles.caption}>{speechStatus === 'speaking' ? '말하고 있어요.' : '이전 대화에서 다시 볼 수 있어요.'}</Text>
+                  ) : <Text style={styles.quote}>{turn.text}</Text>}
                   {speechStatus === 'preparing' && <Text style={styles.caption}>음성을 준비하고 있어요.</Text>}
                   {!pending && canRequestHint(turn) && <Pressable accessibilityRole="button"
                     onPress={() => void send('힌트 주세요.')} style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
@@ -343,6 +348,11 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                   {readOnDevice && <Pressable accessibilityRole="button" onPress={readOnDevice}
                     style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
                     <Text style={styles.keyboardLabel}>{deviceSpeechFailed ? '기기 음성 다시 듣기' : '기기 음성으로 듣기'}</Text>
+                  </Pressable>}
+                  {failed?.voice && <Pressable accessibilityRole="button"
+                    onPress={() => void send(failed.message, { inputMethod: 'voice', deviceOnly: failed.preferDevice, retryEntryId: failed.entryId })}
+                    style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
+                    <Text style={styles.keyboardLabel}>{failed.preferDevice ? '기기 답변 듣기' : '다시 보내기'}</Text>
                   </Pressable>}
                   {bubbleNotice && <Text accessibilityRole="alert" style={styles.notice}>{bubbleNotice}</Text>}
                 </View>
@@ -363,6 +373,17 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                 {!wideControls && voiceButton}
                 <View style={[styles.column, wideControls && styles.topicRow]}>{topicButton('건강정보')}{topicButton('유머')}</View>
               </View>
+              {!!(recovery?.notice || dictationNotice) && <Text accessibilityRole="alert" style={styles.caption}>{recovery?.notice || dictationNotice}</Text>}
+              {recovery && <View style={styles.dockActions}>
+                {recovery.canDownload && <Pressable accessibilityRole="button" disabled={recovery.busy}
+                  onPress={() => void recoverDictation('download')} style={styles.keyboardButton}>
+                  <Text style={styles.keyboardLabel}>한국어 음성 팩 설치</Text>
+                </Pressable>}
+                <Pressable accessibilityRole="button" disabled={recovery.busy}
+                  onPress={() => void recoverDictation('settings')} style={styles.keyboardButton}>
+                  <Text style={styles.keyboardLabel}>음성 입력 설정 열기</Text>
+                </Pressable>
+              </View>}
               <View style={styles.dockActions}>
                 <Pressable accessibilityRole="button" onPress={pending ? cancelReply : openTypedInput}
                 style={({ pressed }) => [styles.keyboardButton, pressed && styles.pressed]}>
@@ -390,7 +411,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
                   <Text style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{turn.topic} ·</Text>
                   <Text style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>이전 대화</Text>
                 </View>
-              ) : <Text accessibilityRole="header" style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{panel === 'keyboard' && voiceInput ? '받아쓰기' : panelTitles[panel]}</Text>}
+              ) : <Text accessibilityRole="header" style={[styles.sheetTitle, wideControls && styles.compactSheetTitle]}>{panelTitles[panel]}</Text>}
               <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={closePanel} style={styles.iconButton}>
                 <Icon name="close" color={colors.ink} />
               </Pressable>
@@ -418,23 +439,10 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             </ScrollView>}
             {panel === 'history' && <ConversationHistory archive={archive} friend={friend} topic={turn.topic} pending={conversation.pendingExchange} />}
             {panel === 'keyboard' && (
-              <MessageComposer guest={!user} inputRef={composerInput} draft={spokenDraft ? [draft.trimEnd(), spokenDraft].filter(Boolean).join(' ') : draft}
-                onChange={changeDraft} onSend={() => void send(draft)}
-                error={failed?.error} notice={recovery?.notice ?? inputNotice}
-                onDownloadSpeechPack={recovery?.canDownload ? () => void recoverDictation('download') : undefined}
-                onOpenVoiceSettings={recovery ? () => void recoverDictation('settings') : undefined}
-                recoveryBusy={recovery?.busy}
-                onDeviceReply={canRetry ? () => void send(draft, true) : undefined}
+              <MessageComposer guest={!user} inputRef={composerInput} draft={draft}
+                onChange={changeDraft} onSend={() => void send(draft)} error={failed?.voice ? undefined : failed?.error}
+                onDeviceReply={canRetry ? () => void send(draft, { deviceOnly: true }) : undefined}
                 preferDevice={failed?.preferDevice}
-                dictationState={dictationState}
-                onDictate={() => {
-                  if (!recognition.current) void startDictation(true);
-                  else if (recognition.current.stop) {
-                    setDictationState('finishing');
-                    setInputNotice('들린 내용을 정리하고 있어요.');
-                    recognition.current.stop();
-                  }
-                }}
                 onNewRound={turn.topic === '끝말잇기' && (turn.usedWords?.length ?? 0) > 1 && !draft.trim() ? () => void send('새 판') : undefined}
                 placeholder={turn.topic === '끝말잇기' ? wordChainStartPhrase(turn.word) + ' 시작하는 단어' : '하고 싶은 이야기를 써 주세요.'}
               />

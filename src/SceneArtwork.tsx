@@ -1,9 +1,9 @@
 import { Image, useImage } from 'expo-image';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type FrameInfo } from 'react-native-reanimated';
 
-import { breathingScale, fitRestingScene } from './characterMotion';
+import { fitRestingScene } from './characterMotion';
+import { RestingCharacter } from './RestingCharacter';
 import { friends, type FriendId } from './conversation';
 
 type SceneProps = {
@@ -27,37 +27,18 @@ function useMotionEnabled() {
   return active && !reduced;
 }
 
-function RestingCompanion({ friend, layout, moving, engaged }: {
-  friend: FriendId; layout: ReturnType<typeof fitRestingScene>; moving: boolean; engaged: boolean;
+function CompanionRoom({ friend, speaking, listening, moving, layout }: Pick<SceneProps, 'friend' | 'speaking' | 'listening'> & {
+  moving: boolean; layout: ReturnType<typeof fitRestingScene>;
 }) {
   const room = useImage(friends[friend].room);
-  const character = useImage(friends[friend].resting);
-  const phase = useSharedValue(0);
-  const duration = engaged ? 4400 : 5400;
-  const clock = useFrameCallback(useCallback(({ timeSincePreviousFrame }: FrameInfo) => {
-    'worklet';
-    if (timeSincePreviousFrame !== null) {
-      phase.set((phase.get() + Math.min(timeSincePreviousFrame, 64) / duration) % 1);
-    }
-  }, [duration, phase]), false);
-  const ready = !!room && !!character && layout.actor.height > 0;
-  useEffect(() => {
-    clock.setActive(moving && ready);
-    return () => clock.setActive(false);
-  }, [clock, moving, ready]);
-  const height = layout.actor.height;
-  const breath = useAnimatedStyle(() => ({ transform: [{ scaleY: breathingScale(phase.get(), height) }] }));
-
-  if (!room || !character) return null;
-  return (
-    <>
-      <Image source={room} accessible={false} contentFit="fill" style={[styles.placed, layout.room]} />
-      <View style={[StyleSheet.absoluteFill, styles.tint]} />
-      {ready && <Animated.View style={[styles.placed, layout.actor, { transformOrigin: ['50%', layout.foot, 0] }, breath]}>
-        <Image source={character} accessible={false} contentFit="contain" style={StyleSheet.absoluteFill} />
-      </Animated.View>}
-    </>
-  );
+  if (!room) return null;
+  return <>
+    <Image source={room} accessible={false} contentFit="fill" style={[styles.placed, layout.room]} />
+    <View style={[StyleSheet.absoluteFill, styles.tint]} />
+    {layout.actor.height > 0 && <View style={[styles.placed, layout.actor]}>
+      <RestingCharacter friend={friend} width={layout.actor.width} moving={moving} speaking={speaking} listening={listening} />
+    </View>}
+  </>;
 }
 
 export function SceneArtwork({ friend, listening, speaking, paused, actorSpace }: SceneProps) {
@@ -69,7 +50,8 @@ export function SceneArtwork({ friend, listening, speaking, paused, actorSpace }
     <View accessible accessibilityRole="image" accessibilityLabel={companion.home + '의 ' + companion.name}
       pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scene]}
       onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
-      <RestingCompanion key={friend} friend={friend} layout={layout} moving={motion && !paused} engaged={speaking || listening} />
+      <CompanionRoom key={friend} friend={friend} speaking={speaking && !paused} listening={listening}
+        moving={motion && !paused} layout={layout} />
     </View>
   );
 }

@@ -1,4 +1,3 @@
-import type { IntentLauncherResult } from 'expo-intent-launcher';
 import type { ExpoSpeechRecognitionErrorCode, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { Platform } from 'react-native';
 
@@ -12,57 +11,10 @@ export class DictationError extends Error {
 const emptyResultMessage = Platform.OS === 'android' ? '들린 말이 없어요. 받아쓰기를 다시 눌러 말씀해 주세요.' : '들린 말이 없어요. 다시 말씀하시거나 글자로 써 주세요.';
 const androidServiceMessage = '현재 음성 서비스에서 한국어를 인식할 수 없어요. 음성 입력 설정에서 한국어를 지원하는 서비스를 선택하고 다시 받아써 주세요.';
 
-// Android RecognizerIntent가 인식 실패 원인을 activity 결과 코드로 전달한다.
-const noMatch = 1;
-const networkError = 4;
-
-function recognitionFailure(resultCode: number): DictationError {
-  if (resultCode === noMatch) return new DictationError('empty', emptyResultMessage);
-  if (resultCode === networkError) {
-    if (Platform.OS === 'android') return new DictationError('android-service', '음성 서비스에 연결하지 못했어요. 연결을 확인하거나 음성 입력 설정에서 한국어 서비스를 선택해 주세요.');
-    return new DictationError('failed', '음성 서비스에 연결하지 못했어요. 연결을 확인하고 다시 받아써 주세요.');
-  }
-  return new DictationError('failed', '음성을 인식하지 못했어요. 받아쓰기를 다시 눌러 말씀해 주세요.');
-}
-
-async function dictateWithAndroidActivity(): Promise<string | null> {
-  let launcher: typeof import('expo-intent-launcher');
-  let result: IntentLauncherResult;
-  try {
-    // Load on demand so a build without the native module can still offer typed input.
-    launcher = await import('expo-intent-launcher');
-    result = await launcher.startActivityAsync('android.speech.action.RECOGNIZE_SPEECH', {
-      extra: {
-        'android.speech.extra.LANGUAGE': 'ko-KR',
-        'android.speech.extra.LANGUAGE_MODEL': 'free_form',
-        'android.speech.extra.MAX_RESULTS': 1,
-      },
-    });
-  } catch {
-    throw new DictationError('android-service', androidServiceMessage);
-  }
-
-  if (result.resultCode === launcher.ResultCode.Canceled) return null;
-  if (result.resultCode !== launcher.ResultCode.Success) {
-    throw recognitionFailure(result.resultCode);
-  }
-
-  const key = 'android.speech.extra.RESULTS';
-  const extras = result.extra;
-  const candidates = extras && typeof extras === 'object' && key in extras ? extras[key] : undefined;
-  if (Array.isArray(candidates)) {
-    for (const candidate of candidates) {
-      if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
-    }
-  }
-  throw new DictationError('empty', emptyResultMessage);
-}
-
 type SpeechService = typeof ExpoSpeechRecognitionModule;
 type Options = {
   signal?: AbortSignal;
   onListening?: (stop: () => void) => void;
-  onPartial?: (words: string) => void;
   onSwitchToDevice?: () => void;
 };
 
@@ -73,7 +25,10 @@ function serviceError(code: ExpoSpeechRecognitionErrorCode) {
     return new DictationError('android-service', androidServiceMessage);
   }
   if (code === 'language-not-supported') return new DictationError('unavailable', '이 기기의 음성 서비스에서 한국어를 사용할 수 없어요. 글자로 써 주세요.');
-  if (code === 'network') return recognitionFailure(networkError);
+  if (code === 'network') {
+    if (Platform.OS === 'android') return new DictationError('android-service', '음성 서비스에 연결하지 못했어요. 연결을 확인하거나 음성 입력 설정에서 한국어 서비스를 선택해 주세요.');
+    return new DictationError('failed', '음성 서비스에 연결하지 못했어요. 연결을 확인하고 다시 받아써 주세요.');
+  }
   return new DictationError('failed', '받아쓰기를 시작하거나 마치지 못했어요. 다시 말하거나 글자로 써 주세요.');
 }
 
@@ -121,7 +76,7 @@ export async function dictateKorean(options: Options = {}): Promise<string | nul
   const service = loadSpeechService();
   const defaultAvailable = service?.isRecognitionAvailable();
   if (!service || (!defaultAvailable && !canDownloadKoreanDictationPack(service))) {
-    if (Platform.OS === 'android') return dictateWithAndroidActivity();
+    if (Platform.OS === 'android') throw new DictationError('android-service', androidServiceMessage);
     throw new DictationError('unavailable', '이 기기나 브라우저에서 한국어 받아쓰기를 사용할 수 없어요. 글자로 써 주세요.');
   }
   if (Platform.OS !== 'web') {
@@ -132,7 +87,8 @@ export async function dictateKorean(options: Options = {}): Promise<string | nul
   if (!defaultAvailable) {
     const installed = await hasInstalledKorean(service);
     if (signal?.aborted) return null;
-    return installed ? listen(service, options, true) : dictateWithAndroidActivity();
+    if (!installed) throw new DictationError('android-service', androidServiceMessage);
+    return listen(service, options, true);
   }
   try {
     // Let the chosen Android service decide between network and local recognition.
@@ -147,7 +103,7 @@ export async function dictateKorean(options: Options = {}): Promise<string | nul
   }
 }
 
-function listen(recognizer: SpeechService, { signal, onListening, onPartial }: Options, onDevice = false): Promise<string | null> {
+function listen(recognizer: SpeechService, { signal, onListening }: Options, onDevice = false): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const listeners: { remove: () => void }[] = [];
     let words = '';
@@ -190,19 +146,19 @@ function listen(recognizer: SpeechService, { signal, onListening, onPartial }: O
         });
       }));
       listeners.push(recognizer.addListener('result', event => {
-        if (finished) return;
-        const text = event.results[0]?.transcript.trim();
-        if (text) {
-          words = text;
-          onPartial?.(text);
-        }
+        if (finished || !event.isFinal) return;
+        const transcript = event.results[0]?.transcript.trim();
+        if (transcript) words = transcript;
+        // 일부 서비스는 마지막 결과 뒤 종료 알림이 늦다. 마이크를 닫고 답변으로 넘어간다.
+        clearTimeout(timeout);
+        timeout = setTimeout(expire, 1_200);
       }));
       listeners.push(recognizer.addListener('error', event => settle(event.error === 'aborted' ? null : serviceError(event.error))));
       listeners.push(recognizer.addListener('end', () => {
         if (started || words) settle(words || new DictationError('empty', emptyResultMessage));
       }));
       recognizer.start({
-        lang: 'ko-KR', continuous: false, interimResults: true, maxAlternatives: 1,
+        lang: 'ko-KR', continuous: false, interimResults: false, maxAlternatives: 1,
         ...(onDevice && { requiresOnDeviceRecognition: true }),
       });
     } catch {

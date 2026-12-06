@@ -123,18 +123,24 @@ export function savePreferredFriend(friend: FriendId, userId?: string): Promise<
   return updateArchive(archive => ({ ...archive, friend }), userId);
 }
 
-export function withExchange(archive: ConversationArchive, friend: FriendId, topic: Topic, exchange: StoredExchange): ConversationArchive {
+export function withExchange(archive: ConversationArchive, friend: FriendId, topic: Topic, exchange: StoredExchange, previousTopic?: Topic): ConversationArchive {
   if (!validExchange(exchange)) throw new Error('이 문답을 저장할 수 없어요.');
   const key = `${friend}/${topic}`;
   const exchanges = [...(archive.chats[key] ?? [])];
   const index = exchanges.findIndex(item => item.id === exchange.id);
   if (index < 0) exchanges.push(exchange);
   else exchanges[index] = exchange;
-  return { ...archive, chats: { ...archive.chats, [key]: exchanges.slice(-historyLimit) } };
+  const chats = { ...archive.chats, [key]: exchanges.slice(-historyLimit) };
+  // 음성 명령으로 주제가 바뀌면 받아쓴 말과 답변을 같은 주제에 한 번만 남긴다.
+  if (previousTopic && previousTopic !== topic) {
+    const previousKey = `${friend}/${previousTopic}`;
+    if (chats[previousKey]) chats[previousKey] = chats[previousKey].filter(item => item.id !== exchange.id);
+  }
+  return { ...archive, chats };
 }
 
-export function saveExchange(friend: FriendId, topic: Topic, exchange: StoredExchange, userId?: string): Promise<ConversationArchive> {
-  return updateArchive(archive => withExchange(archive, friend, topic, exchange), userId);
+export function saveExchange(friend: FriendId, topic: Topic, exchange: StoredExchange, userId?: string, previousTopic?: Topic): Promise<ConversationArchive> {
+  return updateArchive(archive => withExchange(archive, friend, topic, exchange, previousTopic), userId);
 }
 
 export async function clearConversation(userId: string): Promise<void> {
