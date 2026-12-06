@@ -118,63 +118,74 @@
         <div class="device-column">
           <div class="device-stage" data-screen="room">
             <a class="app-preview" id="scene-link" href="assets/optimized/app-scenes/hodam-room.webp">
-              <img id="scene-image" src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="호담이 · 큰 받아쓰기 버튼 아래에 글자로 쓰기와 이전 대화 버튼이 있는 대화방">
+              <img id="scene-image" src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" loading="lazy" decoding="async" alt="호담이 · 대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면">
               <span>화면 크게 보기 <span aria-hidden="true">↗</span></span>
             </a>
           </div>
           <div class="scene-dots" role="group" aria-label="앱 소개 장면 선택">
-            <button type="button" data-scene-select="0" aria-pressed="true">받아쓰기</button>
-            <button type="button" data-scene-select="1" aria-pressed="false">말동무 선택</button>
-            <button type="button" data-scene-select="2" aria-pressed="false">끝말잇기</button>
-            <button type="button" data-scene-select="3" aria-pressed="false">이전 대화</button>
+            <button type="button" data-scene-select="0" aria-pressed="true">쉬운 화면</button>
+            <button type="button" data-scene-select="1" aria-pressed="false">말동무</button>
+            <button type="button" data-scene-select="2" aria-pressed="false">이야기 주제</button>
+            <button type="button" data-scene-select="3" aria-pressed="false">큰 글씨</button>
           </div>
         </div>
         <div class="stories">
-          <article class="story-step" data-screen="room" data-image-description="큰 받아쓰기 버튼 아래에 글자로 쓰기와 이전 대화 버튼이 있는 대화방">
-            <div class="story-copy reveal"><span class="story-number">01 / 받아쓰기</span><h3>말한 내용을 확인하고<br><em>내 말로 보내요.</em></h3><p>가운데 ‘받아쓰기’를 눌러 이야기하세요. 적힌 내용을 확인하고 ‘보내기’를 눌러요. 자판이 편하면 ‘글자로 쓰기’를 이용할 수 있어요.</p><span class="story-line" aria-hidden="true"></span></div>
+          <article class="story-step" id="easy" data-screen="room" data-image-description="대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면">
+            <div class="story-copy reveal">
+              <span class="story-number">목소리로 이야기하고</span>
+              <h3>가운데 마이크를 눌러<br><em>내 이야기를 건네요.</em></h3>
+              <p>카카오톡에서는 채팅방을, 유튜브에서는 영상을 골라요. 말똑무는 대화방을 열면 바로 가운데에 큰 마이크가 보여요. <strong>‘받아쓰기’</strong>를 눌러 말하고, 적힌 내용을 확인한 뒤 보내세요.</p>
+              <a class="inline-app" href="assets/optimized/app-scenes/hodam-room.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-room.webp" width="624" height="1296" alt="호담이 · 대화방 가운데에 큰 초록색 받아쓰기 버튼이 보이는 화면" loading="lazy" decoding="async"></span>
+                <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
+              </a>
+              <div class="familiar-apps">
+                <a href="https://t1.kakaocdn.net/kakao_talk_explore/admin/guide-menu/content-block-e3365c1901a100001.png" aria-label="카카오톡 채팅방 목록 전체 화면 보기">
+                  <span class="reference-crop"><img src="assets/optimized/kakaotalk-chat-list-detail.webp" width="568" height="622" alt="이름과 마지막 메시지로 채팅방을 고르는 카카오톡 목록" loading="lazy" decoding="async"></span>
+                  <span>카카오톡 · 채팅방 고르기 <span aria-hidden="true">↗</span></span>
+                </a>
+                <a href="assets/optimized/youtube-large-text-feed.webp" aria-label="유튜브 큰 글씨 영상 목록 전체 화면 보기">
+                  <span class="reference-crop"><img src="assets/optimized/youtube-large-text-feed.webp" width="1076" height="1837" alt="영상 제목을 큰 글씨로 표시한 유튜브 목록" loading="lazy" decoding="async"></span>
+                  <span>유튜브 · 영상 고르기 <span aria-hidden="true">↗</span></span>
+                </a>
+              </div>
+              <p class="reference-sources">화면 출처 · <a href="https://easyread.kakao.com/content/65">모두의 카톡설명서</a> · <a href="https://endless9rowth.com/entry/갤럭시-글자-크기-조절">갤럭시 큰 글씨 화면</a></p>
+            </div>
           </article>
-          <article class="story-step" data-screen="friends" data-image-description="다섯 친구의 이름과 현재 고른 친구의 체크 표시가 보이는 말동무 선택 화면">
-            <div class="story-copy reveal"><span class="story-number">02 / 말동무 선택</span><h3>오늘 이야기할<br><em>친구를 골라요.</em></h3><p>대화방 오른쪽 위의 친구 이름을 누르면 다섯 말동무가 보여요. 만나고 싶은 이름을 누르면 그 친구의 대화방이 열려요.</p><span class="story-line" aria-hidden="true"></span></div>
+          <article class="story-step" data-screen="friends" data-image-description="다섯 말동무의 얼굴과 이름, 지금 고른 친구의 체크 표시가 있는 화면">
+            <div class="story-copy reveal">
+              <span class="story-number">마음이 가는 친구와</span>
+              <h3>낯익은 얼굴이<br><em>먼저 반겨줘요.</em></h3>
+              <p>어흥보다 수다가 좋은 호담이, 전라도 말투가 정겨운 복순 할머니. 대화방 위의 이름을 눌러 마음이 가는 친구를 고르면, 그 친구가 자기 말투로 인사해요.</p>
+              <a class="inline-app" href="assets/optimized/app-scenes/hodam-friends.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-friends.webp" width="624" height="1296" alt="호담이 · 다섯 말동무의 얼굴과 이름, 지금 고른 친구의 체크 표시가 있는 화면" loading="lazy" decoding="async"></span>
+                <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
+              </a>
+            </div>
           </article>
-          <article class="story-step" data-screen="word" data-image-description="말동무가 자두로 답하고 힌트 보기 버튼이 나타난 끝말잇기 화면">
-            <div class="story-copy reveal"><span class="story-number">03 / 끝말잇기</span><h3>사과, 과자, 자두…<br><em>한 단어씩 이어요.</em></h3><p>‘끝말잇기’를 누르면 말동무가 먼저 단어를 건네요. ‘사과’에 ‘과자’로 답하면 ‘자두’로 이어져요. 막힐 땐 ‘힌트 보기’를 눌러 보세요.</p><span class="story-line" aria-hidden="true"></span></div>
+          <article class="story-step" data-screen="topics" data-image-description="유머를 골랐을 때 친구가 왕이 넘어지면 뭐라고 할지 묻는 화면">
+            <div class="story-copy reveal">
+              <span class="story-number">함께 웃고 즐기며</span>
+              <h3>첫마디가 안 떠오르면<br><em>이야기를 골라요.</em></h3>
+              <p>‘말동무’를 누르면 친구가 먼저 안부를 물어요. 가볍게 웃고 싶은 날엔 ‘유머’를 눌러 보세요. “왕이 넘어지면 뭐라고 할까요?” 하고 먼저 이야깃거리를 건네요.</p>
+              <a class="inline-app" href="assets/optimized/app-scenes/hodam-topics.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-topics.webp" width="624" height="1296" alt="호담이 · 유머를 골랐을 때 친구가 왕이 넘어지면 뭐라고 할지 묻는 화면" loading="lazy" decoding="async"></span>
+                <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
+              </a>
+            </div>
           </article>
-          <article class="story-step" data-screen="history" data-image-description="끝말잇기에서 내가 보낸 과자와 말동무의 답 자두가 함께 표시된 이전 대화 화면">
-            <div class="story-copy reveal"><span class="story-number">04 / 이전 대화</span><h3>방금 나눈 이야기를<br><em>다시 읽어요.</em></h3><p>오른쪽 아래 ‘이전 대화’를 누르면 지금 주제에서 나눈 이야기가 열려요. 내가 보낸 ‘과자’와 말동무가 답한 ‘자두’를 함께 볼 수 있어요.</p><span class="story-line" aria-hidden="true"></span></div>
+          <article class="story-step" data-screen="reply" data-image-description="산책 이야기에 답한 큰 글씨 말풍선과 답변 자동 읽기 스피커가 보이는 화면">
+            <div class="story-copy reveal">
+              <span class="story-number">천천히 편안하게</span>
+              <h3>친구가 건넨 답을<br><em>내 속도로 읽어요.</em></h3>
+              <p>산책 다녀온 이야기를 건네면 친구의 답이 말풍선에 큰 글씨로 떠요. 듣는 게 더 편한 날에는 말풍선의 스피커를 눌러 ‘답변 자동 읽기’를 켜세요. 다음 답부터 소리로 들을 수 있어요.</p>
+              <a class="inline-app" href="assets/optimized/app-scenes/hodam-reply.webp">
+                <span class="app-detail"><img src="assets/optimized/app-scenes/hodam-reply.webp" width="624" height="1296" alt="호담이 · 산책 이야기에 답한 큰 글씨 말풍선과 답변 자동 읽기 스피커가 보이는 화면" loading="lazy" decoding="async"></span>
+                <span>앱 화면 크게 보기 <span aria-hidden="true">↗</span></span>
+              </a>
+            </div>
           </article>
         </div>
-      </div>
-    </section>
-
-    <section class="screen-guide section" id="easy" aria-labelledby="easy-title">
-      <div class="wrap">
-        <span class="eyebrow">한눈에 보는 사용법</span>
-        <h2 id="easy-title">말을 건넬 땐<br><span>마이크부터 보여요.</span></h2>
-        <p class="screen-guide-intro">카카오톡에선 대화할 채팅방을, 유튜브에선 보고 싶은 영상을 골라요. 말똑무에선 가운데 마이크를 눌러 대화를 시작해요.</p>
-        <div class="screen-examples">
-          <figure class="screen-card">
-            <figcaption><h3>카카오톡</h3><p>이름과 마지막 메시지를 보고 대화할 채팅방을 골라요.</p></figcaption>
-            <a class="screen-preview" href="https://t1.kakaocdn.net/kakao_talk_explore/admin/guide-menu/content-block-e3365c1901a100001.png" aria-label="카카오톡 채팅방 목록 전체 화면 보기">
-              <span class="screen-viewport"><img src="assets/optimized/kakaotalk-chat-list-detail.webp" width="568" height="622" loading="lazy" decoding="async" alt="카카오톡 채팅방 목록을 확대한 화면. 이하나, 이라미, 러닝 함께해요 등의 대화방 이름 아래에 마지막 메시지가 보여요."></span>
-              <span class="screen-enlarge">전체 화면 보기 <span aria-hidden="true">↗</span></span>
-            </a>
-          </figure>
-          <figure class="screen-card">
-            <figcaption><h3>유튜브</h3><p>큰 글씨로 표시된 영상 제목을 읽고 보고 싶은 영상을 눌러요.</p></figcaption>
-            <a class="screen-preview" href="assets/optimized/youtube-large-text-feed.webp" aria-label="유튜브 큰 글씨 영상 목록 크게 보기">
-              <span class="screen-viewport"><img src="assets/optimized/youtube-large-text-feed.webp" width="1076" height="1837" loading="lazy" decoding="async" alt="글자 크기를 키운 갤럭시의 유튜브 영상 목록. 첫 썸네일 아래 SBS 뉴스 영상 제목이 두 줄의 큰 글씨로 보여요."></span>
-              <span class="screen-enlarge">영상 목록 크게 보기 <span aria-hidden="true">↗</span></span>
-            </a>
-          </figure>
-          <figure class="screen-card actual-screen">
-            <figcaption><h3>말똑무</h3><p>가운데 <strong>‘받아쓰기’</strong>를 눌러 말하고, 적힌 내용을 확인해 보내요.</p></figcaption>
-            <a class="screen-preview" href="assets/optimized/malddokmu-conversation.webp" aria-label="말똑무 대화 화면 원본 크게 보기">
-              <span class="screen-viewport"><img src="assets/optimized/malddokmu-conversation.webp" width="540" height="1200" loading="lazy" decoding="async" alt="말똑무 대화 화면. 복순 할머니의 인사 아래에 큰 초록색 받아쓰기 버튼이 있고, 그 아래에는 글자로 쓰기와 이전 대화가 있어요."></span>
-              <span class="screen-enlarge">원본 크게 보기 <span aria-hidden="true">↗</span></span>
-            </a>
-          </figure>
-        </div>
-        <p class="screen-note">화면 출처 · <a href="https://easyread.kakao.com/content/65">모두의 카톡설명서 (채팅 목록 부분 확대)</a> · <a href="https://endless9rowth.com/entry/갤럭시-글자-크기-조절">갤럭시 글자 크기 비교 (유튜브)</a></p>
       </div>
     </section>
 

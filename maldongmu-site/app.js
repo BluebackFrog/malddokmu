@@ -32,12 +32,11 @@ function setScene(index, force = false) {
   const step = steps[index];
   if (!step || (!force && index === activeScene)) return;
   activeScene = index;
-  const screen = step.dataset.screen;
-  const src = `assets/optimized/app-scenes/${activeCharacter}-${screen}.webp`;
-  stage.dataset.screen = screen;
-  sceneImage.alt = `${characters[activeCharacter].name} · ${step.dataset.imageDescription}`;
-  sceneImage.src = src;
-  sceneLink.href = src;
+  const preview = $('.inline-app', step);
+  stage.dataset.screen = step.dataset.screen;
+  sceneImage.alt = $('img', preview).alt;
+  sceneImage.src = preview.href;
+  sceneLink.href = preview.href;
   sceneButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
 function updateClosingArtwork() {
@@ -67,6 +66,13 @@ function selectCharacter(key, announce = false) {
   $('#friend-room-image').alt = `${character.home}에서 반겨 주는 ${character.name}의 앱 대화방`;
   $('#friend-room-name').textContent = `${character.name} 대화방`;
   $$('[data-character-select]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.characterSelect === key)));
+  steps.forEach(step => {
+    const preview = $('.inline-app', step);
+    const image = $('img', preview);
+    preview.href = `assets/optimized/app-scenes/${key}-${step.dataset.screen}.webp`;
+    image.src = preview.href;
+    image.alt = `${character.name} · ${step.dataset.imageDescription}`;
+  });
   setScene(Math.max(0, activeScene), true);
   if (announce) {
     $('#character-announcement').textContent = `${character.name} 대화방을 보고 있어요.`;
@@ -92,10 +98,6 @@ if ('IntersectionObserver' in window) {
 }
 selectCharacter(activeCharacter);
 function sceneAnchor() {
-  // 모바일에서는 고정된 휴대폰 아래에 보이는 설명을 기준으로 장면을 고릅니다.
-  if (innerWidth < 800) {
-    return Math.min(innerHeight - 70, innerHeight * 0.8);
-  }
   return innerHeight * 0.54;
 }
 sceneButtons.forEach(button => button.addEventListener('click', () => {
@@ -110,6 +112,7 @@ function updateScroll() {
   const total = document.documentElement.scrollHeight - innerHeight;
   document.documentElement.style.setProperty('--page-progress', total > 0 ? Math.min(1, Math.max(0, scrollY / total)) : 0);
   $('.header').classList.toggle('scrolled', scrollY > 30);
+  if (window.matchMedia('(max-width: 799px)').matches) return;
   let closest = 0, distance = Infinity;
   steps.forEach((step, index) => {
     const box = step.getBoundingClientRect();
