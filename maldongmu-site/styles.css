@@ -55,7 +55,7 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
 /* 가족의 일상에서 시작하는 첫 화면과 아래쪽 캐릭터 소개 */
 .hero {
   padding-top: 148px;
-  background: #f3eddf;
+  background: #f4f4f1;
   isolation: isolate;
 }
 .hero-grid {
@@ -79,7 +79,6 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   max-width: 760px;
   margin: 0 0 18px;
   justify-self: end;
-  mix-blend-mode: multiply;
 }
 .family-photo > img {
   --family-fade-x: linear-gradient(to right, transparent, #0000001f 5%, #0000006b 10%, #000000c7 17%, #000 26%, #000 74%, #000000c7 83%, #0000006b 90%, #0000001f 95%, transparent);
@@ -147,7 +146,7 @@ body{--friend-surface:#e2cca4}body[data-character="boksil"]{--friend-surface:#e9
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr);
   align-items: center;
-  background: #f3ecdf;
+  background: #eef0ef;
   border-radius: 20px;
   overflow: hidden;
 }
