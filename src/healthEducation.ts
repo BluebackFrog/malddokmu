@@ -1,7 +1,8 @@
+import type { FriendId } from './conversation';
+
 // 미국 질병통제예방센터(CDC)의 일반 생활 건강 자료를 바탕으로 작성한 기기 내 답변입니다.
 const handwashingQuestion = '손은 언제 씻으면 좋아요?';
 const sleepQuestion = '잠을 잘 자려면 어떤 습관이 좋아요?';
-export const unknownHealthAnswer = '제가 가진 건강 자료로는 그 내용을 확인하기 어려워요.';
 
 export const healthSources = {
   hands: { title: '미국 CDC · 손 씻기 (영어)', url: 'https://www.cdc.gov/clean-hands/about/index.html' },
@@ -12,33 +13,49 @@ export const healthSources = {
 };
 
 export type HealthSource = keyof typeof healthSources;
-type HealthFact = { text: string; suggestion: string; healthSource: HealthSource };
+type HealthFact = { text: Record<FriendId, string>; suggestion: string; healthSource: HealthSource };
 
 export const medicationAnswer = '약을 얼마나, 어떻게 드실지는\n담당 의사나 약사에게 확인해 주세요.';
 
+// 사실·수치·출처는 공유하고 마지막 어미만 캐릭터의 대사로 들려준다.
+const endings = {
+  good: { boksil: '좋아요.', hodam: '좋아유.', dodam: '좋아유.', boksoon: '좋아요잉.', deoksu: '좋습니더.' },
+  helps: { boksil: '도움이 돼요.', hodam: '도움이 돼유.', dodam: '도움이 되지유.', boksoon: '도움이 돼요잉.', deoksu: '도움이 됩니더.' },
+  dry: { boksil: '말리세요.', hodam: '말려 주셔유.', dodam: '말려 줘유.', boksoon: '말려 주세요잉.', deoksu: '말려 주이소.' },
+  rinse: { boksil: '씻겨 나가요.', hodam: '씻겨 나가유.', dodam: '씻겨 나가지유.', boksoon: '씻겨 나가요잉.', deoksu: '씻겨 나갑니더.' },
+};
+
+function healthLine(start: string, end: Record<FriendId, string>): Record<FriendId, string> {
+  return {
+    boksil: start + end.boksil, hodam: start + end.hodam, dodam: start + end.dodam,
+    boksoon: start + end.boksoon, deoksu: start + end.deoksu,
+  };
+}
+
 const sleepHabits: HealthFact = {
-  healthSource: 'sleep', text: '매일 비슷한 시각에 잠자리에 들고 일어나 보세요.\n오후나 저녁에는 카페인을 피하는 것도 도움이 돼요.', suggestion: handwashingQuestion,
+  healthSource: 'sleep', text: healthLine('매일 비슷한 시각에 잠자리에 들고 일어나 보세요.\n오후나 저녁에는 카페인을 피하는 것도 ', endings.helps), suggestion: handwashingQuestion,
 };
 
 const coffeeTiming: HealthFact = {
-  healthSource: 'sleep', text: '잠을 잘 자려면 오후나 저녁에는 카페인이 든 커피를 피하는 게 좋아요.', suggestion: sleepQuestion,
+  healthSource: 'sleep', text: healthLine('잠을 잘 자려면 오후나 저녁에는 카페인이 든 커피를 피하는 게 ', endings.good), suggestion: sleepQuestion,
 };
 
 const handwashing = {
-  meals: { healthSource: 'hands', text: '네. 음식을 먹기 전과 먹은 뒤 모두 손을 씻는 게 좋아요.', suggestion: '손을 어떻게 씻으면 좋을까요?' },
-  timing: { healthSource: 'hands', text: '음식을 준비하거나 먹기 전, 화장실에 다녀온 뒤에는 손을 씻으세요.\n코를 풀거나 기침한 뒤에도 씻는 게 좋아요.', suggestion: sleepQuestion },
-  steps: { healthSource: 'hands', text: '손을 물에 적시고 비누 거품을 내세요.\n손등, 손가락 사이, 손톱 밑까지 20초 이상 문지른 뒤 헹구고 말리세요.', suggestion: handwashingQuestion },
-  reason: { healthSource: 'soap', text: '비누는 손에 붙은 기름때와 세균을 떼어 내요.\n흐르는 물로 헹구면 함께 씻겨 나가요.', suggestion: '손을 어떻게 씻으면 좋을까요?' },
-  duration: { healthSource: 'hands', text: '비누 거품을 낸 손을 20초 이상 문지르세요.\n손등과 손가락 사이, 손톱 밑도 함께 문지르면 좋아요.', suggestion: handwashingQuestion },
+  meals: { healthSource: 'hands', text: healthLine('네. 음식을 먹기 전과 먹은 뒤 모두 손을 씻는 게 ', endings.good), suggestion: '손을 어떻게 씻으면 좋을까요?' },
+  timing: { healthSource: 'hands', text: healthLine('음식을 준비하거나 먹기 전, 화장실에 다녀온 뒤에는 손을 씻으세요.\n코를 풀거나 기침한 뒤에도 씻는 게 ', endings.good), suggestion: sleepQuestion },
+  steps: { healthSource: 'hands', text: healthLine('손을 물에 적시고 비누 거품을 내세요.\n손등, 손가락 사이, 손톱 밑까지 20초 이상 문지른 뒤 헹구고 ', endings.dry), suggestion: handwashingQuestion },
+  reason: { healthSource: 'soap', text: healthLine('비누는 손에 붙은 기름때와 세균을 떼어 내요.\n흐르는 물로 헹구면 함께 ', endings.rinse), suggestion: '손을 어떻게 씻으면 좋을까요?' },
+  duration: { healthSource: 'hands', text: healthLine('비누 거품을 낸 손을 20초 이상 문지르세요.\n손등과 손가락 사이, 손톱 밑도 함께 문지르면 ', endings.good), suggestion: handwashingQuestion },
 } satisfies Record<string, HealthFact>;
 
-const waterFact: HealthFact = { healthSource: 'water', text: '물은 우리 몸이 체온을 조절하고 노폐물을 내보내는 데 쓰여요.\n물을 충분히 마시면 탈수를 예방하는 데 도움이 돼요.', suggestion: handwashingQuestion };
+const waterFact: HealthFact = { healthSource: 'water', text: healthLine('물은 우리 몸이 체온을 조절하고 노폐물을 내보내는 데 쓰여요.\n물을 충분히 마시면 탈수를 예방하는 데 ', endings.helps), suggestion: handwashingQuestion };
 
-const activityFact: HealthFact = { healthSource: 'activity', text: '빠르게 걷기 같은 운동을 꾸준히 하면 잠을 더 잘 자는 데 도움이 돼요.\n심장을 건강하게 지키는 데도 좋아요.', suggestion: sleepQuestion };
+const activityFact: HealthFact = { healthSource: 'activity', text: healthLine('빠르게 걷기 같은 운동을 꾸준히 하면 잠을 더 잘 자는 데 도움이 돼요.\n심장을 건강하게 지키는 데도 ', endings.good), suggestion: sleepQuestion };
 
 // 출처를 따로 저장하기 전의 기록은 당시 답변 전문이 일치할 때만 연결합니다.
-const sourceByAnswer = new Map(
-  [...Object.values(handwashing), sleepHabits, coffeeTiming, waterFact, activityFact].map(fact => [fact.text, fact.healthSource]),
+const sourceByAnswer = new Map<string, HealthSource>(
+  [...Object.values(handwashing), sleepHabits, coffeeTiming, waterFact, activityFact].flatMap(fact =>
+    Object.values(fact.text).map(text => [text, fact.healthSource] as const)),
 );
 
 export function historicalHealthSource(reply: string, savedSource?: HealthSource): HealthSource | undefined {
@@ -76,7 +93,7 @@ export function asksHealthQuestion(message: string): boolean {
   return /[?？]|궁금|알려|설명|무엇|무슨|어떤|어떻게|왜|언제|얼마나|몇\s*(?:번|초|분|시간|잔)|방법|이유|나요|까요|가요|는지|됩니까|해야\s*해|야\s*(?:돼|해요)|(?:에[도는]요|도\s*돼요)[.!…]?\s*$/.test(message);
 }
 
-export function asksAboutMedication(message: string, previousReply: string): boolean {
+export function asksAboutMedication(message: string, previousReply: string, medicationReply = medicationAnswer): boolean {
   const namedMedicine = /처방|복용|복약|약물|부작용|(?:혈압|감기|수면|당뇨|진통)약|수면제|진통제|항생제|해열제/.test(message);
   const medicineWord = /(?:^|[\s,，])약(?:[을은이도만]|이랑|하고)?(?=$|[\s.?!,，])/.test(message);
   const joinedMedicine = /(?:^|[\s,，])약(?:[을은]?(?:먹|끊|드셔|바르|발라|몇|얼마|더)|과\s*(?:함께|같이|술))/.test(message);
@@ -84,10 +101,10 @@ export function asksAboutMedication(message: string, previousReply: string): boo
     return asksHealthQuestion(message) || /처방|복용량|몇\s*알|깜빡|잊었|약을?\s*(?:끊|먹어도|더)/.test(message);
   }
   // 음식도 ‘몇 알’로 셉니다. 대상이 생략되면 바로 앞에서 약을 이야기한 경우만 이어갑니다.
-  return previousReply === medicationAnswer && /^(?:(?:그럼|그러면)[,，]?\s*)?(?:몇\s*알|두\s*배로)/.test(message);
+  return (previousReply === medicationReply || previousReply === medicationAnswer) && /^(?:(?:그럼|그러면)[,，]?\s*)?(?:몇\s*알|두\s*배로)/.test(message);
 }
 
-export function healthFact(message: string, previousReply: string): HealthFact | undefined {
+function findHealthFact(message: string, previousReply: string): HealthFact | undefined {
   const fullQuestion = message.replace(/\s/g, '');
   // 질병·치료·특정 제품에 대한 질문에 일반적인 효능을 대신 제시하지 않습니다.
   if (/진단|처방|복용|치료|병원|수술|질환|알레르기|부작용|통증|당뇨|혈당|혈압|심장병|신장병|신부전|제품|브랜드/.test(fullQuestion)) return;
@@ -96,7 +113,8 @@ export function healthFact(message: string, previousReply: string): HealthFact |
   const change = fullQuestion.lastIndexOf('말고');
   const question = change < 0 ? fullQuestion : fullQuestion.slice(change + '말고'.length);
   const phrase = question.replace(/^(?:그럼|그러면|그렇다면)[,，]?/, '').replace(/[?？!.~…]+$/, '');
-  const followsHands = change < 0 && Object.values(handwashing).some(fact => fact.text === previousReply);
+  const previousSource = sourceByAnswer.get(previousReply);
+  const followsHands = change < 0 && (previousSource === 'hands' || previousSource === 'soap');
   if (asksAboutWashingAfterMeals(phrase, followsHands)) return handwashing.meals;
 
   const washesHands = /손(?:을|은|도)?(?:깨끗이|자주|왜|어떻게|언제|얼마나오래|몇초(?:나|동안)?|비누로|물로만)*(?:씻|닦)|손위생/.test(question);
@@ -119,7 +137,7 @@ export function healthFact(message: string, previousReply: string): HealthFact |
 
   const asksAboutSleepHabits = /수면(?:에좋은)?습관|숙면(?:을위한)?(?:방법|습관)|잠을?잘자는(?:방법|법|습관)|잠을?잘자려면(?:어떻게|어떤습관)/.test(question);
   if (asksAboutSleepHabits) return sleepHabits;
-  const followsSleep = change < 0 && (previousReply === sleepHabits.text || previousReply === coffeeTiming.text);
+  const followsSleep = change < 0 && previousSource === 'sleep';
   if (followsSleep && /^(?:커피|카페인)[는은를을]?언제(?:부터)?피(?:하면(?:돼요|되나요)|해야(?:해요|하나요)|하나요|하라고요)$/.test(phrase)) {
     return coffeeTiming;
   }
@@ -134,4 +152,9 @@ export function healthFact(message: string, previousReply: string): HealthFact |
     return waterFact;
   }
   return followsHands ? handwashingFollowUp(phrase) : undefined;
+}
+
+export function healthFact(message: string, previousReply: string, friend: FriendId = 'boksil') {
+  const fact = findHealthFact(message, previousReply);
+  if (fact) return { text: fact.text[friend], suggestion: fact.suggestion, healthSource: fact.healthSource };
 }

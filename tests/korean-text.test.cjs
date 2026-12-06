@@ -36,3 +36,13 @@ test('iOS uses native Hangul wrapping and the browser receives ordinary text', (
   assert.equal(ios.children, text);
   assert.equal(render('web', { children: text }).children, text);
 });
+
+test('Android keeps numbers, quoted syllables and game initials with their Korean endings', () => {
+  for (const word of ['20초', '2글자', '‘두’로', 'ㅂ입니다', 'AI가']) {
+    const text = '말풍선 ' + word;
+    const display = render('android', { children: text });
+    assert.equal(display.children.split(' ')[1], [...word].join('\u2060'));
+    assert.equal(display.accessibilityLabel, text);
+    assert.equal(render('android', { children: text, selectable: true }).children, text);
+  }
+});

@@ -1,8 +1,9 @@
 import type { ChatSource } from './chat';
+import { jokes, presetDialogue } from './presetDialogue';
 import { companionProfiles } from './companionProfiles';
 import {
   asksAboutMedication, asksHealthQuestion, healthFact, healthSources,
-  medicationAnswer, unknownHealthAnswer, type HealthSource,
+  type HealthSource,
 } from './healthEducation';
 import { words as learningWords } from './wordChainNouns.json';
 
@@ -69,12 +70,6 @@ export type Turn = {
   sources?: ChatSource[];
 };
 
-const jokes = [
-  { question: '왕이 넘어지면 뭐라고 할까요?', answer: '킹콩', hint: '‘왕’을 영어로 뭐라고 하는지 떠올려 보세요.', reason: '왕을 영어로 킹이라 하죠.\n킹이 넘어지면서 ‘콩’ 한 거예요!' },
-  { question: '제일 바쁜 떡은 무슨 떡일까요?', answer: '헐레벌떡', hint: '누군가 급하게 뛰어오는 모습을 나타내는 네 글자 말이에요.', reason: '급할 때 헐레벌떡 뛰잖아요.\n이름 끝에 ‘떡’이 숨어 있어요!' },
-  { question: '소가 큰 소리로 웃으면요?', answer: '우하하', hint: '웃음소리의 첫 글자가 소 울음소리와 같아요.', reason: '소 울음소리 ‘우’에 웃음소리 ‘하하’를 붙였어요.' },
-];
-
 const flowerNames = '봉선화|봉숭아|수선화|장미|튤립|국화|민들레|채송화|해바라기|코스모스|벚꽃|진달래|백일홍|동백꽃|무궁화';
 const completedGardening = new RegExp(
   String.raw`(?:^|[^가-힣])(?:${flowerNames}|꽃|화초|화분)(?:[을를은는도]?\s*(?:직접\s*)?(?:심었|가꿨|가꾸었|돌봤|돌보았)|에\s*물[을도]?\s*(?:줬|주었))(?:어요|습니다|어|죠|지요)[.!~…]*$`,
@@ -102,7 +97,13 @@ const cues = [
     question: '그런 날도 있지요.\n오늘은 어떻게 시간을 보내셨어요?',
     example: '집에서 음악을 들었어요.', followUp: '오늘 하루를 함께 나눠 주셔서 고마워요.' },
   { match: /산책|공원|걸었|걷고/,
-    question: '산책길 이야기가 궁금해요.\n가장 기억에 남는 풍경이 있었나요?',
+    question: {
+      boksil: '산책길 이야기가 궁금해요.\n가장 기억에 남는 풍경이 있었나요?',
+      hodam: '산책길에 뭐가 보이던가유?\n저도 그 풍경이 궁금해유.',
+      dodam: '산책길에서 본 이야기, 하나 들려줘유!',
+      boksoon: '산책길 풍경은 어땠어요잉?\n마음에 남은 게 있어요?',
+      deoksu: '산책길 풍경이 궁금하네예.\n뭐가 기억에 남습니꺼?',
+    },
     example: '길가에 꽃이 피었어요.', followUp: '산책길 이야기를 함께 나눠서 좋아요.\n다른 이야기도 들려주세요.' },
   { match: /식사|요리|맛있|아침밥|점심|저녁밥|밥을?\s*(?:먹|드셨)/,
     question: '음식 이야기를 해 볼까요?\n요즘 생각나는 음식이 있으세요?',
@@ -197,10 +198,11 @@ export function greetingTurn(friend: FriendId): Turn {
 
 export function startTopic(friend: FriendId, topic: Topic): Turn {
   const turn: Turn = { topic, text: friends[friend].opener, pose: 'listen', word: startingWord };
+  const lines = presetDialogue[friend];
   switch (topic) {
-    case '끝말잇기': return { ...turn, text: '끝말잇기 해볼까요?\n제가 먼저, 사과!', pose: 'apple', usedWords: [turn.word], localOnly: true };
-    case '건강정보': return { ...turn, text: '손 씻기나 수면 습관처럼\n생활 속 건강에 관해 궁금한 점이 있으세요?', pose: 'relax' };
-    case '유머': return { ...turn, text: jokes[0].question + '\n한번 맞혀 보세요!', pose: 'wave', jokeIndex: 0, localOnly: true };
+    case '끝말잇기': return { ...turn, text: lines.wordStart + '\n제가 먼저, ' + turn.word + '!', pose: 'apple', usedWords: [turn.word], localOnly: true };
+    case '건강정보': return { ...turn, text: lines.healthStart, pose: 'relax' };
+    case '유머': return { ...turn, text: jokes[0].lines[friend].question + '\n' + lines.inviteGuess, pose: 'wave', jokeIndex: 0, localOnly: true };
     case '말동무': return turn;
   }
 }
@@ -238,6 +240,7 @@ function submittedNoun(sent: string): string {
 }
 
 function playWordChain(friend: FriendId, turn: Turn, sent: string): Turn {
+  const lines = presetDialogue[friend];
   const current = turn.word || startingWord;
   const used = wordsInRound(turn);
   const next: Turn = { ...turn, word: current, usedWords: used, sent, pose: 'apple' };
@@ -247,45 +250,46 @@ function playWordChain(friend: FriendId, turn: Turn, sent: string): Turn {
   if (/^새\s*판$/.test(word)) return { ...startTopic(friend, '끝말잇기'), sent };
   if (asksForHint(word) && !(words.has(word) && letters.includes(word[0]))) {
     const candidate = nextWord(turn.word, used);
-    if (!candidate) return { ...next, text: '제 목록에는 이어갈 단어가 없어요.\n‘새 판’이라고 하면 다시 시작해요.' };
+    if (!candidate) return { ...next, text: '제 목록에는 이어갈 단어가 없어요.\n' + lines.restart };
     // 한글 한 음절은 초성 하나마다 중성 21개와 종성 28개가 이어진다.
     const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
     const clue = [...candidate].map(ch => initials[Math.floor((ch.charCodeAt(0) - 0xac00) / (21 * 28))]).join(' · ');
-    return { ...next, text: `${startingPhrase([candidate[0]])} 시작하는 ${candidate.length}글자 단어예요.\n초성은 ${clue}입니다.` };
+    return { ...next, text: `${startingPhrase([candidate[0]])} 시작하는 ${candidate.length}${lines.hintWord}\n초성은 ${clue}입니다.` };
   }
   if (!/^[가-힣]{2,}$/.test(word) || !letters.includes(word[0])) {
-    return { ...next, text: `${prompt} 시작하는 단어를\n두 글자 이상 써 주세요.` };
+    return { ...next, text: `${prompt} 시작하는 단어를\n${lines.twoLetters}` };
   }
-  if (used.includes(word)) return { ...next, text: `이미 나온 단어예요.\n${prompt} 시작하는 다른 단어가 있을까요?` };
+  if (used.includes(word)) return { ...next, text: `이미 나온 단어예요.\n${prompt} ${lines.anotherWord}` };
   if (!words.has(word)) {
-    return { ...next, text: `제 단어 목록에서는 확인하기 어려워요.\n${prompt} 시작하는 다른 단어를 말씀해 주세요.` };
+    return { ...next, text: `제 단어 목록에서는 확인하기 어려워요.\n${prompt} ${lines.tryAnother}` };
   }
   const usedWords = [...used, word];
   const reply = nextWord(word, usedWords);
-  if (!reply) return { ...startTopic(friend, '끝말잇기'), sent, text: '제가 졌어요!\n새 판은 ‘사과’로 시작해요.' };
+  if (!reply) return { ...startTopic(friend, '끝말잇기'), sent, text: '제가 졌어요!\n' + lines.lost };
   return { ...next, word: reply, usedWords: [...usedWords, reply],
-    text: `저는 ‘${reply}’!\n${wordChainStartPhrase(reply)} 이어 주세요.` };
+    text: `저는 ‘${reply}’!\n${wordChainStartPhrase(reply)} ${lines.pass}` };
 }
 
-function answerRiddle(turn: Turn, sent: string): Turn {
+function answerRiddle(friend: FriendId, turn: Turn, sent: string): Turn {
   const next: Turn = { ...turn, sent, pose: 'wave' };
   const index = turn.jokeIndex ?? 0;
   const joke = jokes[index];
-  if (!turn.jokeRevealed && asksForHint(sent)) return { ...next, text: joke.hint };
+  const lines = joke.lines[friend];
+  if (!turn.jokeRevealed && asksForHint(sent)) return { ...next, text: lines.hint };
   if (/^(그만|싫어|됐어|다음에)/.test(sent) || (turn.jokeRevealed && /^아니[요오에]/.test(sent))) {
-    return { ...next, jokeRevealed: true, text: '여기까지 할게요.\n다시 듣고 싶으면 ‘하나 더’라고 해 주세요.' };
+    return { ...next, jokeRevealed: true, text: '여기까지 할게요.\n' + presetDialogue[friend].endRiddle };
   }
-  if (turn.jokeRevealed && /왜|무슨\s*뜻|이해|설명/.test(sent)) return { ...next, text: joke.reason };
+  if (turn.jokeRevealed && /왜|무슨\s*뜻|이해|설명/.test(sent)) return { ...next, text: lines.reason };
   if (turn.jokeRevealed || /하나\s*더|다른\s*(?:문제|유머)/.test(sent)) {
     const nextIndex = (index + 1) % jokes.length;
-    return { ...next, jokeIndex: nextIndex, jokeRevealed: false, text: jokes[nextIndex].question };
+    return { ...next, jokeIndex: nextIndex, jokeRevealed: false, text: jokes[nextIndex].lines[friend].question };
   }
   // '우하하는 아닌 것 같아요'처럼 정답을 언급만 한 문장은 맞힌 것으로 세지 않는다.
   const guess = sent.replace(/['"‘’“”]/g, '').trim().replace(/[.!?？~…]+$/, '');
   const ending = String.raw`(?:이?요|예요|에요|이에요|입니다|인가요|일까요|이죠|이네요|인\s*것\s*같아요|일\s*것\s*같아요|이?\s*아닌가요)?`;
   const correct = new RegExp(`(?:^|[^가-힣]|정답은|답은)${joke.answer}${ending}$`).test(guess);
   return { ...next, jokeRevealed: true,
-    text: `${correct ? '맞았어요' : '정답은'} ‘${joke.answer}’!\n다른 문제도 풀어 볼까요?` };
+    text: `${correct ? '맞았어요' : '정답은'} ‘${joke.answer}’!\n${presetDialogue[friend].nextRiddle}` };
 }
 
 const rememberedSubjects = {
@@ -441,27 +445,28 @@ export function answer(friend: FriendId, turn: Turn, message: string, history?: 
   const lastSentence = phrase.split(/[.!。！\n]/).at(-1)?.trim() ?? '';
   const goodbye = /^(?:(?:이제|그럼|오늘은)\s*)*(?:(?:그만|이만|여기까지)\s*할게요?|다음에\s*(?:또\s*)?(?:봐요|봬요|만나요)|안녕히\s*계세요)$/;
   if (goodbye.test(withoutCompanionName(friend, lastSentence))) {
-    return { ...next, localOnly: true, text: '함께 이야기해서 반가웠어요.\n다음에 또 만나요.', pose: 'wave' };
+    return { ...next, localOnly: true, text: presetDialogue[friend].bye, pose: 'wave' };
   }
   if (/(?:^|들어\s*줘서\s*|함께해\s*줘서\s*)(?:정말\s*)?(?:고마워요?|고맙습니다|감사해요|감사합니다)$/.test(phrase)) {
-    return { ...next, localOnly: true, text: '저도 고마워요. 함께 이야기해서 좋았어요.' };
+    return { ...next, localOnly: true, text: presetDialogue[friend].thanks };
   }
   if (turn.topic === '끝말잇기') return { ...playWordChain(friend, next, sent), localOnly: true };
-  if (turn.topic === '유머') return { ...answerRiddle(next, sent), localOnly: true };
+  if (turn.topic === '유머') return { ...answerRiddle(friend, next, sent), localOnly: true };
 
-  if (asksAboutMedication(sent, turn.text)) {
+  const medicationAnswer = '약을 얼마나, 어떻게 드실지는\n' + friends[friend].consult;
+  if (asksAboutMedication(sent, turn.text, medicationAnswer)) {
     return { ...next, localOnly: true, text: medicationAnswer };
   }
   if (turn.topic === '건강정보' && asksHealthQuestion(sent)) {
     if (/진단/.test(sent)) {
-      return { ...next, localOnly: true, text: '개인에게 맞는 진단이나 약에 관해서는\n담당 의사나 약사에게 확인해 주세요.' };
+      return { ...next, localOnly: true, text: '개인에게 맞는 진단이나 약에 관해서는\n' + friends[friend].consult };
     }
-    const fact = healthFact(sent, turn.text);
+    const fact = healthFact(sent, turn.text, friend);
     if (fact) return { ...next, ...fact, sources: [healthSources[fact.healthSource]], localOnly: true };
     if (/아파|아프|통증|어지러|어지럼/.test(sent)) {
-      return { ...next, localOnly: true, text: '이곳에서 증상의 원인을 판단하기 어려워요.\n의료진에게 증상을 말씀해 주세요.' };
+      return { ...next, localOnly: true, text: '이곳에서 증상의 원인을 판단하기 어려워요.\n' + presetDialogue[friend].askClinician };
     }
-    return { ...next, localOnly: true, text: unknownHealthAnswer };
+    return { ...next, localOnly: true, text: presetDialogue[friend].unknownHealth };
   }
   if (/안\s*(?:아파|아프|피곤|외로)|(?:아프|힘들|외롭|피곤하)지\s*않|통증[이은]?\s*없/.test(sent)) {
     return { ...next, text: '지금은 어떻게 지내시는지 궁금해요.\n오늘 하루 이야기를 조금 더 들려주세요.' };
@@ -495,10 +500,11 @@ export function answer(friend: FriendId, turn: Turn, message: string, history?: 
   }
   if (cue >= 0) {
     const prompt = cues[cue];
-    return { ...next, cue, text: prompt.question, suggestion: prompt.example, localOnly: prompt.localOnly === true };
+    const text = typeof prompt.question === 'string' ? prompt.question : prompt.question[friend];
+    return { ...next, cue, text, suggestion: prompt.example, localOnly: prompt.localOnly === true };
   }
   if (turn.topic === '건강정보') {
-    return { ...next, localOnly: true, text: unknownHealthAnswer };
+    return { ...next, localOnly: true, text: presetDialogue[friend].unknownHealth };
   }
   return turn.text === next.text ? { ...next, text: '함께 이야기해 주셔서 고마워요.\n또 어떤 이야기를 나눌까요?' } : next;
 }

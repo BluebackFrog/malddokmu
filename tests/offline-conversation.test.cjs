@@ -126,8 +126,8 @@ test('each companion answers questions about its own pastime without interceptin
 test('thanks and goodbyes close the exchange without prompting for an answer', () => {
   for (const topic of ['말동무', '유머', '끝말잇기', '건강정보']) {
     const turn = startTopic('dodam', topic);
-    assert.match(answer('dodam', turn, '고마워요.').text, /저도 고마워요/);
-    assert.match(answer('dodam', turn, '이제 그만할게요.').text, /또 만나요/);
+    assert.match(answer('dodam', turn, '고마워요.').text, /저도 고마워유/);
+    assert.match(answer('dodam', turn, '이제 그만할게요.').text, /또 이야기해유/);
   }
   const start = startTopic('boksil', '말동무');
   const walk = answer('boksil', start, exampleInput(start));

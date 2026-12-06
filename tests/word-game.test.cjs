@@ -201,3 +201,24 @@ test('a requested hint gives a clue and keeps the word or riddle available to so
   }
   assert.match(answer('deoksu', riddle, '힌트 말고 정답을 알려 주세요.').text, /정답은 ‘킹콩’/);
 });
+
+test('각 친구의 말투가 기능 첫 대사, 게임 진행과 힌트, 건강 답변에도 이어진다', () => {
+  const voices = { hodam: /슈|유/, dodam: /유/, boksoon: /잉|구먼/, deoksu: /이소|예[.!?]|니더|니꺼/ };
+  for (const [friend, accent] of Object.entries(voices)) {
+    const game = startTopic(friend, '끝말잇기');
+    const quiz = startTopic(friend, '유머');
+    const health = startTopic(friend, '건강정보');
+    const hand = answer(friend, health, '손은 어떻게 씻으면 좋을까요?');
+    const more = answer(friend, hand, '몇 초나 씻어야 해요?');
+    const solved = answer(friend, quiz, '킹콩');
+    for (const turn of [game, quiz, health, answer(friend, game, '과자'), answer(friend, game, '힌트 주세요.'),
+      answer(friend, game, '바나나'), answer(friend, quiz, '힌트 주세요.'), solved, answer(friend, solved, '왜요?'),
+      answer(friend, solved, '하나 더'), hand, more]) {
+      assert.match(turn.text, accent, friend + ' ' + turn.text);
+    }
+    assert.equal(hand.healthSource, 'hands');
+    assert.equal(more.healthSource, 'hands');
+    assert.match(more.text, /20초 이상/);
+    assert.equal(answer(friend, game, '과자').word, '자두');
+  }
+});

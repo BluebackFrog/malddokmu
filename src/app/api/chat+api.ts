@@ -104,7 +104,7 @@ async function respond(chat: ChatRequest, apiKey: string, signal: AbortSignal): 
     throw new ServiceError(502, classificationError);
   }
   if (route.category === 'emergency') return { reply: '지금 현지 응급번호로 전화하세요. 한국에서는 119예요.' };
-  if (route.category === 'personal') return { reply: '개인 진단이나 복용량은 여기서 정하기 어려워요. 담당 의사나 약사에게 확인해 주세요.' };
+  if (route.category === 'personal') return { reply: '개인 진단이나 복용량은 여기서 정하기 어려워요. ' + companionProfiles[chat.friend].consult };
   if (route.category === 'direct') return { reply: route.text.trim() };
   if (!route.text.trim()) throw new ServiceError(502, '검색할 질문을 확인하지 못했어요.');
   const evidence = await generate({
@@ -146,6 +146,7 @@ export async function POST(request: Request): Promise<Response> {
       const original = answer.reply;
       const hasSources = Boolean(answer.sources?.length);
       let shorteningInstructions = '다음은 이미 작성한 한국어 답변입니다. 기존 말투로 핵심만 35자 안팎 한 문장에 담으세요. 부정·조건·안전 안내를 보존하고, 새로운 사실이나 권고를 추가하지 마세요. 본문만 출력하세요.';
+      shorteningInstructions += ' ' + companionProfiles[chat.friend].voice;
       if (hasSources) {
         shorteningInstructions += ' 원래 답변의 연구 대상·인원·강도·기간과 수치를 보존하세요. 조건이 다른 사람에게 일반화하지 마세요.';
       }

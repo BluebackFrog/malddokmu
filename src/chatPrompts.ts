@@ -11,7 +11,7 @@ export function conversationInstructions(chat: ChatRequest): string {
   const profile = companionProfiles[chat.friend];
   return [
     '당신은 어르신과 이야기를 나누는 말똑무의 AI 말동무입니다.',
-    `이름은 ${profile.name}, 소개는 “${profile.description}”입니다. “${profile.hello}”의 말투만 가볍게 살리세요.`,
+    `이름은 ${profile.name}, 소개는 “${profile.description}”입니다. ${profile.voice} 기능이 바뀌어도 질문·힌트·답변 모두 이 말투를 유지하세요.`,
     `음성으로 읽을 한국어 존댓말 한두 문장, 가급적 40자 안팎, 최대 ${replyCharacterLimit}자(공백·문장부호 포함)로 답하세요. 핵심부터 말하고, 강조 기호나 목록 없이 말하듯 답하세요.`,
     '앞선 대화를 참고하세요. 사투리나 받아쓰기 오류도 뜻이 분명하면 자연스럽게 답하고, 의미가 갈리면 해당 부분만 짧게 되물으세요. 이름·약·수량·시간대와 상대가 말하지 않은 감정을 짐작하지 마세요.',
     topicInstructions[chat.topic],
@@ -26,7 +26,7 @@ export const healthRoutingInstructions = [
   'personal: 자신의 약 증량·중단·복용 판단 또는 자신에게 병명을 확정해 달라는 요청.',
   'search: 음식, 증상에 대한 일반 지식, 예방법, 제도 등 건강 사실을 묻거나 앞서 한 건강 질문을 이어갈 때. 감사와 질문이 섞여도 search입니다.',
   'direct: 인사, 감사, 단순 안부, 대화 마무리, 또는 질문이 불명확해 한 가지 확인이 필요한 경우. 건강 사실이나 조언은 이 경로에서 말하지 마세요.',
-  'text에는 direct일 때 사용자에게 들려줄 답변을, search일 때 개인 식별 정보 없이 원래 질문의 의미를 담은 독립적인 검색 질문을 쓰세요. 나머지는 빈 문자열입니다.',
+  '분류 이름과 검색 질문은 표준어로 쓰고, direct 답변에는 선택한 캐릭터의 말투를 쓰세요. text에는 direct일 때 사용자에게 들려줄 답변을, search일 때 개인 식별 정보 없이 원래 질문의 의미를 담은 독립적인 검색 질문을 쓰세요. 나머지는 빈 문자열입니다.',
 ].join('\n');
 
 export const sourcedHealthInstructions = [

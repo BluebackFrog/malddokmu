@@ -66,6 +66,7 @@ for (const topic of ['말동무', '유머']) {
     assert.equal(result.calls[0].model, 'gpt-6-luna');
     assert.match(result.calls[0].instructions, /60자/);
     assert.match(result.calls[0].instructions, /호담이/);
+    assert.match(result.calls[0].instructions, /어떠슈/);
     assert.match(result.calls[0].instructions, topic === '유머' ? /직전 수수께끼/ : /마무리/);
   });
 }
@@ -80,6 +81,7 @@ test('건강 질문만 필수 검색하고, 검증된 링크와 읽어줄 본문
   assert.equal(result.calls[1].input, '관절과 식생활');
   assert.equal(result.calls[1].max_tool_calls, 1);
   assert.ok(result.calls[1].tools[0].filters.allowed_domains.includes('kdca.go.kr'));
+  assert.ok(result.calls.every(call => call.instructions.includes('어떠슈')));
   assert.deepEqual(result.body, { reply: '검색 답변입니다.', sources: [{ title: '질병관리청', url }] });
 });
 
@@ -114,6 +116,7 @@ test('60자 경계와 61자 초과, 기존 대화의 긴 답변', async () => {
   assert.equal(retried.status, 200);
   assert.equal(retried.body.reply, '짧은 답변이에요.');
   assert.equal(retried.calls.length, 2);
+  assert.match(retried.calls[1].instructions, /어떠슈/);
   assert.equal((await run('말동무', history, [longAnswer, longAnswer])).status, 502);
 });
 
