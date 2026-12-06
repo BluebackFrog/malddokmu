@@ -35,6 +35,16 @@ function exchange(id, reply = `답변 ${id}`) {
   return { id: String(id), sent: `질문 ${id}`, reply };
 }
 
+test('처음에는 복실이를 만나고, 이미 고른 호담이는 다시 열어도 유지한다', async () => {
+  const storage = open(new Map());
+  for (const user of [undefined, storage.webGuestId, 'new-member']) {
+    assert.equal((await storage.loadConversation(user)).friend, 'boksil');
+    await storage.savePreferredFriend('hodam', user);
+    assert.equal((await storage.loadConversation(user)).friend, 'hodam');
+  }
+  assert.equal((await open(new Map([[preferred, 'hodam']])).loadConversation()).friend, 'hodam');
+});
+
 test('선택한 친구와 실제 문답만 복원하고, 새 앱에서 시작한 뒤에도 v1의 건강 출처를 유지한다', async () => {
   const rows = new Map([[preferred, 'boksoon']]);
   const storage = open(rows);

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { defaultFriend } from './companionProfiles';
 import { loadConversation, webGuestId, type ConversationArchive } from './conversationStorage';
 import { StartupScreen } from './StartupScreen';
 import type { Member } from './auth/types';
@@ -29,7 +30,7 @@ export function ConversationHome({ user }: { user?: Member }) {
     let mounted = true;
     void loadConversation(archiveId).then(
       archive => { if (mounted) setLoaded({ archive: { ...archive, speechVolume: initialVolume(archiveId, archive) }, readFailed: false }); },
-      () => { if (mounted) setLoaded({ archive: { friend: 'hodam', chats: {} }, readFailed: true }); },
+      () => { if (mounted) setLoaded({ archive: { friend: defaultFriend, chats: {} }, readFailed: true }); },
     );
     return () => { mounted = false; };
   }, [archiveId]);

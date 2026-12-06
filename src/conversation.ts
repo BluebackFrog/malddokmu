@@ -7,14 +7,6 @@ import {
 import { words as learningWords } from './wordChainNouns.json';
 
 export const friends = {
-  hodam: {
-    ...companionProfiles.hodam,
-    callName: '호담아', pastime: '저는 솔방울을 데굴데굴 굴리며 친구랑 수다 떠는 걸 좋아해유.',
-    offlineReply: '귀 쫑긋하고 있어유.\n조금 더 들려주실래유?',
-    room: require('../assets/friends/phone-hodam.webp'),
-    resting: require('../assets/friends/hodam-rest.webp'),
-    portrait: require('../assets/friends/02-hodam-thumb.webp'),
-  },
   boksil: {
     ...companionProfiles.boksil,
     callName: '복실아', pastime: '저는 방 안에서 공을 살살 굴렸다가 쫓아가는 걸 좋아해요!',
@@ -22,6 +14,14 @@ export const friends = {
     room: require('../assets/friends/phone-boksil.webp'),
     resting: require('../assets/friends/boksil-rest.webp'),
     portrait: require('../assets/friends/01-boksil-thumb.webp'),
+  },
+  hodam: {
+    ...companionProfiles.hodam,
+    callName: '호담아', pastime: '저는 솔방울을 데굴데굴 굴리며 친구랑 수다 떠는 걸 좋아해유.',
+    offlineReply: '귀 쫑긋하고 있어유.\n조금 더 들려주실래유?',
+    room: require('../assets/friends/phone-hodam.webp'),
+    resting: require('../assets/friends/hodam-rest.webp'),
+    portrait: require('../assets/friends/02-hodam-thumb.webp'),
   },
   dodam: {
     ...companionProfiles.dodam,

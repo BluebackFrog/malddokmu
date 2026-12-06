@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { ChatSource } from './chat';
-import { companionProfiles } from './companionProfiles';
+import { companionProfiles, defaultFriend } from './companionProfiles';
 import type { FriendId, Topic } from './conversation';
 import { historicalHealthSource, healthSources, type HealthSource } from './healthEducation';
 
@@ -86,11 +86,11 @@ function decodeArchive(raw: string, legacy: boolean): ConversationArchive {
 async function readArchive(userId?: string): Promise<ConversationArchive> {
   const current = await AsyncStorage.getItem(userId ? `${archiveKey}.${userId}` : archiveKey);
   if (current !== null) return decodeArchive(current, false);
-  if (userId) return { friend: 'hodam', chats: {} };
+  if (userId) return { friend: defaultFriend, chats: {} };
   const previous = await AsyncStorage.getItem(legacySessionKey);
   if (previous !== null) return decodeArchive(previous, true);
   const friend = await AsyncStorage.getItem(legacyFriendKey);
-  return { friend: isFriend(friend) ? friend : 'hodam', chats: {} };
+  return { friend: isFriend(friend) ? friend : defaultFriend, chats: {} };
 }
 
 let writeQueue = Promise.resolve();
