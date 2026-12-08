@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#49654d">
+  <title>앱 다운로드 · 말똑무</title>
+  <link rel="canonical" href="https://malddokmu.netlify.app/download.html">
+  <link rel="stylesheet" href="styles.css">
+  <script src="download.js" defer></script>
+  <script src="share.js" defer></script>
+</head>
+<body class="download-screen" data-share-text="말똑무 앱을 설치하는 방법이에요.">
+  <main class="download-page">
+    <div class="download-topbar">
+      <a class="brand" href="./" aria-label="말똑무 처음으로"><span class="brand-mark" aria-hidden="true"><img src="assets/optimized/brand-grandparents.webp" width="64" height="64" alt=""></span>말<span class="brand-accent">똑</span>무</a>
+      <button class="pill share-action" type="button" data-share>공유하기</button>
+    </div>
+    <h1>휴대폰에 말똑무 설치하기</h1>
+    <p class="store-notice">말똑무는 지금 무료 베타 버전이에요. 아직 구글 플레이와 앱스토어에서는 받을 수 없어요.</p>
+    <section id="android-install" aria-labelledby="android-title">
+      <h2 id="android-title">갤럭시 등 안드로이드 휴대폰</h2>
+      <a class="pill primary" href="downloads/malddokmu.apk" download="말똑무.apk">말똑무 다운로드</a>
+      <ol class="install-steps">
+        <li>다운로드가 끝나면 <strong>열기</strong>를 누르세요.</li>
+        <li><strong>설치</strong>를 누른 뒤 <strong>열기</strong>를 누르면 말똑무가 시작돼요.</li>
+      </ol>
+      <figure class="install-video">
+        <figcaption id="install-video-title">영상으로 보는 설치 방법 <small>35초</small></figcaption>
+        <video controls playsinline preload="none" width="720" height="1712"
+          aria-labelledby="install-video-title" poster="assets/install/android-install.webp">
+          <source src="assets/install/android-install.mp4" type="video/mp4">
+          <a href="assets/install/android-install.mp4">설치 영상 열기</a>
+        </video>
+      </figure>
+      <details class="install-details"><summary>다운로드한 파일이 안 보이나요?</summary>
+        <p>크롬 오른쪽 위 <strong>⋮ → 다운로드</strong>에서 <strong>말똑무.apk</strong>를 누르세요.</p>
+      </details>
+      <details class="install-details"><summary>설치 권한을 묻나요?</summary>
+        <p>말똑무를 받은 브라우저의 <strong>설정 → 이 출처 허용</strong>을 켠 뒤 설치 화면으로 돌아오세요. 설치 후에는 다시 끌 수 있어요.</p>
+        <a class="install-help" href="/talk" target="_blank" rel="noopener" aria-label="설치 없이 웹에서 사용하기 (새 탭에서 열림)">설치 없이 웹에서 사용하기</a>
+      </details>
+    </section>
+    <section id="iphone-install" aria-labelledby="ios-title">
+      <h2 id="ios-title">아이폰</h2>
+      <p>아이폰 앱은 아직 지원하지 않아요.</p>
+    </section>
+  </main>
+</body>
+</html>

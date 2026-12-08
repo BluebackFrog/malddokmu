@@ -30,3 +30,9 @@ yarn-error.*
 /TTS_experiment/
 /benchmarks/
 /output/
+
+# 랜딩과 다운로드 APK는 웹에서만 배포합니다.
+/public/intro/
+/tools/landing/
+/.netlify/
+/.vscode/

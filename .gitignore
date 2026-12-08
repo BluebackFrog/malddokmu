@@ -44,3 +44,7 @@ yarn-error.*
 
 # Skia 웹 런타임: npm install/ci의 postinstall로 생성
 /public/canvaskit.wasm
+
+# 로컬 편집기 및 Netlify 도구의 상태
+/.vscode/
+/.netlify/

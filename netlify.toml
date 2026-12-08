@@ -1,0 +1,37 @@
+[build]
+  base = "."
+  # Git 푸시로 시작한 빌드는 건너뛴다. 요청받은 배포는 수동으로 진행한다.
+  ignore = "exit 0"
+  command = "npm run build:site"
+  publish = "dist/client"
+  functions = "netlify/functions"
+  edge_functions = "netlify/edge-functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+  EXPO_NO_DOTENV = "1"
+  EXPO_PUBLIC_GOOGLE_LOGIN_ENABLED = "true"
+  EXPO_PUBLIC_SERVICE_EDITION = "beta"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["dist/server/package.json", "dist/server/_expo/routes.json", "dist/server/_expo/functions/**/*.js"]
+
+# 기존 소개 페이지 북마크도 현재 랜딩과 같은 경로를 사용합니다.
+[[redirects]]
+  from = "/intro"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/intro/index.html"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/intro/*"
+  to = "/:splat"
+  status = 301
+  force = true

@@ -1,5 +1,16 @@
 # 말똑무
 
+랜딩, 앱·웹앱, API와 Apps Script를 이 저장소의 `main`에서 관리합니다.
+
+| 작업 | 소스 |
+| --- | --- |
+| 랜딩, 설치 안내와 Android 다운로드 | `public/intro/` |
+| Android·iOS 앱과 웹앱 | `src/` |
+| 웹 API, Netlify 함수와 방문 집계 | `src/app/api/`, `netlify/` |
+| Google Sheets 백엔드 | `backend/apps-script/Code.gs` |
+
+Node.js 24에서 `npm ci` 후 `npm run preview:landing`으로 소개 페이지를 확인합니다. 앱과 웹앱 개발은 기존 명령을 사용합니다. `npm run build:site`는 같은 체크아웃에서 랜딩과 웹앱, API를 빌드합니다. [랜딩 개발·다운로드·실험 집계 안내](docs/LANDING.md)
+
 ## 로그인 없이 말똑무 이용하기
 
 iPhone·Android 앱과 웹에서 **로그인 없이 무료로 대화하기**를 누르면 손님 대화방이 열립니다. 앱은 기기의 보안 저장소에, 웹은 이 브라우저의 쿠키에 익명 체험 식별 정보를 보관합니다.

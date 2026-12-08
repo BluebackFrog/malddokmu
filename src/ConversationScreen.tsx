@@ -96,7 +96,6 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   const wideControls = width / fontScale < 315;
   const compactHeader = width / fontScale < 340;
   const compactScene = height < 650 || height / fontScale < 430;
-  const companion = friends[friend];
   const voice = useVoiceSettings(archiveId, initialArchive, readFailed);
   const { speechStatus, stopReading, speechError, readOnDevice, deviceSpeechFailed } = useBubbleSpeech(
     conversation.spokenReply, voice, panel === null && dictationState === 'idle',
