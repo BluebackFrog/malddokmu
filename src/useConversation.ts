@@ -8,7 +8,7 @@ import { replyParagraph } from './replyText';
 import type { SpokenReply } from './replyAudio';
 import { newHistoryId } from './history/device';
 import type { ConversationRecord } from './history/types';
-import { queueFirstWebReply } from './history/firstWebReply';
+import { queueFirstWebReply } from '../webapp/firstWebReply';
 import { useHistorySync } from './history/useHistorySync';
 
 type InputMethod = 'text' | 'voice';

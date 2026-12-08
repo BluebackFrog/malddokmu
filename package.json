@@ -50,16 +50,16 @@
     "android": "expo run:android",
     "ios": "expo run:ios --port 8091",
     "web": "expo start --web",
-    "build:site": "expo export --platform web && node tools/assemble-web-site.mjs",
+    "build:site": "expo export --platform web && node webapp/assemble-site.mjs",
     "ios:loading": "EXPO_NO_DEPLOY=1 MALDDOKMU_SIMULATOR_PREVIEW=1 expo run:ios --configuration Release --port 8091",
-    "android:model": "node tools/start-android-model.cjs",
+    "android:model": "node mobile/start-android-model.cjs",
     "model:setup": "node tools/local-model/setup.mjs",
     "model:start": "node tools/local-model/server.mjs",
     "ios:model": "EXPO_PUBLIC_LOCAL_MODEL_URL=\"${EXPO_PUBLIC_LOCAL_MODEL_URL:-http://127.0.0.1:8085/v1}\" EXPO_PUBLIC_LOCAL_MODEL_NAME=\"${EXPO_PUBLIC_LOCAL_MODEL_NAME:-malddokmu-local}\" npm run ios",
-    "test": "node --test tests/*.test.cjs tools/landing/*.test.cjs tools/landing/*.test.mjs",
-    "lint": "expo lint",
-    "preview:landing": "node tools/landing/preview.cjs",
-    "report:final": "node tools/landing/final-report.cjs"
+    "test": "node --test tests/*.test.cjs landing/tools/*.test.cjs landing/tools/*.test.mjs",
+    "lint": "expo lint src mobile webapp",
+    "preview:landing": "node landing/tools/preview.cjs",
+    "report:final": "node landing/tools/final-report.cjs"
   },
   "react-native-audio-api": {
     "disableStaticExternalLibs": true

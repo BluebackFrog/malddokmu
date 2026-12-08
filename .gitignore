@@ -42,12 +42,14 @@ yarn-error.*
 /ios
 /android
 
-# Skia 웹 런타임: npm install/ci의 postinstall로 생성
+# 기존 개발 환경의 로컬 웹 런타임
+/landing/public/canvaskit.wasm
 /public/canvaskit.wasm
 
 # 로컬 편집기 및 Netlify 도구의 상태
 /.vscode/
 /.netlify/
 
-# 예전 STT 실험의 로컬 가상환경, 모델과 개인 설정
+# 예전 음성 실험의 로컬 가상환경, 모델과 개인 설정
 /STT_experiment/
+/TTS_experiment/

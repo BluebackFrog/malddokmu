@@ -19,7 +19,7 @@ const stateScript = ts.transpileModule(readFileSync(stateFile, 'utf8'), {
 }).outputText;
 
 function guestScript(native) {
-  const file = require.resolve(native ? '../src/auth/guestDevice.native.ts' : '../src/auth/guestDevice.ts');
+  const file = require.resolve(native ? '../mobile/guestDevice.ts' : '../webapp/guestDevice.ts');
   return ts.transpileModule(readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;

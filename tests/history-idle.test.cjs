@@ -24,7 +24,7 @@ test('입력·음성 준비·재생 중에는 전송을 멈추고, 유휴·연�
     window: { addEventListener: (_, fn) => { online = fn; }, removeEventListener() {} },
     require: id => ({
       react: { useEffect: effect => { cleanup = effect(); } }, 'react-native': { AppState: app },
-      './device': {}, './firstWebReply': { syncFirstWebReply: () => { events++; } },
+      './device': {}, '../../webapp/firstWebReply': { syncFirstWebReply: () => { events++; } },
     })[id],
     setTimeout: (fn, delay) => { const id = ++next; timers.set(id, { fn, delay }); return id; },
     clearTimeout: id => timers.delete(id),
@@ -68,7 +68,7 @@ test('첫 답변은 즉시 전송하지 않고 재실행 후에도 원래 방문
   const browser = { cookie: 'user=a; final_app_v1=test' };
   let offline = true;
   function reopen() {
-    return load('../src/history/firstWebReply.ts', {
+    return load('../webapp/firstWebReply.ts', {
       document: browser, AbortSignal, localStorage: { getItem: key => rows.get(key), setItem: (key, value) => rows.set(key, value) },
       fetch: async (_url, options) => {
         posted.push(options.headers);
@@ -102,7 +102,7 @@ test('첫 답변은 즉시 전송하지 않고 재실행 후에도 원래 방문
 
 
 test('기기 환경에 브라우저 쿠키가 없으면 실험 저장이나 네트워크 요청을 시작하지 않는다', async () => {
-  const api = load('../src/history/firstWebReply.ts', { document: {}, fetch: () => assert.fail('기기에서 웹 집계 금지') });
+  const api = load('../webapp/firstWebReply.ts', { document: {}, fetch: () => assert.fail('기기에서 웹 집계 금지') });
   api.queueFirstWebReply();
   await api.syncFirstWebReply();
 });

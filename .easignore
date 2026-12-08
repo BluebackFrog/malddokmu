@@ -32,7 +32,6 @@ yarn-error.*
 /output/
 
 # 랜딩과 다운로드 APK는 웹에서만 배포합니다.
-/public/intro/
-/tools/landing/
+/landing/
 /.netlify/
 /.vscode/

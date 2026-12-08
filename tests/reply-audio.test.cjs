@@ -59,8 +59,8 @@ function playback(fetch, os = 'ios', webGlobals = {}) {
     }
   }
   const stream = os === 'web'
-    ? load('../src/replyStream.ts', { './webReplyAudio': load('../src/webReplyAudio.ts', {}, webGlobals) })
-    : load('../src/replyStream.native.ts', { 'react-native-audio-api': { AudioContext } });
+    ? load('../webapp/replyStream.ts', {}, webGlobals)
+    : load('../mobile/replyStream.ts', { 'react-native-audio-api': { AudioContext } });
   const speech = { speak: test.mock.fn(), stop: test.mock.fn(async () => {}), getAvailableVoicesAsync: test.mock.fn(async () => []) };
   const { playReply } = load('../src/replyAudio.ts', {
     'expo-speech': speech, 'react-native': { Platform: { OS: os } },

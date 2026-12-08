@@ -6,5 +6,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node tools\landing\preview.cjs
+node landing\tools\preview.cjs
 pause

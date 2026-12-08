@@ -1,3 +1,6 @@
+// 웹 개발 서버와 내보내기에서 기존 /intro 주소로 같은 랜딩 파일을 제공한다.
+process.env.EXPO_PUBLIC_FOLDER ??= 'landing/public';
+
 module.exports = ({ config }) => {
   const origin = process.env.MALDDOKMU_SIMULATOR_PREVIEW === '1'
     ? 'http://127.0.0.1:8091' : process.env.AUTH_PUBLIC_URL?.trim();

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { hasUnwrittenHistory, saveHistory, syncHistory } from './device';
-import { syncFirstWebReply } from './firstWebReply';
+import { syncFirstWebReply } from '../../webapp/firstWebReply';
 import type { ConversationRecord } from './types';
 
 const retainedNotice = '보내지 못한 대화 기록은 이 기기에 따로 보관했어요.';

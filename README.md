@@ -2,14 +2,15 @@
 
 랜딩, 앱·웹앱, API와 Apps Script를 이 저장소의 `main`에서 관리합니다.
 
-| 작업 | 소스 |
-| --- | --- |
-| 랜딩, 설치 안내와 Android 다운로드 | `public/intro/` |
-| Android·iOS 앱과 웹앱 | `src/` |
-| 웹 API, Netlify 함수와 방문 집계 | `src/app/api/`, `netlify/` |
-| Google Sheets 백엔드 | `backend/apps-script/Code.gs` |
+| 작업 | 소스 | 저장소 루트에서 실행 |
+| --- | --- | --- |
+| 웹앱 | [webapp/](webapp/) · 웹 레이아웃, 브라우저 세션과 음성 재생 | `npm run web` |
+| Android·iOS 앱 | [mobile/](mobile/) · 모바일 레이아웃, 기기 세션과 음성 재생 | `npm run android` 또는 `npm run ios` |
+| 랜딩페이지 | [landing/](landing/) · 소개, 공유, 설치 안내와 APK | `npm run preview:landing` |
 
-Node.js 24에서 `npm ci` 후 `npm run preview:landing`으로 소개 페이지를 확인합니다. 앱과 웹앱 개발은 기존 명령을 사용합니다. `npm run build:site`는 같은 체크아웃에서 랜딩과 웹앱, API를 빌드합니다. [랜딩 개발·다운로드·실험 집계 안내](docs/LANDING.md)
+앱과 웹앱의 [대화 화면](src/ConversationScreen.tsx), [캐릭터](src/companionProfiles.ts), [받아쓰기](src/dictation.ts)는 두 플랫폼이 함께 사용합니다. 화면 주소와 API는 [src/app/](src/app/), Netlify 함수는 [netlify/](netlify/), Google Sheets 연동은 [backend/](backend/)에 있습니다.
+
+Node.js 24에서 저장소 루트의 `npm ci`를 한 번 실행합니다. `npm run build:site`는 랜딩과 웹앱, API를 함께 빌드합니다. [랜딩 개발·다운로드·실험 집계 안내](landing/README.md)
 
 ## 로그인 없이 말똑무 이용하기
 
@@ -49,7 +50,7 @@ Android에서 기기 낭독도 실패하면 **기기 음성 설정 열기**로 �
 
 ## AI 대화 시작하기
 
-1. 앱 폴더에서 `npm ci`로 필요한 패키지를 설치합니다.
+1. 저장소 루트에서 `npm ci`로 필요한 패키지를 설치합니다.
 2. `.env.example`을 같은 폴더에 `.env.local`이라는 이름으로 복사합니다. 이미 있으면 그 파일을 엽니다.
 3. `.env.local`의 `OPENAI_API_KEY=` 뒤에 본인의 OpenAI API 키를 입력하고 저장합니다. 이 파일은 Git에서 제외됩니다. [OpenAI API 키 관리](https://platform.openai.com/api-keys)
 4. 로그인을 연결한 뒤 Mac의 iPhone 시뮬레이터는 `npm run ios`, Android는 `npx expo run:android`로 앱을 빌드해 실행합니다. 이미 실행 중이면 터미널에서 `Ctrl+C`로 종료한 뒤 다시 시작합니다. 앱에서 **말동무 → 글자로 쓰기 → 보내기**를 누릅니다.
@@ -64,16 +65,16 @@ AI 답변 본문은 공백과 문장부호를 포함해 최대 60자입니다. �
 
 ## 앱 실행하기
 
-네이티브 앱을 한 번 빌드한 후에는 프로젝트 폴더에서 개발 서버를 실행합니다. 카카오 로그인은 Expo Go에서 지원하지 않습니다.
+네이티브 앱을 한 번 빌드한 후에는 저장소 루트에서 개발 서버를 실행합니다. 카카오 로그인은 Expo Go에서 지원하지 않습니다.
 
 ```sh
 cd ~/workspace/malddokmu
 npm start
 ```
 
-- **아이폰 시뮬레이터** — 앱 폴더에서 `npm run ios`로 말똑무 자체 앱을 빌드하고 엽니다. 첫 빌드에는 Xcode와 CocoaPods가 필요합니다. 이후에는 설치된 말똑무 아이콘으로 열 수 있고, 개발 중에는 앱의 서버(8091번 포트)를 켜 둡니다.
+- **아이폰 시뮬레이터** — 저장소 루트에서 `npm run ios`로 말똑무 자체 앱을 빌드하고 엽니다. 첫 빌드에는 Xcode와 CocoaPods가 필요합니다. 이후에는 설치된 말똑무 아이콘으로 열 수 있고, 개발 중에는 앱의 서버(8091번 포트)를 켜 둡니다.
 - **시작 화면 확인용 아이폰 앱** — 개발 상태 표시까지 숨긴 앱을 보려면 터미널 하나에서 `npm start -- --localhost --port 8091`로 대화 서버를 켜고, 다른 터미널에서 `npm run ios:loading`을 실행합니다. 이 모드는 할머니·할아버지 로고를 보여 준 뒤 로그인 상태를 확인합니다. 처음에는 로그인 화면을 표시합니다.
-- **안드로이드 에뮬레이터** — Android Studio에서 `Maldongmu_Pixel_8`을 켠 뒤 앱 폴더에서 `npx expo run:android`로 빌드합니다.
+- **안드로이드 에뮬레이터** — Android Studio에서 `Maldongmu_Pixel_8`을 켠 뒤 저장소 루트에서 `npx expo run:android`로 빌드합니다.
 - **실제 안드로이드폰** — 개발자 옵션·USB 디버깅을 켠 기기를 연결하고 `npx expo run:android --device`로 개발 앱을 설치합니다.
 - **실제 아이폰** — 이 프로젝트는 Expo SDK 58을 사용합니다. 실제 아이폰에는 Xcode에서 Apple 계정으로 서명한 개발용 앱을 설치하는 방법이 있습니다. [실기기 개발 빌드 안내](https://docs.expo.dev/develop/development-builds/introduction/) · [Expo Go 버전 안내](https://docs.expo.dev/troubleshooting/expo-go-version-mismatch/)
 - **종료** — 터미널에서 `Ctrl+C`를 누릅니다. 다음에 이 Mac에서 다시 시작할 때도 위 두 줄을 사용합니다.

@@ -134,7 +134,7 @@ test('cancellation and timeout stop the in-flight request, and server errors rea
 test('Android startup exposes the PC model on device loopback and honors explicit endpoints', () => {
   const { EventEmitter } = require('node:events');
   const path = require('node:path');
-  const launcher = require.resolve('../tools/start-android-model.cjs');
+  const launcher = require.resolve('../mobile/start-android-model.cjs');
   function launch(env, platform = 'darwin') {
     const children = [];
     function start(command, args, options) {

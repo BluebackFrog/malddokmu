@@ -145,7 +145,7 @@ test('a live member session directs the guest room to the member route before or
 });
 
 test('native guest chat prepares its device identity and never uses browser signup or member credentials', async t => {
-  const device = require('../src/auth/guestDevice.ts');
+  const device = require('../webapp/guestDevice.ts');
   const wasNative = device.usesDeviceGuest;
   device.usesDeviceGuest = true;
   t.after(() => { device.usesDeviceGuest = wasNative; });
