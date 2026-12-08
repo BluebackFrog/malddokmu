@@ -1,4 +1,4 @@
-import { Link, Redirect, router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { restoreSession } from '../auth/client';
@@ -7,7 +7,6 @@ import { getSession, subscribeSession } from '../auth/state';
 import { StartupScreen } from '../StartupScreen';
 import { ChatServiceError, prepareGuest } from '../chat';
 import { ConversationHome } from '../ConversationHome';
-import { styles } from '../styles';
 
 export default function Guest() {
   return Platform.OS === 'web' ? <BrowserGuest /> : <MobileGuest />;
@@ -25,7 +24,7 @@ function MobileGuest() {
       if (!mounted) return;
       setReady(true);
       // 첫 입력과 겹치면 같은 기기 자격을 재사용한다. 실패는 전송 시 다시 시도하고 안내한다.
-      if (!getSession()) void prepareGuest().catch(() => {});
+      if (!getSession()) void prepareGuest(true).catch(() => {});
     }, error => {
       if (mounted) setNotice(error instanceof Error ? error.message : '로그인 상태를 확인하지 못했어요.');
     });
@@ -38,17 +37,14 @@ function MobileGuest() {
 }
 
 function BrowserGuest() {
-  const [showMemberLink, setShowMemberLink] = useState(false);
   useEffect(() => {
     let mounted = true;
     async function checkSession() {
       try {
         await prepareGuest(true);
-        if (mounted) setShowMemberLink(false);
       } catch (error) {
-        if (!mounted) return;
-        if (error instanceof ChatServiceError && error.code === 'member_session') router.replace('/member');
-        else setShowMemberLink(true);
+        // 다른 탭에서 로그인했으면 회원 대화방으로 이동한다. 연결 오류는 다음 전송에서 안내한다.
+        if (mounted && error instanceof ChatServiceError && error.code === 'member_session') router.replace('/member');
       }
     }
     void checkSession();
@@ -59,8 +55,5 @@ function BrowserGuest() {
     };
   }, []);
 
-  return <>
-    {showMemberLink && <Link href="/member" style={styles.sourceLink}>로그인하셨다면 회원 대화방 열기</Link>}
-    <ConversationHome />
-  </>;
+  return <ConversationHome />;
 }

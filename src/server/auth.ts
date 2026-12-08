@@ -1,12 +1,16 @@
+import { isFreeBeta } from '../serviceMode';
 import { createRemoteJWKSet, EncryptJWT, importPKCS8, jwtDecrypt, jwtVerify, SignJWT } from 'jose';
 import type { LoginProvider, Member, Session } from '../auth/types';
 import { appleLoginPendingLabel, isAppleLoginEnabled } from '../auth/availability';
 import { ApiError, field, sheets } from './sheets';
+import { seniorEligibility, type KakaoAccount } from './kakaoAge';
+import { closePreparedAccount, discardPreparation } from './preparedTurn';
 import { removeMemberState } from './turnStore';
 
-type LoginState = { provider: LoginProvider; platform: string; challenge: string; jti: string };
-type Identity = { provider: LoginProvider; subject: string; name: string; credential: string };
+type LoginState = { provider: LoginProvider; platform: string; challenge: string; jti: string; consentMemberId?: string };
+type Identity = { provider: LoginProvider; subject: string; name: string; credential: string; seniorEligibility?: string };
 const issuer = 'malddokmu';
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 const appleKeys = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
 
 function setting(name: string): string {
@@ -58,10 +62,10 @@ function requireLoginAvailable(provider: unknown) {
   }
 }
 
-export async function startLogin(body: Record<string, unknown>) {
+export async function startLogin(body: Record<string, unknown>, request?: Request) {
   const provider = body.provider;
   const platform = body.platform;
-  if (!['kakao', 'apple'].includes(String(provider)) || !['ios', 'android', 'web'].includes(String(platform))) {
+  if (!['kakao', 'apple', 'google'].includes(String(provider)) || !['ios', 'android', 'web'].includes(String(platform))) {
     throw new ApiError(400, '로그인 방법을 확인해 주세요.');
   }
   requireLoginAvailable(provider);
@@ -70,18 +74,38 @@ export async function startLogin(body: Record<string, unknown>) {
   if (provider === 'kakao') {
     setting('KAKAO_APP_ID');
     setting('KAKAO_ADMIN_KEY');
+  } else if (provider === 'google') {
+    setting('GOOGLE_CLIENT_ID');
+    setting('GOOGLE_CLIENT_SECRET');
   } else {
     setting('APPLE_TEAM_ID'); setting('APPLE_KEY_ID'); setting('APPLE_PRIVATE_KEY');
     setting(platform === 'ios' ? 'APPLE_BUNDLE_ID' : 'APPLE_SERVICE_ID');
   }
+  let consentMemberId: string | undefined;
+  if (body.seniorConsent === true) {
+    if (isFreeBeta()) throw new ApiError(403, '베타 기간에는 연령을 확인하지 않아요.');
+    if (provider !== 'kakao' || !request) throw new ApiError(400, '카카오 계정으로 로그인한 뒤 확인해 주세요.');
+    const member = await requireMember(request);
+    if (member.provider !== 'kakao' || member.deleting) throw new ApiError(401, '카카오 계정을 다시 확인해 주세요.');
+    consentMemberId = member.id;
+  }
   const nonce = crypto.randomUUID();
-  const state = await new SignJWT({ provider, platform, challenge }).setProtectedHeader({ alg: 'HS256' })
+  const state = await new SignJWT({ provider, platform, challenge, consentMemberId }).setProtectedHeader({ alg: 'HS256' })
     .setIssuer(issuer).setAudience('login').setJti(nonce).setIssuedAt().setExpirationTime('10m').sign(await secret());
   let url: string | undefined;
-  if (provider === 'kakao' && platform === 'web') {
+  if (provider === 'kakao' && (platform === 'web' || consentMemberId)) {
     const params = new URLSearchParams({ client_id: setting('KAKAO_REST_API_KEY'), redirect_uri: callbackUrl('kakao'),
       response_type: 'code', state });
+    if (consentMemberId) params.set('scope', 'birthyear,birthday');
     url = `https://kauth.kakao.com/oauth/authorize?${params}`;
+  } else if (provider === 'google') {
+    const params = new URLSearchParams({
+      client_id: setting('GOOGLE_CLIENT_ID'), redirect_uri: callbackUrl('google'),
+      response_type: 'code', scope: 'openid profile', state, nonce,
+      // 탈퇴 시 Google 연결도 해제할 수 있도록 철회용 토큰을 함께 받는다.
+      access_type: 'offline', prompt: 'consent',
+    });
+    url = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   } else if (provider === 'apple' && platform !== 'ios') {
     const params = new URLSearchParams({ client_id: setting('APPLE_SERVICE_ID'), redirect_uri: callbackUrl('apple'),
       response_type: 'code', response_mode: 'form_post', scope: 'name', state, nonce });
@@ -93,8 +117,9 @@ export async function startLogin(body: Record<string, unknown>) {
 async function verifyState(token: string): Promise<LoginState> {
   try {
     const { payload } = await jwtVerify(token, await secret(), { algorithms: ['HS256'], issuer, audience: 'login' });
-    if (!payload.jti || !['apple', 'kakao'].includes(String(payload.provider)) || typeof payload.challenge !== 'string') throw new Error();
+    if (!payload.jti || !['apple', 'kakao', 'google'].includes(String(payload.provider)) || typeof payload.challenge !== 'string') throw new Error();
     requireLoginAvailable(payload.provider);
+    if (isFreeBeta() && payload.consentMemberId) throw new ApiError(403, '베타 기간에는 연령을 확인하지 않아요.');
     return payload as unknown as LoginState;
   } catch (error) {
     if (error instanceof ApiError) throw error;
@@ -114,12 +139,18 @@ async function kakaoIdentity(accessToken: string): Promise<Identity> {
   if (String(info.app_id) !== setting('KAKAO_APP_ID') || !Number.isSafeInteger(info.id) || typeof info.expires_in !== 'number' || info.expires_in <= 0) {
     throw new ApiError(401, '말똑무의 카카오 로그인인지 확인하지 못했어요.');
   }
-  const profile = await providerJson('https://kapi.kakao.com/v2/user/me', { headers });
+  const propertyKeys = ['kakao_account.profile'];
+  if (!isFreeBeta()) propertyKeys.push('kakao_account.birthyear', 'kakao_account.birthday');
+  const profile = await providerJson('https://kapi.kakao.com/v2/user/me', {
+    method: 'POST', headers, body: new URLSearchParams({ property_keys: JSON.stringify(propertyKeys) }),
+  });
   if (profile.id !== info.id) throw new ApiError(401, '카카오 회원 정보가 일치하지 않아요.');
-  const account = profile.kakao_account as { profile?: { nickname?: unknown } } | undefined;
+  const account = profile.kakao_account as KakaoAccount | undefined;
   const nickname = account?.profile?.nickname;
   const name = typeof nickname === 'string' ? nickname.slice(0, 80) : '';
-  return { provider: 'kakao', subject: String(info.id), name, credential: '' };
+  const identity: Identity = { provider: 'kakao', subject: String(info.id), name, credential: '' };
+  if (!isFreeBeta()) identity.seniorEligibility = seniorEligibility(account);
+  return identity;
 }
 
 async function appleSecret(clientId: string): Promise<string> {
@@ -156,9 +187,10 @@ async function browserTicket(identity: Identity, state: LoginState, destination:
 
 export async function kakaoCallback(params: URLSearchParams): Promise<string> {
   const state = await verifyState(field({ state: params.get('state') }, 'state'));
-  if (state.provider !== 'kakao' || state.platform !== 'web') throw new ApiError(400, '카카오 웹 로그인을 다시 시작해 주세요.');
-  const destination = `${publicOrigin()}/auth`;
+  if (state.provider !== 'kakao' || (state.platform !== 'web' && !state.consentMemberId)) throw new ApiError(400, '카카오 웹 로그인을 다시 시작해 주세요.');
+  const destination = state.platform === 'web' ? `${publicOrigin()}/auth` : 'malddokmu://auth';
   if (params.get('error') === 'access_denied') return `${destination}?cancelled=1`;
+  if (params.has('error')) return `${destination}?failed=1`;
   const code = field({ code: params.get('code') }, 'code');
   const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: setting('KAKAO_REST_API_KEY'),
     redirect_uri: callbackUrl('kakao'), code });
@@ -167,6 +199,40 @@ export async function kakaoCallback(params: URLSearchParams): Promise<string> {
   const tokens = await providerJson('https://kauth.kakao.com/oauth/token', { method: 'POST', body });
   const identity = await kakaoIdentity(field(tokens, 'access_token'));
   return browserTicket(identity, state, destination);
+}
+
+async function googleIdentity(code: string, nonce: string): Promise<Identity> {
+  const clientId = setting('GOOGLE_CLIENT_ID');
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code', client_id: clientId, client_secret: setting('GOOGLE_CLIENT_SECRET'),
+    redirect_uri: callbackUrl('google'), code,
+  });
+  const tokens = await providerJson('https://oauth2.googleapis.com/token', { method: 'POST', body });
+  const { payload } = await jwtVerify(field(tokens, 'id_token'), googleKeys, {
+    algorithms: ['RS256'], issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: clientId,
+    requiredClaims: ['sub', 'iat', 'exp', 'nonce'],
+  });
+  if (payload.nonce !== nonce || typeof payload.sub !== 'string' || !payload.sub ||
+      (payload.azp !== undefined && payload.azp !== clientId)) {
+    throw new ApiError(401, 'Google 로그인 정보를 확인하지 못했어요.');
+  }
+  const credential = await seal({ token: field(tokens, 'refresh_token') }, 'provider-credential');
+  return { provider: 'google', subject: payload.sub, name: typeof payload.name === 'string' ? payload.name.slice(0, 80) : '', credential };
+}
+
+export async function googleCallback(params: URLSearchParams): Promise<string> {
+  const state = await verifyState(field({ state: params.get('state') }, 'state'));
+  if (state.provider !== 'google') throw new ApiError(400, 'Google 로그인을 다시 시작해 주세요.');
+  const destination = state.platform === 'web' ? `${publicOrigin()}/auth` : 'malddokmu://auth';
+  if (params.get('error') === 'access_denied') return `${destination}?cancelled=1`;
+  if (params.has('error')) return `${destination}?failed=1`;
+  try {
+    const identity = await googleIdentity(field({ code: params.get('code') }, 'code'), state.jti);
+    return await browserTicket(identity, state, destination);
+  } catch {
+    // 인증을 시작한 기기로 돌아간다. 제공자 오류나 토큰은 주소에 넣지 않는다.
+    return `${destination}?failed=1`;
+  }
 }
 
 export async function appleCallback(form: URLSearchParams): Promise<string> {
@@ -200,7 +266,7 @@ export async function completeLogin(body: Record<string, unknown>, guestHash?: s
     identity = ticket.identity as Identity;
   } else {
     state = await verifyState(field(body, 'state'));
-    if (state.platform === 'web') throw new ApiError(400, '브라우저에서 로그인을 마친 뒤 다시 시도해 주세요.');
+    if (state.platform === 'web' || state.provider === 'google' || state.consentMemberId) throw new ApiError(400, '브라우저에서 로그인을 마친 뒤 다시 시도해 주세요.');
     if (await hash(verifier) !== state.challenge) throw new ApiError(401, '로그인을 시작한 기기에서 다시 시도해 주세요.');
     identity = state.provider === 'kakao' ? await kakaoIdentity(field(body, 'accessToken'))
       : await appleIdentity(field(body, 'code'), state, typeof body.name === 'string' ? body.name : '');
@@ -209,8 +275,9 @@ export async function completeLogin(body: Record<string, unknown>, guestHash?: s
   const token = randomToken();
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
   const { user } = await sheets<{ user: Member }>('auth.login', {
-    identity, nonce: state.jti, sessionHash: await hash(token), expiresAt, guestHash,
+    identity, consentMemberId: state.consentMemberId, nonce: state.jti, sessionHash: await hash(token), expiresAt, guestHash,
   });
+  if (guestHash) await discardPreparation({ guestHash }, false);
   return { token, expiresAt, user };
 }
 
@@ -266,19 +333,22 @@ export async function restoreBrowserSession(request: Request, guestHash?: string
   const saved = await browserCredential(request);
   if (!saved) return null;
   const { user } = await sheets<{ user: Member }>('auth.session', { sessionHash: await hash(saved.token), guestHash });
+  if (guestHash) await discardPreparation({ guestHash }, false);
   return { user, expiresAt: saved.expiresAt, token: await browserHandle(saved.token) };
 }
 
 export async function requireMember(request: Request, guestHash?: string): Promise<Member> {
   const result = await sheets<{ user: Member }>('auth.session', { sessionHash: await sessionHash(request), guestHash });
+  if (guestHash) await discardPreparation({ guestHash }, false);
   return result.user;
 }
 
 export async function deleteMember(request: Request): Promise<void> {
   const digest = await sessionHash(request);
   // 삭제 중 표시를 먼저 기록해 동시 로그인이나 대화 저장으로 데이터가 다시 생기지 않도록 한다.
-  const result = await sheets<{ identity?: Identity; deleted?: boolean }>('auth.delete.prepare', { sessionHash: digest });
+  const result = await sheets<{ identity?: Identity; memberId?: string; deleted?: boolean }>('auth.delete.prepare', { sessionHash: digest });
   if (result.deleted) return;
+  if (result.memberId) await closePreparedAccount(result.memberId);
   const identity = result.identity;
   if (!identity) throw new ApiError(502, '탈퇴할 계정을 확인하지 못했어요.');
   if (identity.provider === 'kakao') {
@@ -288,6 +358,18 @@ export async function deleteMember(request: Request): Promise<void> {
     });
     const body = await response.json();
     if (!response.ok && body.code !== -101) throw new ApiError(502, '카카오 연결 해제를 완료하지 못했어요. 탈퇴를 다시 눌러 주세요.');
+  } else if (identity.provider === 'google') {
+    const credential = await unseal(identity.credential, 'provider-credential');
+    const response = await fetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST', body: new URLSearchParams({ token: field(credential, 'token') }), signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      // 사용자가 Google에서 먼저 철회했거나 삭제를 재시도해도 회원 삭제를 마친다.
+      if (response.status !== 400 || error.error !== 'invalid_token') {
+        throw new ApiError(502, 'Google 연결 해제를 완료하지 못했어요. 탈퇴를 다시 눌러 주세요.');
+      }
+    }
   } else {
     const credential = await unseal(identity.credential, 'provider-credential');
     const clientId = String(credential.clientId);

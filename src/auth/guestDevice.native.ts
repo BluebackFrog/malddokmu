@@ -37,12 +37,12 @@ async function saveToken(issued: unknown): Promise<void> {
   needsRecheck = false;
 }
 
-export function prepareDeviceGuest(): Promise<void> {
+export function prepareDeviceGuest(recheck = false): Promise<void> {
   return withGuestStorage(async () => {
     await loadToken();
-    if (token && !needsRecheck) return;
+    if (token && !needsRecheck && !recheck) return;
     const response = await fetch('/api/trial/guest', {
-      method: 'POST', headers: deviceGuestHeaders(), signal: AbortSignal.timeout(15000),
+      method: 'POST', headers: { ...deviceGuestHeaders(), 'X-Malddokmu-Quota': 'after-turn', 'X-Malddokmu-Sync': 'prepared' }, signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new Error('손님 대화를 준비하지 못했어요. 잠시 후 다시 시도해 주세요.');
     await saveToken((await response.json()).guestToken);

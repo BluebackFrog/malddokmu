@@ -39,7 +39,6 @@ export const friends = {
     offlineReply: '그랬구만요. 마음에 남은 얘기를 더 들려줘요잉.',
     room: require('../assets/friends/phone-boksoon.webp'),
     resting: require('../assets/friends/boksoon-rest.webp'),
-    portrait: require('../assets/friends/05-boksoon-thumb.webp'),
   },
   deoksu: {
     ...companionProfiles.deoksu,

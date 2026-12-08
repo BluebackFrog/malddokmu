@@ -9,6 +9,7 @@
   <link rel="icon" href="./assets/favicon.png">
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./app.js"></script>
+  <script defer src="/download.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#intro">본문으로 건너뛰기</a>
@@ -18,7 +19,8 @@
       <nav aria-label="주 메뉴">
         <a href="#friends">말동무 친구들</a>
         <a href="#preview">앱 미리보기</a>
-        <a href="/talk">웹앱 열기</a>
+        <a href="/download.html" data-app-download>앱 다운로드</a>
+        <a href="/talk" target="_blank" rel="noopener" aria-label="웹에서 사용하기 (새 탭에서 열림)">웹에서 사용하기</a>
       </nav>
     </div>
   </header>
@@ -29,12 +31,10 @@
         <p class="eyebrow"><span class="sprout" aria-hidden="true"></span>어르신을 위한 AI 말동무</p>
         <h1 id="hero-title">오늘 하루,<br><em>어떠셨어요?</em></h1>
         <p class="intro-text">산책길에 본 꽃 한 송이, 문득 생각난 옛이야기.<br class="wide-break"> 말똑무 친구에게 편하게 들려주세요.</p>
+        <p class="beta-note">베타 기간에는 무료로 체험할 수 있어요.</p>
         <div class="hero-actions">
-          <a class="action primary" href="/talk">웹에서 대화 시작</a>
-          <div class="pending-download">
-            <button class="action download" type="button" disabled aria-describedby="hero-release">앱 다운로드</button>
-            <p class="release-note" id="hero-release">설치 파일 준비 중</p>
-          </div>
+          <a class="action download" href="/download.html" data-app-download>앱 다운로드</a>
+          <a class="action primary" href="/talk" target="_blank" rel="noopener" aria-label="웹에서 사용하기 (새 탭에서 열림)">웹에서 사용하기</a>
         </div>
       </div>
 
@@ -105,9 +105,9 @@
     <section class="download-panel" id="download" aria-labelledby="download-title">
       <div class="wrap download-inner">
         <div><p class="eyebrow">앱 다운로드</p><h2 id="download-title">내 휴대폰에서 만나는 말똑무</h2></div>
-        <div><a class="action primary" href="/talk">웹앱 열기</a>
-          <button class="action download" type="button" disabled aria-describedby="file-release">앱 다운로드</button>
-          <p id="file-release" class="release-note">설치 파일 준비 중</p></div>
+        <div><a class="action download" href="/download.html" data-app-download>앱 다운로드</a>
+          <a class="action primary" href="/talk" target="_blank" rel="noopener" aria-label="웹에서 사용하기 (새 탭에서 열림)">웹에서 사용하기</a>
+          <p class="release-note">아이폰 앱은 아직 지원하지 않아요.</p></div>
       </div>
     </section>
   </main>

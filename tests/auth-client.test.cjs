@@ -43,7 +43,7 @@ function openApp(storage, fetch, cleaned = [], secureStore = {}) {
       CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
       digestStringAsync: async () => 'example-challenge',
     },
-    'expo-web-browser': { openAuthSessionAsync: async () => ({ type: 'dismiss' }) },
+    'expo-web-browser': { openAuthSessionAsync: secureStore.openAuthSessionAsync ?? (async () => ({ type: 'dismiss' })) },
     'expo-apple-authentication': {
       isAvailableAsync: async () => true, AppleAuthenticationScope: { FULL_NAME: 1 },
       signInAsync: async ({ state }) => ({ state, authorizationCode: 'apple-code' }),
@@ -68,8 +68,8 @@ function openApp(storage, fetch, cleaned = [], secureStore = {}) {
   return { ...exports, guest, currentSession: state.getSession, invalidateSession: state.invalidateSession };
 }
 
-test('웹은 두 제공자의 브라우저 인증을 마치고 새 탭에서 현재 회원을 복원한다', async () => {
-  for (const provider of ['kakao', 'apple']) {
+test('웹은 세 제공자의 브라우저 인증을 마치고 새 탭에서 현재 회원을 복원한다', async () => {
+  for (const provider of ['kakao', 'apple', 'google']) {
     const tab = new Map();
     const destination = 'https://example.test/authorize';
     let navigated;
@@ -96,6 +96,38 @@ test('웹은 두 제공자의 브라우저 인증을 마치고 새 탭에서 현
     tab.clear();
     await app.restoreSession();
     assert.equal(JSON.parse(tab.get(sessionKey)).token, issued.token);
+  }
+});
+
+test('휴대폰에서 카카오 추가 동의는 로그인한 회원으로 브라우저를 열고 돌아온 티켓을 교환한다', async () => {
+  for (const platform of ['ios', 'android']) {
+    const before = { ...session, user: { ...session.user, provider: 'kakao', freeTurnLimit: 20 } };
+    const after = { ...before, user: { ...before.user, freeTurnLimit: 30 } };
+    const storage = new Map([[sessionKey, JSON.stringify(before)], [guestKey, guestToken]]);
+    const authorize = 'https://kauth.kakao.com/oauth/authorize?scope=birthyear,birthday';
+    let asked = false;
+    const app = openApp(storage, async (path, init) => {
+      if (path.endsWith('/session')) return Response.json({ user: before.user, guestToken });
+      if (path.endsWith('/start')) {
+        assert.equal(init.headers.Authorization, 'Bearer ' + before.token);
+        assert.equal(JSON.parse(init.body).seniorConsent, true);
+        return Response.json({ url: authorize });
+      }
+      assert.equal(path, '/api/auth/complete');
+      assert.equal(JSON.parse(init.body).ticket, 'server-ticket');
+      return mobileLoginResponse(after);
+    }, [], { platform, openAuthSessionAsync: async (url, destination) => {
+      assert.equal(url, authorize);
+      assert.equal(destination, 'malddokmu://auth');
+      asked = true;
+      return { type: 'success', url: destination + '?ticket=server-ticket' };
+    } });
+    await app.restoreSession();
+    await app.signIn('kakao', before.user.id);
+    assert.equal(asked, true);
+    assert.equal(app.currentSession().user.freeTurnLimit, 30);
+    assert.equal(storage.has(pendingKey), false);
+    assert.equal(storage.get(guestKey), guestToken);
   }
 });
 
@@ -318,7 +350,7 @@ test('iOS와 Android 손님은 동시에 입장해도 한 번만 발급받고 �
       issues++;
       assert.equal(path, '/api/trial/guest');
       assert.equal(init.method, 'POST');
-      assert.deepEqual({ ...init.headers }, { 'X-Malddokmu-Guest': 'native' });
+      assert.deepEqual({ ...init.headers }, { 'X-Malddokmu-Guest': 'native', 'X-Malddokmu-Quota': 'after-turn', 'X-Malddokmu-Sync': 'prepared' });
       return Response.json({ guestToken });
     }, [], { platform });
     await Promise.all([app.guest.prepareDeviceGuest(), app.guest.prepareDeviceGuest()]);
@@ -330,9 +362,9 @@ test('iOS와 Android 손님은 동시에 입장해도 한 번만 발급받고 �
   }
 });
 
-test('iOS·Android 카카오와 Apple 완료는 기존 기기 체험을 보내며 첫 로그인은 별도 발급 요청이 없다', async () => {
+test('iOS·Android 소셜 로그인은 기존 기기 체험을 보내며 첫 로그인은 별도 발급 요청이 없다', async () => {
   for (const platform of ['ios', 'android']) {
-    for (const provider of ['kakao', 'apple']) {
+    for (const provider of ['kakao', 'apple', 'google']) {
       for (const hasGuest of [true, false]) {
         const storage = new Map(hasGuest ? [[guestKey, guestToken]] : []);
         const requests = [];
@@ -343,9 +375,12 @@ test('iOS·Android 카카오와 Apple 완료는 기존 기기 체험을 보내�
           assert.equal(init.headers['X-Malddokmu-Guest'], 'native');
           assert.equal(init.headers['X-Malddokmu-Guest-Token'], hasGuest ? guestToken : undefined);
           return mobileLoginResponse(session);
-        }, [], { platform });
+        }, [], { platform, openAuthSessionAsync: async (url, returnUrl) => {
+          assert.equal(url, 'https://example.test/login');
+          assert.equal(returnUrl, 'malddokmu://auth');
+          return { type: 'success', url: returnUrl + '?ticket=test-callback' };
+        } });
         await app.signIn(provider);
-        if (platform === 'android' && provider === 'apple') await app.finishBrowserLogin('test-callback');
         assert.deepEqual(requests, ['/api/auth/start', '/api/auth/complete']);
         assert.equal(storage.get(guestKey), guestToken);
         assert.deepEqual(JSON.parse(storage.get(sessionKey)), session);

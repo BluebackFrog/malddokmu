@@ -1,5 +1,6 @@
 import { assertBrowserOrigin, browserCookieName, hash, randomToken, restoreBrowserSession, seal, unseal } from './auth';
 import { ApiError } from './sheets';
+import { prepareGuestQuota } from './afterTurn';
 
 const guestCookie = 'malddokmu_guest';
 
@@ -44,7 +45,7 @@ export async function guestIdentity(request: Request): Promise<string | undefine
   return hash('guest:' + id);
 }
 
-type GuestIdentity = { guestHash: string; setCookie?: string; nativeToken?: string };
+type GuestIdentity = { guestHash: string; newlyIssued?: true; setCookie?: string; nativeToken?: string };
 
 export async function prepareGuestIdentity(request: Request): Promise<GuestIdentity> {
   const native = isNativeGuest(request);
@@ -57,16 +58,24 @@ export async function prepareGuestIdentity(request: Request): Promise<GuestIdent
   }
   const id = randomToken();
   const guestHash = await hash('guest:' + id);
-  if (native) return { guestHash, nativeToken: await seal({ id }, 'native-guest-trial') };
+  if (native) return { guestHash, newlyIssued: true, nativeToken: await seal({ id }, 'native-guest-trial') };
   const token = await seal({ id }, 'guest-trial');
   const secure = new URL(request.url).protocol === 'https:' || process.env.NODE_ENV === 'production';
   const setCookie = guestCookie + '=' + token + '; Path=/api/; HttpOnly; SameSite=Strict; Max-Age=34560000' + (secure ? '; Secure' : '');
-  return { guestHash, setCookie };
+  return { guestHash, newlyIssued: true, setCookie };
 }
 
 export async function startGuest(request: Request) {
   await requireGuestRequest(request);
   const guest = await prepareGuestIdentity(request);
+  if (request.headers.get('X-Malddokmu-Quota') === 'after-turn' && request.headers.get('X-Malddokmu-Sync') !== 'prepared') {
+    try {
+      await prepareGuestQuota(guest.guestHash, guest.newlyIssued === true);
+    } catch {
+      // 입장 중 확인에 실패해도 첫 대화에서 원래의 시트 검사를 다시 수행한다.
+      console.warn('손님 이용 상태를 첫 전송에서 다시 확인합니다.');
+    }
+  }
   const headers = new Headers({ 'Cache-Control': 'no-store' });
   if (guest.nativeToken) return Response.json({ guestToken: guest.nativeToken }, { headers });
   if (guest.setCookie) headers.set('Set-Cookie', guest.setCookie);

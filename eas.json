@@ -2,6 +2,13 @@
   "cli": { "appVersionSource": "remote" },
   "build": {
     "preview": { "distribution": "internal", "environment": "preview" },
+    "sideload": {
+      "distribution": "internal",
+      "environment": "production",
+      "autoIncrement": true,
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_ANDROID_DISTRIBUTION": "sideload" }
+    },
     "production": { "environment": "production", "autoIncrement": true }
   }
 }

@@ -70,3 +70,44 @@ test('시트에 같은 기록을 재전송해도 한 번만 입력하고 수식 
   assert.equal(rows.length, 1);
   assert.equal(rows[0][1], "'=그대로");
 });
+
+test('오래된 초안은 별도로 보관시키고 정상 기록만 묶어 보내며 구버전 시트의 확인 범위도 지킨다', async t => {
+  const next = { ...item, id: crypto.randomUUID() };
+  const records = [{ ...item, reply: '' }, item, next];
+  let legacy = true;
+  t.mock.method(global, 'fetch', async (_url, options) => {
+    const { row, rows } = JSON.parse(options.body);
+    assert.deepEqual(rows.map(r => r[0]), [item.id, next.id]);
+    assert.deepEqual(row, rows[0]);
+    return Response.json(legacy ? { ok: true, saved: true } : { ok: true, saved: true, outcomes: ['saved', 'saved'] });
+  });
+  process.env.CHAT_SHEETS_URL = 'https://script.invalid/test';
+  process.env.CHAT_SHEETS_KEY = 'only-for-test';
+  assert.deepEqual((await (await send({ records })).json()).outcomes, ['retained', 'saved', 'pending']);
+  legacy = false;
+  assert.deepEqual((await (await send({ records })).json()).outcomes, ['retained', 'saved', 'saved']);
+  assert.equal((await send({ records: Array(9).fill(item) })).status, 400);
+});
+
+test('시트는 회원 본인의 새 행만 한 번에 쓰고, 소유자가 다른 ID는 보관 처리한다', () => {
+  const ctx = {};
+  vm.runInNewContext(readFileSync(require.resolve('../backend/apps-script/Code.gs'), 'utf8'), ctx);
+  const stored = [['other-id', 'other']];
+  let writes = 0;
+  const sheet = { getLastRow: () => stored.length + 1, getRange: () => ({
+    getValues: () => stored.map(row => row.slice(0, 2)),
+    setNumberFormat: () => ({ setValues: rows => { writes++; stored.push(...rows); } }),
+  }) };
+  ctx.authTabs = () => ({});
+  ctx.authenticatedMember = () => ({ member: ['member'] });
+  ctx.initializeTab = () => sheet;
+  const row = id => [id, 'forged', 'c', 'time', '친구', '주제', '일반', '완료', '=질문', '답'];
+  const rows = [row('first'), row('second'), row('other-id'), row('first')];
+  const call = () => ctx.memberAction({}, { action: 'history.append', rows });
+  assert.deepEqual(Array.from(call().outcomes), ['saved', 'saved', 'retained', 'saved']);
+  call();
+  assert.equal(writes, 1);
+  assert.equal(stored.length, 3);
+  assert.equal(stored[1][1], 'member');
+  assert.equal(stored[1][8], "'=질문");
+});

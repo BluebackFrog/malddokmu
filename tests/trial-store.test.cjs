@@ -19,7 +19,10 @@ function memorySheet() {
       const range = {
         getValues: () => rows.slice(firstRow - 1, firstRow - 1 + height).map(row => row.slice(firstColumn - 1, firstColumn - 1 + width)),
         setValues(values) {
-          for (const [index, cells] of values.entries()) rows[firstRow - 1 + index] = Array.from(cells);
+          for (const [index, cells] of values.entries()) {
+            const row = rows[firstRow - 1 + index] ??= [];
+            for (const [offset, cell] of cells.entries()) row[firstColumn - 1 + offset] = cell;
+          }
           return range;
         },
         createTextFinder(value) {
@@ -36,7 +39,7 @@ function memorySheet() {
 }
 
 // 실제 doPost의 쓰기 인증·잠금을 포함해 확인한다. 시트·시간·네트워크는 모두 로컬이다.
-function database() {
+function database(testInstall) {
   const tables = new Map();
   const book = {
     getSheetByName: name => tables.get(name),
@@ -44,7 +47,7 @@ function database() {
   };
   let now = Date.UTC(2026, 0, 1), locked = false;
   const trustedWriter = 'local-test-writer';
-  const props = { WRITER_SHA256: hash(trustedWriter), SPREADSHEET_ID: 'test' };
+  const props = { WRITER_SHA256: hash(trustedWriter), SPREADSHEET_ID: 'test', BETA_TEST_INSTALL_HASH: testInstall };
   const context = {
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, getUuid: randomUUID,
@@ -67,10 +70,10 @@ function database() {
     const contents = JSON.stringify({ action, writer: trustedWriter, ...owner, turnId, ...extra });
     return JSON.parse(context.doPost({ postData: { contents } }));
   }
-  function login(subject, guestHash) {
+  function login(subject, guestHash, seniorEligibility) {
     const sessionHash = hash(randomUUID());
     const result = call('auth.login', { sessionHash, guestHash }, undefined, {
-      identity: { provider: 'kakao', name: '가상 회원', subject, credential: '' },
+      identity: { provider: 'kakao', name: '가상 회원', subject, credential: '', seniorEligibility },
       nonce: randomUUID(), expiresAt: now + 30 * 86400000,
     });
     assert.equal(result.ok, true);
@@ -84,6 +87,32 @@ function database() {
   }
   return { call, complete, login, tables, advance: ms => { now += ms; } };
 }
+
+test('이전 회원표를 그대로 확장하고 기존 세션·사용분에 생일 당일부터 새 한도를 적용한다', () => {
+  const db = database();
+  const user = db.login('기존 계정', guest.guestHash);
+  const members = db.tables.get('회원');
+  const oldHeader = Array.from(members.rows[0]).slice(0, 8);
+  const oldMember = Array.from(members.rows[1]).slice(0, 8);
+  members.rows[0] = [...oldHeader];
+  members.rows[1] = [...oldMember];
+  const restored = db.call('auth.session', user).user;
+  assert.equal(restored.freeTurnLimit, 20);
+  assert.equal(restored.canRequestSeniorConsent, true);
+  assert.deepEqual(members.rows[0], [...oldHeader, '시니어 체험 자격']);
+  assert.deepEqual(members.rows[1], oldMember);
+  for (let count = 0; count < 20; count++) db.complete(user);
+  db.login('기존 계정', undefined, '2026-01-02');
+  db.advance(15 * 3600000 - 1);
+  assert.equal(db.call('trial.reserve', user, randomUUID()).code, 'trial_exhausted');
+  db.advance(1);
+  assert.equal(db.call('auth.session', user).user.freeTurnLimit, 30);
+  for (let count = 20; count < 30; count++) assert.equal(db.complete(user), count === 29);
+  assert.equal(db.call('trial.reserve', user, randomUUID()).code, 'trial_exhausted');
+  assert.equal(db.call('auth.session', db.login('기존 계정')).user.freeTurnLimit, 30);
+  assert.equal(db.call('auth.session', db.login('기존 계정', undefined, '')).user.freeTurnLimit, 20);
+  assert.equal(db.call('trial.reserve', user, randomUUID()).code, 'trial_exhausted');
+});
 
 test('게스트는 날짜가 바뀌어도 성공한 대화만 누적하며 진행 중인 마지막 자리는 중복 사용하지 않는다', () => {
   const db = database();
@@ -124,7 +153,7 @@ test('로그인으로 진행 중인 게스트 대화도 합산하고 여러 기�
   const otherDevice = db.login('member', secondDevice.guestHash);
   assert.equal(db.call('trial.reserve', guest, randomUUID()).status, 429);
   assert.equal(db.call('trial.finish', guest, lastGuest, { replyHash }).exhausted, true);
-  for (let i = 0; i < 18; i++) assert.equal(db.complete(first), false);
+  for (let i = 0; i < 8; i++) assert.equal(db.complete(first), false);
   assert.equal(db.complete(otherDevice), true);
   assert.equal(db.call('trial.reserve', next, randomUUID()).status, 429);
   assert.equal(db.call('trial.voice', next, lastGuest, { replyHash }).ok, true);
@@ -137,7 +166,7 @@ test('로그인으로 진행 중인 게스트 대화도 합산하고 여러 기�
 test('로그인과 겹친 진행 중 대화가 실패하거나 멈추면 회원이 그 자리를 다시 사용할 수 있다', () => {
   for (const cancel of [true, false]) {
     const db = database(), user = db.login('member');
-    for (let i = 0; i < 29; i++) db.complete(user);
+    for (let i = 0; i < 19; i++) db.complete(user);
     const pending = randomUUID();
     assert.equal(db.call('trial.reserve', guest, pending).ok, true);
     db.login('member', guest.guestHash);
@@ -246,4 +275,30 @@ test('기존 세션 복원은 게스트를 한 회원에게만 귀속하고 탈�
   db.advance(31 * 86400000);
   assert.equal(db.call('auth.session', { ...first, ...fresh }).status, 401);
   assert.equal(db.complete(fresh), false);
+});
+
+test('등록된 베타 설치만 손님·회원에서 무제한이며 다른 기기 이용량과 영수증을 보존한다', () => {
+  const db = database(guest.guestHash);
+  const ordinary = { guestHash: hash('ordinary installation'), freeBeta: true };
+  const tester = { ...guest, freeBeta: true };
+  for (let i = 0; i < 20; i++) assert.equal(db.complete(ordinary), i === 19);
+  assert.equal(db.call('trial.reserve', ordinary, randomUUID()).code, 'trial_exhausted');
+  for (let i = 0; i < 55; i++) assert.equal(db.complete(tester), false);
+
+  const phone = { ...db.login('same account', ordinary.guestHash), freeBeta: true };
+  const emulator = { ...db.login('same account', guest.guestHash), freeBeta: true };
+  for (let i = 0; i < 55; i++) assert.equal(db.complete(emulator), false);
+  for (let i = 20; i < 50; i++) assert.equal(db.complete(phone), i === 49);
+  assert.equal(db.call('trial.enter', phone, randomUUID()).state, 'exhausted');
+  const ticket = randomUUID();
+  assert.equal(db.call('trial.enter', emulator, ticket).state, 'reserved');
+  assert.equal(db.call('trial.enter', emulator, randomUUID()).state, 'busy');
+  assert.equal(db.call('trial.finish', emulator, ticket, { replyHash }).exhausted, false);
+  assert.equal(db.call('trial.voice', emulator, ticket, { replyHash }).ok, true);
+  assert.equal(db.call('trial.voice', emulator, ticket, { replyHash }).status, 409);
+  assert.equal(db.complete(tester), false);
+  assert.equal(db.call('trial.enter', { ...db.login('same account'), freeBeta: true }, randomUUID()).state, 'exhausted');
+  assert.equal(db.call('auth.delete.prepare', emulator).ok, true);
+  assert.equal(db.call('auth.delete.finish', emulator).ok, true);
+  assert.equal(db.tables.get('체험 대화 이용').rows.length, 1);
 });

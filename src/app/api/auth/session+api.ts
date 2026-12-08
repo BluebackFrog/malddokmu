@@ -1,5 +1,6 @@
 import { browserCookieName, clearBrowserCookie, deleteMember, requireMember, restoreBrowserSession, sessionHash } from '../../../server/auth';
 import { isNativeGuest, prepareGuestIdentity } from '../../../server/guest';
+import { discardPreparation } from '../../../server/preparedTurn';
 import { apiError, sheets } from '../../../server/sheets';
 
 export async function GET(request: Request): Promise<Response> {
@@ -28,7 +29,9 @@ function signedOut(request: Request) {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    await sheets('auth.logout', { sessionHash: await sessionHash(request) });
+    const owner = { sessionHash: await sessionHash(request) };
+    await discardPreparation(owner, true);
+    await sheets('auth.logout', owner);
     return signedOut(request);
   } catch (error) { return apiError(error); }
 }

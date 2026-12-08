@@ -2,7 +2,7 @@
 export const usesDeviceGuest = false;
 
 export function deviceGuestHeaders(): Record<string, string> { return {}; }
-export async function prepareDeviceGuest(): Promise<void> {}
+export async function prepareDeviceGuest(_recheck = false): Promise<void> {}
 export function clearCachedDeviceGuest(): void {}
 
 export function completeDeviceGuestLogin<T extends { guestToken?: string }>(

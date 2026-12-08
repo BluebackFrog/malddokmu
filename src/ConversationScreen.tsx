@@ -1,3 +1,4 @@
+import { isFreeBeta, trialEndedMessage } from './serviceMode';
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -7,9 +8,11 @@ import {
 import { KoreanText as Text } from './KoreanText';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { chatTextLength, maxInputLength } from './chat';
+import { chatTextLength, maxInputLength, warmConversation } from './chat';
 import { canRequestHint, friends, wordChainStartPhrase, type FriendId, type Topic } from './conversation';
 import { webGuestId, type ConversationArchive } from './conversationStorage';
+import { restingArt } from './characterMotion';
+import { useIdleHistorySync } from './history/useHistorySync';
 import { ConversationHistory, SourceLinks } from './ConversationHistory';
 import { canDownloadKoreanDictationPack, DictationError, dictateKorean, downloadKoreanDictationPack, openAndroidDictationSettings } from './dictation';
 import { Icon } from './Icons';
@@ -19,10 +22,31 @@ import { SoundSettings } from './SoundSettings';
 import { ReplyPending } from './ReplyPending';
 import { useVoiceSettings } from './useVoiceSettings';
 import { colors, styles } from './styles';
+import { PaymentPanel } from './billing/PaymentPanel';
 import { AccountPanel } from './auth/AccountPanel';
 import type { Member } from './auth/types';
 import { useBubbleSpeech } from './useBubbleSpeech';
 import { useConversation, type SendFailure, type SendOptions } from './useConversation';
+
+function displayName(friend: FriendId) {
+  return friends[friend].name.replace(/ (할머니|할아버지)$/, '');
+}
+
+function FriendPortrait({ friend, size }: { friend: FriendId; size: number }) {
+  const frame = { width: size, height: size };
+  if (friend !== 'boksoon') {
+    return <Image source={friends[friend].portrait} accessible={false} style={frame} contentFit="contain" />;
+  }
+
+  // 대화방 원화에서 머리와 옷깃이 들어오는 정사각형만 보여 준다.
+  const scale = size / 210;
+  return <View style={[styles.portraitFrame, frame]}>
+    <Image source={friends.boksoon.resting} accessible={false} contentFit="fill" style={{
+      position: 'absolute', left: -43 * scale, top: -9 * scale,
+      width: restingArt.boksoon.width * scale, height: restingArt.boksoon.height * scale,
+    }} />
+  </View>;
+}
 
 function TopicButton({ topic, selected, wide, onSelect }: { topic: Topic; selected: boolean; wide: boolean; onSelect: (topic: Topic) => void }) {
   return (
@@ -34,7 +58,7 @@ function TopicButton({ topic, selected, wide, onSelect }: { topic: Topic; select
 }
 
 type Panel = 'friends' | 'keyboard' | 'history' | 'settings' | 'sources' | 'payment' | null;
-const panelTitles = { friends: '말동무 선택', keyboard: '글자로 쓰기', history: '이전 대화', settings: '설정', sources: '답변 출처', payment: '결제 안내' };
+const panelTitles = { friends: '말동무 선택', keyboard: '글자로 쓰기', history: '이전 대화', settings: '설정', sources: '답변 출처', payment: '대화 이용권' };
 type ScreenProps = { initialArchive: ConversationArchive; readFailed: boolean; user?: Member };
 type RecognitionRequest = { controller: AbortController; stop?: () => void };
 type DictationRecovery = { canDownload: boolean; busy?: boolean; notice?: string };
@@ -43,8 +67,17 @@ const friendIds = Object.keys(friends) as FriendId[];
 
 export function ConversationScreen({ initialArchive, readFailed, user }: ScreenProps) {
   const archiveId = user?.id ?? webGuestId;
+  const memberId = user?.id;
+  useEffect(() => {
+    const controller = new AbortController();
+    void warmConversation(!memberId, controller.signal).catch(() => {});
+    return () => controller.abort();
+  }, [memberId]);
+
   const conversation = useConversation(initialArchive, readFailed, archiveId, !user);
   const { friend, turn, archive, pending, notice, gate } = conversation;
+  const beta = isFreeBeta();
+  const trialEnded = gate === 'trial_ended' || (beta && gate === 'payment_required');
   const [panel, setPanel] = useState<Panel>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [dictationNotice, setDictationNotice] = useState('');
@@ -68,6 +101,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
   const { speechStatus, stopReading, speechError, readOnDevice, deviceSpeechFailed } = useBubbleSpeech(
     conversation.spokenReply, voice, panel === null && dictationState === 'idle',
   );
+  useIdleHistorySync(conversation.flushHistory, !!pending || dictationState !== 'idle' || speechStatus !== 'idle', conversation.spokenReply?.id);
   const key = friend + '/' + turn.topic;
   const draft = drafts[key] ?? '';
   const failed = failedSends[key];
@@ -183,7 +217,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
       router.replace('/member');
       return;
     }
-    if (result.code === 'login_required' || result.code === 'payment_required') return;
+    if (result.code === 'login_required' || result.code === 'payment_required' || result.code === 'trial_ended') return;
     setFailedSends(current => ({ ...current, [key]: { ...result, message, voice: fromVoice } }));
     if (fromVoice) return;
     setDrafts(current => current[key]?.trim() ? current : { ...current, [key]: message });
@@ -312,16 +346,19 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             </Text>
           </View>
           <View style={styles.headerActions}>
+            {!user && <Link href="/member" asChild>
+              <Pressable accessibilityRole="link" style={styles.headerLogin}>
+                <View style={styles.headerLoginBadge}><Text style={styles.headerLoginLabel}>로그인</Text></View>
+              </Pressable>
+            </Link>}
             <Pressable accessibilityRole="button" accessibilityLabel="설정" onPress={() => openPanel('settings')}
               style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}>
               <Icon name="settings" size={26} color={colors.green} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={companion.name + ', 말동무 선택'} onPress={() => openPanel('friends')}
+            <Pressable accessibilityRole="button" accessibilityLabel={displayName(friend) + ', 말동무 선택'} onPress={() => openPanel('friends')}
               style={({ pressed }) => [styles.friendPicker, pressed && styles.pressed]}>
-              {!compactHeader && <Image source={companion.portrait} style={styles.smallPortrait} contentFit="contain" />}
-              <View style={styles.pickerName}>
-                {companion.name.split(' ').map(word => <Text key={word} style={styles.pickerLabel}>{word}</Text>)}
-              </View>
+              {!compactHeader && <FriendPortrait friend={friend} size={30} />}
+              <Text style={styles.pickerLabel}>{displayName(friend)}</Text>
               <Icon name="down" size={16} color={colors.green} />
             </Pressable>
           </View>
@@ -334,7 +371,7 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
               <View style={styles.bubbleTail} />
               <View style={styles.bubble}>
                 <View style={styles.bubbleCopy} accessibilityLiveRegion="polite">
-                  {pending ? <ReplyPending name={companion.name} /> : <Text style={styles.quote}>{turn.text}</Text>}
+                  {pending ? <ReplyPending name={displayName(friend)} /> : <Text style={styles.quote}>{turn.text}</Text>}
                   {speechStatus === 'preparing' && <Text style={styles.caption}>음성을 준비하고 있어요.</Text>}
                   {!gate && !pending && canRequestHint(turn) && <Pressable accessibilityRole="button"
                     onPress={() => void send('힌트 주세요.')} style={({ pressed }) => [styles.sentToggle, pressed && styles.pressed]}>
@@ -371,16 +408,23 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             <View style={{ flex: 1, minHeight: compactScene ? 128 : 240, alignSelf: 'stretch' }} pointerEvents="none"
               onLayout={({ nativeEvent: { layout } }) => setActorSpace({ y: layout.y, height: layout.height })} />
             <View style={[styles.dock, { marginBottom: Math.max(14, bottom + 4) }]}>
-              {gate ? <>
+              {trialEnded && <Text accessibilityLiveRegion="polite" style={styles.caption}>{trialEndedMessage}</Text>}
+              {!!gate && !trialEnded && <>
                 <Text accessibilityLiveRegion="polite" style={styles.caption}>{gate === 'login_required'
-                  ? '손님 무료 체험을 마쳤어요. 계속 이야기하려면 로그인해 주세요.'
-                  : '회원 무료 체험을 마쳤어요. 계속 이야기하려면 결제가 필요해요.'}</Text>
+                  ? '손님 체험을 마쳤어요. 로그인하면 무료로 더 이야기할 수 있어요.'
+                  : user?.canRequestSeniorConsent ? '무료 혜택을 확인하거나 대화 이용료를 충전해 주세요.' : '계속 이야기하려면 대화 이용료를 충전해 주세요.'}</Text>
+                {gate === 'payment_required' && user?.canRequestSeniorConsent && (
+                  <Pressable accessibilityRole="button" onPress={() => openPanel('settings')} style={styles.topic}>
+                    <Text style={styles.topicLabel}>만 60세 이상 무료 혜택 확인</Text>
+                  </Pressable>
+                )}
                 <Pressable accessibilityRole="button"
                   onPress={() => gate === 'login_required' ? router.push('/member') : openPanel('payment')}
                   style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
-                  <Text style={styles.submitLabel}>{gate === 'login_required' ? '카카오 로그인하기' : '결제 안내 보기'}</Text>
+                  <Text style={styles.submitLabel}>{gate === 'login_required' ? '로그인하기' : '대화 이용권 보기'}</Text>
                 </Pressable>
-              </> : <View style={[styles.controls, wideControls && styles.stackedControls]}>
+              </>}
+              {!gate && <View style={[styles.controls, wideControls && styles.stackedControls]}>
                 {wideControls && voiceButton}
                 <View style={[styles.column, wideControls && styles.topicRow]}>{topicButton('말동무')}{topicButton('끝말잇기')}</View>
                 {!wideControls && voiceButton}
@@ -432,24 +476,26 @@ export function ConversationScreen({ initialArchive, readFailed, user }: ScreenP
             {panel === 'settings' && <ScrollView>
               <SoundSettings voice={voice} />
               <Text accessibilityRole="header" style={styles.sectionHeading}>계정</Text>
-              {user ? <AccountPanel user={user} /> : <>
+              {user ? <>
+                <AccountPanel user={user} onSeniorEligible={() => { conversation.resumeMemberChat(); closePanel(); }} />
+                {!beta && <Pressable accessibilityRole="button" onPress={() => openPanel('payment')}><Text style={styles.sourceLink}>대화 이용권과 잔액 보기</Text></Pressable>}
+              </> : (
                 <Text style={styles.caption}>손님 대화 기록은 이 기기에만 남아요. AI 답변을 만들거나 캐릭터 음성으로 읽을 때는 대화 처리를 위해 글을 전송해요.</Text>
-                <Link href="/member" style={styles.sourceLink}>카카오 로그인하기</Link>
-              </>}
+              )}
               {Platform.OS === 'web' && <View style={{ gap: 12, marginTop: 12 }}>
                 <a href="/">앱 소개로 돌아가기</a>
               </View>}
             </ScrollView>}
-            {panel === 'payment' && <ScrollView>
-              <Text style={styles.caption}>현재 결제를 준비하고 있어요. 지금까지 나눈 이야기는 ‘이전 대화’에서 다시 볼 수 있어요.</Text>
+            {!beta && panel === 'payment' && user && <ScrollView>
+              <PaymentPanel memberId={user.id} onContinue={() => { conversation.resumeMemberChat(); closePanel(); }} />
             </ScrollView>}
             {panel === 'sources' && <ScrollView><SourceLinks exchange={turn} /></ScrollView>}
             {panel === 'friends' && <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
               {friendIds.map(id => (
                 <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: id === friend }}
                   onPress={() => changeFriend(id)} style={({ pressed }) => [styles.friendRow, pressed && styles.pressed]}>
-                  <Image source={friends[id].portrait} style={styles.portrait} contentFit="contain" />
-                  <View style={styles.friendText}><Text style={styles.friendName}>{friends[id].name}</Text>
+                  <FriendPortrait friend={id} size={48} />
+                  <View style={styles.friendText}><Text style={styles.friendName}>{displayName(id)}</Text>
                     <Text style={styles.friendDescription}>{friends[id].description}</Text></View>
                   {id === friend && <Icon name="check" color={colors.green} />}
                 </Pressable>

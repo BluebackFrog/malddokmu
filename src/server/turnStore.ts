@@ -8,9 +8,11 @@ import { ApiError } from './sheets';
 export type CompletedTurn = {
   id: string; ledgerId: string; digest: string; at: number;
   reserved: boolean; recorded: boolean; voiced: boolean;
+  recording?: { token: string; until: number };
 };
 
 export type TurnState = {
+  preparation?: import('./preparedTurn').Preparation;
   checkedAt?: number;
   exhausted?: boolean;
   active?: { id: string; until: number };
@@ -57,9 +59,9 @@ async function saveState(key: string, version: string | null, value: TurnState) 
 }
 
 // 음성 시작과 시트 기록 완료가 겹쳐도 서로의 변경을 지우지 않는다.
-export async function updateState(key: string, change: (state: TurnState) => TurnState | undefined) {
+export async function updateState(key: string, change: (state: TurnState) => TurnState | undefined, initial?: Snapshot) {
   for (let i = 0; i < 8; i++) {
-    const { value, version } = await readState(key);
+    const { value, version } = i === 0 && initial ? initial : await readState(key);
     const next = change(value);
     if (!next) return value;
     if (await saveState(key, version, next)) return next;

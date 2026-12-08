@@ -1,7 +1,7 @@
 module.exports = ({ config }) => {
   const origin = process.env.MALDDOKMU_SIMULATOR_PREVIEW === '1'
     ? 'http://127.0.0.1:8091' : process.env.AUTH_PUBLIC_URL?.trim();
-  if (process.env.EAS_BUILD_PROFILE === 'production') {
+  if (['production', 'sideload'].includes(process.env.EAS_BUILD_PROFILE)) {
     let url;
     try { url = new URL(origin); } catch { /* 주소가 없는 경우도 같은 설정 안내를 사용한다. */ }
     if (url?.protocol !== 'https:' || url.username || url.password) {

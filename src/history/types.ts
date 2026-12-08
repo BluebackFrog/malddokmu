@@ -11,3 +11,7 @@ export type ConversationRecord = {
   prompt: string;
   reply: string;
 };
+
+// 구버전 API는 첫 기록만 처리하므로, 응답에서 확인한 항목만 기기에서 지운다.
+export const historyBatchLimit = 8;
+export type HistoryOutcome = 'saved' | 'retained' | 'pending';

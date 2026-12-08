@@ -71,8 +71,13 @@ test('대기 동작에는 쉼이 있고 도담이는 턱을 괸 자세를 유지
     assert.ok(angles.slice(1).every((value, i) => Math.abs(value - angles[i]) < 2.5));
   }
   assert.ok(Math.max(...samples('hodam')) < Math.max(...samples('boksil')));
-  const mouth = Array.from({ length: 150 }, (_, i) => mouthOpening(i / 100));
-  assert.equal(mouth[0], 0);
-  assert.ok(mouth.some(open => open === 1));
-  assert.ok(mouth.slice(125, 147).every(open => open === 0));
+});
+
+test('낭독할 때 입은 한 어절에 네 번 열리고 쉼표 구간에서 완전히 닫힌다', () => {
+  const values = Array.from({ length: 169 }, (_, i) => mouthOpening(i / 100));
+  const peaks = values.filter((v, i) => v > 0.7 && v > values[i - 1] && v >= values[i + 1]);
+  assert.equal(peaks.length, 4);
+  assert.equal(values[0], 0);
+  assert.ok(values.slice(139).every(v => v === 0));
+  assert.ok(values.slice(1).every((v, i) => Math.abs(v - values[i]) < 0.11));
 });

@@ -158,10 +158,12 @@ export function finishBrowserLogin(ticket: string | null): Promise<void> {
   return result;
 }
 
-export async function signIn(provider: LoginProvider): Promise<void> {
+export async function signIn(provider: LoginProvider, consentMemberId?: string): Promise<void> {
   const verifier = Array.from(Crypto.getRandomBytes(32), byte => byte.toString(16).padStart(2, '0')).join('');
   const challenge = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier);
-  const start = await authRequest('start', post({ provider, platform: Platform.OS, challenge }));
+  const init = post({ provider, platform: Platform.OS, challenge, ...(consentMemberId ? { seniorConsent: true } : {}) });
+  if (consentMemberId) init.headers = { ...init.headers, ...sessionHeaders(consentMemberId) };
+  const start = await authRequest('start', init);
   try {
     if (Platform.OS === 'web') {
       if (!start.url) throw new Error('로그인 주소를 확인하지 못했어요. 다시 시도해 주세요.');
@@ -169,11 +171,11 @@ export async function signIn(provider: LoginProvider): Promise<void> {
       window.location.assign(start.url);
       return;
     }
-    if (provider === 'kakao') {
+    if (provider === 'kakao' && !consentMemberId) {
       const Kakao = await import('@react-native-seoul/kakao-login');
       const token = await Kakao.login();
       await completeSession({ state: start.state, verifier, accessToken: token.accessToken });
-    } else if (Platform.OS === 'ios') {
+    } else if (provider === 'apple' && Platform.OS === 'ios') {
       if (!await AppleAuthentication.isAvailableAsync()) throw new Error('이 기기에서는 Apple 로그인을 사용할 수 없어요. 카카오 로그인을 이용해 주세요.');
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME], nonce: start.nonce, state: start.state,
@@ -184,9 +186,17 @@ export async function signIn(provider: LoginProvider): Promise<void> {
     } else {
       await write(pendingKey, JSON.stringify({ verifier }));
       const result = await WebBrowser.openAuthSessionAsync(start.url, returnUrl);
-      if (result.type === 'success') await finishBrowserLogin(new URL(result.url).searchParams.get('ticket'));
-      // Android에서는 브라우저가 먼저 닫히고 복귀 링크가 나중에 도착할 수도 있다.
-      else if (result.type !== 'dismiss') await write(pendingKey, null);
+      if (result.type === 'success') {
+        const params = new URL(result.url).searchParams;
+        await finishBrowserLogin(params.get('ticket'));
+        if (params.has('failed')) {
+          throw new Error(consentMemberId ? '카카오에서 동의 정보를 확인하지 못했어요. 기존 계정으로 계속 이용할 수 있어요.'
+            : '로그인을 완료하지 못했어요. 다시 시도해 주세요.');
+        }
+      } else if (result.type !== 'dismiss') {
+        // Android에서는 브라우저가 먼저 닫히고 복귀 링크가 나중에 도착할 수도 있다.
+        await write(pendingKey, null);
+      }
     }
   } catch (error) {
     const code = (error as { code?: string }).code ?? '';

@@ -11,6 +11,9 @@ export class DictationError extends Error {
 const emptyResultMessage = Platform.OS === 'android' ? '들린 말이 없어요. 받아쓰기를 다시 눌러 말씀해 주세요.' : '들린 말이 없어요. 다시 말씀하시거나 글자로 써 주세요.';
 const androidServiceMessage = '현재 음성 서비스에서 한국어를 인식할 수 없어요. 음성 입력 설정에서 한국어를 지원하는 서비스를 선택하고 다시 받아써 주세요.';
 
+// 말을 잠깐 쉬어도 같은 메시지로 이어 말할 수 있는 시간.
+const endOfSpeechMs = 2_000;
+
 type SpeechService = typeof ExpoSpeechRecognitionModule;
 type Options = {
   signal?: AbortSignal;
@@ -106,21 +109,32 @@ export async function dictateKorean(options: Options = {}): Promise<string | nul
 function listen(recognizer: SpeechService, { signal, onListening }: Options, onDevice = false): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const listeners: { remove: () => void }[] = [];
+    const android = Platform.OS === 'android';
+    const confirmed: string[] = [];
     let finished = false;
     let started = false;
+    let stopping = false;
+    let heardSpeech = false;
+    let silenceTimer: ReturnType<typeof setTimeout> | undefined;
     let timeout = setTimeout(expire, 12_000);
+
     function abortMicrophone() {
       try { recognizer.abort(); } catch { /* The system may already have closed the recognizer. */ }
     }
+    function finishWithConfirmedWords() {
+      const words = confirmed.join(' ');
+      settle(words || new DictationError('empty', emptyResultMessage));
+    }
     function expire() {
       if (finished) return;
-      settle(new DictationError('empty', emptyResultMessage));
+      finishWithConfirmedWords();
       abortMicrophone();
     }
     function settle(result: string | null | DictationError) {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
+      clearTimeout(silenceTimer);
       signal?.removeEventListener('abort', cancel);
       for (const listener of listeners) listener.remove();
       if (result instanceof DictationError) reject(result);
@@ -130,38 +144,87 @@ function listen(recognizer: SpeechService, { signal, onListening }: Options, onD
       settle(null);
       abortMicrophone();
     }
+    function stop() {
+      if (finished || stopping) return;
+      stopping = true;
+      clearTimeout(timeout);
+      clearTimeout(silenceTimer);
+      timeout = setTimeout(expire, 4_000);
+      try { recognizer.stop(); } catch { expire(); }
+    }
+    function markSpeech() {
+      if (finished || stopping) return;
+      heardSpeech = true;
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(stop, endOfSpeechMs);
+    }
+
     signal?.addEventListener('abort', cancel, { once: true });
     try {
       listeners.push(recognizer.addListener('start', () => {
         if (finished) return;
         started = true;
         clearTimeout(timeout);
-        timeout = setTimeout(expire, 60_000);
-        onListening?.(() => {
-          if (finished) return;
-          clearTimeout(timeout);
-          timeout = setTimeout(expire, 4_000);
-          try { recognizer.stop(); } catch { expire(); }
-        });
+        timeout = setTimeout(stop, 60_000);
+        onListening?.(stop);
       }));
+      if (!android) {
+        // iOS와 웹은 짧은 멈춤 사이에 확정된 구절도 같은 대화에 모은다.
+        listeners.push(recognizer.addListener('speechstart', () => {
+          heardSpeech = true;
+          clearTimeout(silenceTimer);
+          silenceTimer = undefined;
+        }));
+        if (Platform.OS === 'web') {
+          listeners.push(recognizer.addListener('speechend', () => {
+            if (heardSpeech && !silenceTimer) markSpeech();
+          }));
+        }
+        if (Platform.OS === 'ios') {
+          listeners.push(recognizer.addListener('volumechange', ({ value }) => {
+            if (heardSpeech && value > 0) markSpeech();
+          }));
+        }
+      }
       listeners.push(recognizer.addListener('result', event => {
-        if (finished || !event.isFinal) return;
+        if (finished) return;
         const transcript = event.results[0]?.transcript.trim();
-        if (transcript) {
-          // 단일 발화가 확정되면 늦게 오는 종료 이벤트를 기다리지 않는다.
-          settle(transcript);
+        if (!transcript) {
+          if (android && event.isFinal) {
+            clearTimeout(timeout);
+            timeout = setTimeout(expire, 1_200);
+          }
+          return;
+        }
+        if (!android && (!event.isFinal || !silenceTimer)) markSpeech();
+        if (!event.isFinal) return;
+        confirmed.push(transcript);
+        if (android) {
+          // Android는 단일 발화가 확정되면 종료 이벤트를 더 기다리지 않는다.
+          finishWithConfirmedWords();
           abortMicrophone();
-        } else {
-          clearTimeout(timeout);
-          timeout = setTimeout(expire, 1_200);
         }
       }));
-      listeners.push(recognizer.addListener('error', event => settle(event.error === 'aborted' ? null : serviceError(event.error))));
+      listeners.push(recognizer.addListener('error', event => {
+        if (event.error === 'no-speech' && confirmed.length) finishWithConfirmedWords();
+        else settle(event.error === 'aborted' ? null : serviceError(event.error));
+      }));
       listeners.push(recognizer.addListener('end', () => {
-        if (started) settle(new DictationError('empty', emptyResultMessage));
+        if (started) finishWithConfirmedWords();
       }));
       recognizer.start({
-        lang: 'ko-KR', continuous: false, interimResults: false, maxAlternatives: 1,
+        lang: 'ko-KR', continuous: !android, interimResults: !android, maxAlternatives: 1,
+        ...(android && {
+          androidIntentOptions: {
+            // 한국어 인식기가 침묵 뒤 확정한 구절을 onSegmentResults로 돌려준다.
+            ...(Number(Platform.Version) >= 33 && {
+              EXTRA_SEGMENTED_SESSION: 'android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS' as const,
+            }),
+            EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: endOfSpeechMs,
+            EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: endOfSpeechMs,
+          },
+        }),
+        ...(Platform.OS === 'ios' && { volumeChangeEventOptions: { enabled: true, intervalMillis: 100 } }),
         ...(onDevice && { requiresOnDeviceRecognition: true }),
       });
     } catch {

@@ -1,3 +1,4 @@
+import { isFreeBeta } from '../serviceMode';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
@@ -11,6 +12,7 @@ import { appleLoginPendingLabel, isAppleLoginEnabled } from './availability';
 import { signIn } from './client';
 import type { LoginProvider } from './types';
 
+const googleEnabled = process.env.EXPO_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true';
 const appleEnabled = isAppleLoginEnabled();
 
 export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () => void }) {
@@ -49,6 +51,14 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
               <Text style={styles.kakaoText}>로그인</Text>
             </View>
           </Pressable>
+          {googleEnabled && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Google로 로그인" disabled={!!pending}
+              accessibilityState={{ disabled: !!pending }} onPress={() => void login('google')}
+              style={({ pressed }) => [styles.button, styles.google, pressed && styles.pressed]}>
+              <Image source={require('../../assets/google-g.png')} style={styles.googleIcon} contentFit="contain" accessible={false} />
+              <Text style={styles.googleLabel}>Google로 로그인</Text>
+            </Pressable>
+          )}
           <Link href="/guest" asChild>
             <Pressable accessibilityRole="link" style={({ pressed }) => [styles.button, styles.guest, pressed && styles.pressed]}>
               <Text style={styles.status}>로그인 없이 무료로 대화하기</Text>
@@ -76,7 +86,7 @@ export function LoginScreen({ notice, onRetry }: { notice?: string; onRetry: () 
             onLayout={error && compact ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}
             style={styles.error}>{error || notice}</Text>}
           {!!notice && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.status}>연결 다시 확인</Text></Pressable>}
-          <Text style={styles.help}>처음 오셨다면 로그인 후 가입이 완료돼요.</Text>
+          <Text style={styles.help}>{isFreeBeta() ? '로그인하면 무료로 더 이야기할 수 있어요.' : '처음 오셨다면 로그인 후 가입이 완료돼요.'}</Text>
           <Link href="/privacy" style={styles.dataLink}>개인정보 이용 안내</Link>
         </View>
       </ScrollView>
@@ -96,6 +106,9 @@ const styles = StyleSheet.create({
   buttons: { width: '100%', maxWidth: 380, gap: 14 },
   button: { minHeight: 56, padding: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   guest: { borderWidth: 1, borderColor: colors.green },
+  google: { backgroundColor: '#fff', borderColor: '#747775', borderWidth: 1, flexDirection: 'row', gap: 12 },
+  googleIcon: { width: 22, height: 22 },
+  googleLabel: { color: '#1f1f1f', fontSize: 20, fontWeight: '500', flexShrink: 1, textAlign: 'center' },
   kakao: { backgroundColor: '#FEE500', flexDirection: 'row', gap: 10 },
   kakaoLabel: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 5 },
   kakaoText: { color: '#191919', fontWeight: '600', fontSize: 21, textAlign: 'center' },

@@ -52,6 +52,8 @@ h1 { margin: 1.45rem 0; font-size: clamp(3.5rem, 5.9vw, 5.4rem); line-height: 1.
 h1 em { color: var(--green); font-style: normal; }
 .intro-text, .scene-copy p { color: var(--muted); line-height: 1.85; font-size: clamp(1.05rem, 1.4vw, 1.24rem); }
 .hero-actions { align-items: flex-start; gap: .75rem; flex-wrap: wrap; margin-top: 2rem; }
+.beta-note { margin-top: 1.5rem; color: var(--ink); font-weight: 600; }
+.beta-note + .hero-actions { margin-top: .6rem; }
 .pending-download { text-align: center; }
 .action {
   display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .7rem 1.6rem;

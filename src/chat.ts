@@ -23,7 +23,7 @@ export function chatTextLength(text: string): number {
   return countGraphemes(text);
 }
 
-export type TrialGate = 'login_required' | 'payment_required';
+export type TrialGate = 'login_required' | 'payment_required' | 'trial_ended';
 export type TurnRequest = { turnId: string; guest: boolean; signal: AbortSignal };
 export type TrialReceipt = { voiceTicket: string; exhausted: boolean };
 
@@ -50,14 +50,14 @@ let guestReady = false;
 let openingGuest: Promise<void> | undefined;
 
 export function prepareGuest(recheck = false): Promise<void> {
-  if (usesDeviceGuest) return prepareDeviceGuest();
+  if (usesDeviceGuest) return prepareDeviceGuest(recheck);
   if (openingGuest) return openingGuest;
   if (guestReady && !recheck) return Promise.resolve();
   guestReady = false;
 
   const signal = AbortSignal.timeout(15000);
   async function openGuestSession() {
-    const response = await fetch('/api/trial/guest', { method: 'POST', headers: conversationHeaders(true), signal });
+    const response = await fetch('/api/trial/guest', { method: 'POST', headers: { ...conversationHeaders(true), 'X-Malddokmu-Quota': 'after-turn', 'X-Malddokmu-Sync': 'prepared' }, signal });
     if (response.status === 409 && (await response.json().catch(() => null))?.code === 'member_session') {
       throw new ChatServiceError('회원 대화방으로 이동해 주세요.', 'member_session');
     }
@@ -72,12 +72,19 @@ export function prepareGuest(recheck = false): Promise<void> {
   return openingGuest;
 }
 
+// 대화방에 들어오면 첫 이용 확인을 시작한다. 전송이 더 빠르면 서버에서 같은 예약을 이어받는다.
+export async function warmConversation(guest: boolean, signal: AbortSignal) {
+  if (guest) await prepareGuest();
+  if (signal.aborted) return;
+  await fetch('/api/trial/prepare', { method: 'POST', headers: conversationHeaders(guest), signal });
+}
+
 async function requestTurn(path: string, payload: ChatRequest | { friend: FriendId; text: string }, { guest, turnId, signal }: TurnRequest) {
   if (guest) await prepareGuest();
   const headers = conversationHeaders(guest);
   const response = await fetch(path, {
     method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json', 'X-Malddokmu-Turn': turnId, 'X-Malddokmu-Quota': 'after-turn' },
+    headers: { ...headers, 'Content-Type': 'application/json', 'X-Malddokmu-Turn': turnId, 'X-Malddokmu-Quota': 'after-turn', 'X-Malddokmu-Sync': 'prepared' },
     body: JSON.stringify(payload),
     signal,
   });
@@ -99,7 +106,7 @@ async function requestTurn(path: string, payload: ChatRequest | { friend: Friend
       throw new ChatServiceError('회원 대화방으로 이동해 주세요.', 'member_session');
     }
     if (typeof body?.error === 'string' && body.error.trim()) {
-      const code = response.status === 429 && (body.code === 'login_required' || body.code === 'payment_required' || body.code === 'daily_limit')
+      const code = response.status === 429 && (body.code === 'login_required' || body.code === 'payment_required' || body.code === 'trial_ended' || body.code === 'daily_limit')
         ? body.code : undefined;
       throw new ChatServiceError(body.error, code);
     }

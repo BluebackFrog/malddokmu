@@ -65,20 +65,68 @@ test('one press starts Korean recognition on iOS, Android and a supported browse
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(service.permissions, platform === 'web' ? 0 : 1);
     assert.equal(service.starts[0].lang, 'ko-KR');
-    assert.equal(service.starts[0].continuous, false);
+    assert.equal(service.starts[0].continuous, platform !== 'android');
+    if (platform === 'android') {
+      assert.equal(service.starts[0].androidIntentOptions.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000);
+      assert.equal(service.starts[0].androidIntentOptions.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000);
+    }
     service.listeners.get('result')({ results: [{ transcript: '오늘 산책' }], isFinal: false });
     stop();
     assert.equal(service.stops, 1);
     const onResult = service.listeners.get('result');
     const onEnd = service.listeners.get('end');
     onResult({ results: [{ transcript: '오늘 산책했어요.' }], isFinal: true });
-    // 뒤늦은 빈 결과와 종료 통지 없이도 바로 한 번만 보낸다.
+    if (platform !== 'android') onEnd();
+    // 뒤늦게 빈 결과나 종료 통지가 와도 확정한 말은 한 번만 보낸다.
     assert.equal(await Promise.race([result, new Promise(r => setImmediate(() => r('대기 중')))]), '오늘 산책했어요.');
-    assert.equal(service.aborts, 1);
+    assert.equal(service.aborts, platform === 'android' ? 1 : 0);
     onResult({ results: [], isFinal: true });
     onEnd();
-    assert.equal(service.starts[0].interimResults, false);
+    assert.equal(service.starts[0].interimResults, platform !== 'android');
     assert.equal(service.listeners.size, 0);
+  }
+});
+
+for (const platform of ['ios', 'web']) {
+  test(platform + '는 말을 시작한 뒤 2초 쉬면 마치고, 중간에 이어 말한 구절은 한 번만 보낸다', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const service = speechService();
+    const { dictateKorean } = loadDictation(platform, undefined, service);
+    const words = dictateKorean();
+    await new Promise(setImmediate);
+    t.mock.timers.tick(2_100);
+    assert.equal(service.stops, 0);
+    const result = (transcript, isFinal) => service.listeners.get('result')({ results: [{ transcript }], isFinal });
+    result('오늘', false);
+    result('오늘', true);
+    t.mock.timers.tick(1_500);
+    service.listeners.get('speechstart')();
+    if (platform === 'ios') service.listeners.get('volumechange')({ value: 4 });
+    result('산책했어요', false);
+    t.mock.timers.tick(1_999);
+    assert.equal(service.stops, 0);
+    t.mock.timers.tick(1);
+    assert.equal(service.stops, 1);
+    result('산책했어요', true);
+    service.listeners.get('end')();
+    assert.equal(await words, '오늘 산책했어요');
+    t.mock.timers.tick(5_000);
+    assert.equal(service.stops, 1);
+  });
+}
+
+test('Android 13 이상에서 2초 침묵 뒤 구간별 확정 결과를 요청한다', async () => {
+  for (const version of [32, 33, 37]) {
+    const service = speechService();
+    const { dictateKorean } = loadDictation('android', undefined, service, version);
+    const heard = dictateKorean();
+    await new Promise(setImmediate);
+    const options = service.starts[0].androidIntentOptions;
+    const silenceKey = 'android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS';
+    service.listeners.get('result')({ results: [{ transcript: '바다로 산책을 가요' }], isFinal: true });
+    assert.equal(await heard, '바다로 산책을 가요');
+    assert.equal(options.EXTRA_SEGMENTED_SESSION, version >= 33 ? silenceKey : undefined);
+    assert.equal(options.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000);
   }
 });
 

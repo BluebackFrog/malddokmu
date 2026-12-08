@@ -68,9 +68,11 @@ export function idleAngle(friend: FriendId, seconds: number) {
 
 export function mouthOpening(seconds: number) {
   'worklet';
-  // 짧은 음절과 어절 사이의 쉼. 음성 재생 시작·종료는 실제 플레이어에서 받는다.
-  const phrase = seconds % 1.48;
-  if (phrase >= 1.23) return 0;
-  const syllable = (1 - Math.cos(2 * Math.PI * (phrase * 3.8 + 0.08 * Math.sin(phrase * 8)))) / 2;
-  return Math.min(1, syllable * 1.45) * Math.min(1, (1.23 - phrase) / 0.09);
+  // 한 어절에 네 번 부드럽게 여닫고, 다음 어절까지 입을 다문다.
+  const phrase = seconds % 1.68;
+  if (phrase >= 1.38) return 0;
+  const t = phrase / 1.38;
+  const beat = 4 * t + 0.08 * Math.sin(2 * Math.PI * t);
+  const strength = 0.92 + 0.08 * Math.cos(2 * Math.PI * t);
+  return Math.sin(Math.PI * beat) ** 2 * strength;
 }

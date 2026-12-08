@@ -8,6 +8,7 @@ import { replyParagraph } from './replyText';
 import type { SpokenReply } from './replyAudio';
 import { newHistoryId } from './history/device';
 import type { ConversationRecord } from './history/types';
+import { queueFirstWebReply } from './history/firstWebReply';
 import { useHistorySync } from './history/useHistorySync';
 
 type InputMethod = 'text' | 'voice';
@@ -27,9 +28,12 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
   const [pendingExchange, setPendingExchange] = useState<{ id: string; sent: string; topic: Topic; inputMethod: InputMethod }>();
   const pending = pendingExchange?.sent ?? '';
   const [spokenReply, setSpokenReply] = useState<SpokenReply>();
+  useEffect(() => {
+    if (spokenReply) queueFirstWebReply();
+  }, [spokenReply]);
   const [gate, setGate] = useState<TrialGate>();
   const [localNotice, setLocalNotice] = useState('');
-  const { historyNotice, saveRecord } = useHistorySync(userId, !guest);
+  const { historyNotice, saveRecord, flush } = useHistorySync(guest ? undefined : userId);
   const chats = useRef(new Map<string, Chat>());
   const topics = useRef(new Map<FriendId, Topic>());
   const currentRequest = useRef<AbortController | null>(null);
@@ -82,8 +86,8 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       setArchive(current => withExchange(current, friend, topic, exchange, base.topic));
       if (!readFailed) remember(saveExchange(friend, topic, exchange, userId, base.topic));
     }
-    // 받아쓰기가 끝난 시점에 저장해 답변 대기 중 앱을 닫아도 내 말이 남는다.
-    if (inputMethod === 'voice') keepExchange(base.topic, { id: entryId, sent: message, reply: '' });
+    // 답변을 기다리다가 앱을 닫아도 입력과 재시도 기록이 같은 항목에 남는다.
+    keepExchange(base.topic, { id: entryId, sent: message, reply: '' });
     setPendingExchange({ id: entryId, sent: message, topic: base.topic, inputMethod });
     // 건강 답변 생성과 체험 기록 저장, 첫 손님 연결까지 마칠 시간을 둔다.
     const timer = setTimeout(() => controller.abort(), 110_000);
@@ -119,7 +123,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       void saveRecord({ ...base, status: '오류', reply: '' });
       if (controller.signal.aborted) return { ok: false, entryId, error: '답변이 늦어지고 있어요. 다시 보내 주세요.' };
       if (error instanceof ChatServiceError) {
-        if (error.code === 'login_required' || error.code === 'payment_required') {
+        if (error.code === 'login_required' || error.code === 'payment_required' || error.code === 'trial_ended') {
           setGate(error.code);
         }
         return { ok: false, entryId, error: error.message, code: error.code };
@@ -134,6 +138,10 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     }
   }
 
+  function resumeMemberChat() {
+    setGate(current => current === 'payment_required' ? undefined : current);
+  }
+
   const notice = readFailed ? '이전 대화를 불러오지 못했어요. 기기에 남아 있는 기록은 보존됩니다.' : localNotice || historyNotice || chat.replyNotice;
-  return { friend, gate, turn: chat.turn, archive, pending, pendingExchange, spokenReply, notice, selectFriend, selectTopic: (topic: Topic) => select(friend, topic), send, cancel };
+  return { friend, gate, flushHistory: flush, resumeMemberChat, turn: chat.turn, archive, pending, pendingExchange, spokenReply, notice, selectFriend, selectTopic: (topic: Topic) => select(friend, topic), send, cancel };
 }

@@ -18,15 +18,13 @@ async function ownerKey(owner: TrialOwner) {
   return 'member-' + await hash(user.id);
 }
 
-function exhaustedError(owner: TrialOwner) {
-  return 'guestHash' in owner
-    ? new ApiError(429, '카카오로 로그인하고 이야기를 이어가세요.', 'login_required')
-    : new ApiError(429, '계속 이야기하려면 이용권이 필요해요.', 'payment_required');
+async function turnReceipt(owner: TrialOwner, turn: CompletedTurn) {
+  // 음성 재생 권한과 시트 기록용 확인 값을 구분한다.
+  return { ...owner, turnId: turn.ledgerId, replyHash: await hash('after-turn:' + turn.digest) };
 }
 
 async function recordTurn(owner: TrialOwner, turn: CompletedTurn): Promise<Quota> {
-  // 새 음성은 아래의 일회용 권한으로 처리한다. 이전 앱의 음성 확인 키와 구분한다.
-  const receipt = { ...owner, turnId: turn.ledgerId, replyHash: await hash('after-turn:' + turn.digest) };
+  const receipt = await turnReceipt(owner, turn);
   if (!turn.reserved) {
     try {
       const reservation = await sheets<Partial<Quota>>('trial.reserve', receipt);
@@ -42,45 +40,123 @@ async function recordTurn(owner: TrialOwner, turn: CompletedTurn): Promise<Quota
   return sheets<Quota>('trial.finish', receipt);
 }
 
+// 한 대화를 여러 서버가 동시에 받더라도 시트에는 한 서버만 기록한다.
+// 기록 중인 서버가 중단되면 다른 서버가 같은 영수증으로 이어받는다.
+const recordingLeaseMs = 8_000;
+
+async function reconcileShared(owner: TrialOwner, key: string, turn: CompletedTurn) {
+  const token = crypto.randomUUID();
+  let pollMs = 200;
+  for (;;) {
+    const state = await updateState(key, current => {
+      const last = current.last;
+      if (!last || last.ledgerId !== turn.ledgerId || last.recorded) return;
+      if (last.recording && last.recording.until > Date.now()) return;
+      return { ...current, last: { ...last, recording: { token, until: Date.now() + recordingLeaseMs } } };
+    });
+    const last = state.last;
+    if (!last || last.ledgerId !== turn.ledgerId || last.recorded) return;
+    if (last.recording?.token === token) break;
+    await new Promise(resolve => setTimeout(resolve, pollMs));
+    pollMs = Math.min(800, pollMs * 2);
+  }
+
+  try {
+    const { exhausted } = await recordTurn(owner, turn);
+    await updateState(key, current => {
+      const last = current.last;
+      if (!last || last.ledgerId !== turn.ledgerId || last.recorded) return;
+      return { ...current, exhausted, checkedAt: Date.now(), last: { ...last, recording: undefined, recorded: true } };
+    });
+  } catch (error) {
+    await updateState(key, current => {
+      const last = current.last;
+      if (last?.ledgerId !== turn.ledgerId || last.recording?.token !== token) return;
+      return { ...current, last: { ...last, recording: undefined } };
+    });
+    throw error;
+  }
+}
+
 const writes = new Map<string, Promise<void>>();
 function reconcile(owner: TrialOwner, key: string, turn: CompletedTurn) {
   const existing = writes.get(turn.ledgerId);
   if (existing) return existing;
-  const work = (async () => {
-    const { exhausted } = await recordTurn(owner, turn);
-    await updateState(key, current => {
-      if (current.last?.ledgerId !== turn.ledgerId || current.last.recorded) return;
-      return { ...current, exhausted, checkedAt: Date.now(), last: { ...current.last, recorded: true } };
-    });
-  })().finally(() => { writes.delete(turn.ledgerId); });
+  const work = reconcileShared(owner, key, turn).finally(() => { writes.delete(turn.ledgerId); });
   writes.set(turn.ledgerId, work);
   return work;
 }
 
+export async function prepareGuestQuota(guestHash: string, newlyIssued: boolean) {
+  const key = 'guest-' + guestHash;
+  const checkedAt = Date.now();
+  const snapshot = await readState(key);
+  const { value } = snapshot;
+  if (value.active || checkedAt - (value.checkedAt ?? 0) < gateAge) return;
+
+  const last = value.last;
+  if (!last && !newlyIssued) return; // 이전 앱의 이용분은 첫 전송에서 확인한다.
+  if (last && !last.recorded) return reconcile({ guestHash }, key, last);
+
+  // 이미 확정한 영수증을 다시 확인하면 횟수를 차감하지 않고 남은 이용 상태를 알 수 있다.
+  // 방금 서버가 발급한 식별자는 아직 한 번도 사용되지 않았다.
+  const quota = last
+    ? await sheets<Quota>('trial.finish', await turnReceipt({ guestHash }, last))
+    : { exhausted: false };
+  if (typeof quota.exhausted !== 'boolean') throw new Error('손님 이용 상태를 확인하지 못했어요.');
+  await updateState(key, current => {
+    if (current.active || current.last?.ledgerId !== last?.ledgerId || current.checkedAt !== value.checkedAt) return;
+    return { ...current, checkedAt, exhausted: quota.exhausted };
+  }, snapshot);
+}
+
+type MemberEntry = { memberId: string; state: 'reserved' | 'exhausted' | 'busy' };
+
+async function enterMemberTurn(reservation: { sessionHash: string; turnId: string; dailyLimit?: number }) {
+  const entry = await sheets<MemberEntry>('trial.enter', reservation);
+  if (!entry?.memberId || !['reserved', 'exhausted', 'busy'].includes(entry.state)) {
+    throw new ApiError(502, '회원 이용 상태를 확인하지 못했어요.');
+  }
+  if (entry.state === 'exhausted') throw new ApiError(429, '계속 이야기하려면 이용권이 필요해요.', 'payment_required');
+  return entry;
+}
+
 export async function answerThenReview(owner: TrialOwner, id: string, digestFor: (text: string) => Promise<string>,
   answer: () => Promise<ChatAnswer>, signal: AbortSignal, modelDailyLimit?: number, later: Later = deferTask) {
-  const key = await ownerKey(owner);
-  const ledgerId = crypto.randomUUID();
-  // 직전 응답의 기록이 밀렸으면 다음 요청에서 같은 기록을 재시도한다.
-  const state = await readState(key);
-  if (state.value.last && !state.value.last.recorded) await reconcile(owner, key, state.value.last);
-  const claimed = await updateState(key, current => {
-    if (current.active && current.active.until > Date.now()) throw busy();
-    if (current.last && (!current.last.recorded || current.last.id === id)) throw busy();
-    if (current.exhausted && Date.now() - (current.checkedAt ?? 0) < gateAge) throw exhaustedError(owner);
-    return { ...current, active: { id: ledgerId, until: Date.now() + 180_000 } };
-  });
-  let reserved = false;
+  signal.throwIfAborted();
+  const ledgerId = 'sessionHash' in owner ? id : crypto.randomUUID();
+  const reservation = { ...owner, turnId: ledgerId, dailyLimit: modelDailyLimit };
+  const entry = 'sessionHash' in reservation ? await enterMemberTurn(reservation) : undefined;
+  const key = entry ? 'member-' + await hash(entry.memberId) : await ownerKey(owner);
+  let reserved = entry?.state === 'reserved';
+  let claimed = false;
   let completed: CompletedTurn;
   let result: ChatAnswer;
   try {
-    signal.throwIfAborted();
-    if (Date.now() - (claimed.checkedAt ?? 0) >= gateAge) {
-      // 첫 대화·오래 비운 대화방은 기존 누적 사용량을 기준으로 시작한다.
-      await sheets('trial.reserve', { ...owner, turnId: ledgerId, dailyLimit: modelDailyLimit });
+    // 마지막 무료 답변의 기록이 밀렸으면 먼저 확정한 뒤 빈자리를 다시 확인한다.
+    const state = await readState(key);
+    const pending = state.value.last && !state.value.last.recorded ? state.value.last : undefined;
+    if (pending) await reconcile(owner, key, pending);
+    if (entry?.state === 'busy' && 'sessionHash' in reservation) {
+      // 시트가 '처리 중'을 반환한 직후 직전 답변의 확정이 끝날 수도 있다.
+      if (!state.value.last || state.value.last.id === id || (state.value.active && state.value.active.until > Date.now())) throw busy();
+      const retry = await enterMemberTurn(reservation);
+      if (retry.state !== 'reserved') throw busy();
       reserved = true;
-    } else if (modelDailyLimit) {
-      await sheets('usage.reserve', { ...owner, service: 'chat', limit: modelDailyLimit });
+    }
+    const next = await updateState(key, current => {
+      if (current.active && current.active.until > Date.now()) throw busy();
+      if (current.last && (!current.last.recorded || current.last.id === id)) throw busy();
+      if ('guestHash' in owner && current.exhausted && Date.now() - (current.checkedAt ?? 0) < gateAge) {
+        throw new ApiError(429, '로그인하고 이야기를 이어가세요.', 'login_required');
+      }
+      return { ...current, active: { id: ledgerId, until: Date.now() + 180_000 } };
+    }, pending ? undefined : state);
+    claimed = true;
+    signal.throwIfAborted();
+    if (!reserved && Date.now() - (next.checkedAt ?? 0) >= gateAge) {
+      await sheets('trial.reserve', reservation);
+      reserved = true;
     }
     signal.throwIfAborted();
     result = await answer();
@@ -94,7 +170,7 @@ export async function answerThenReview(owner: TrialOwner, id: string, digestFor:
     try {
       if (reserved) await sheets('trial.cancel', { ...owner, turnId: ledgerId });
     } finally {
-      await updateState(key, current => {
+      if (claimed) await updateState(key, current => {
         if (current.active?.id !== ledgerId) return;
         const blocked = error instanceof ApiError && (error.code === 'login_required' || error.code === 'payment_required');
         return { ...current, active: undefined, ...(blocked ? { exhausted: true, checkedAt: Date.now() } : {}) };
