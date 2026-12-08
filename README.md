@@ -12,6 +12,12 @@
 
 Node.js 24에서 저장소 루트의 `npm ci`를 한 번 실행합니다. `npm run build:site`는 랜딩과 웹앱, API를 함께 빌드합니다. [랜딩 개발·다운로드·실험 집계 안내](landing/README.md)
 
+## 음성 대화 파이프라인
+
+[![음성을 글로 변환한 뒤 주제별로 답변을 만들고, 캐릭터 목소리로 읽어 주는 과정과 대화 기록 저장 흐름](docs/voice-pipeline.png)](docs/voice-pipeline.pdf)
+
+[파이프라인 PDF 열기](docs/voice-pipeline.pdf)
+
 ## 다른 컴퓨터에서 배포하기
 
 Git과 Node.js 24 LTS를 설치하고 터미널에서 아래 명령을 실행합니다. Windows는 PowerShell에서 `npm.ps1` 실행이 제한되어 있으면 명령 프롬프트를 사용하세요.
