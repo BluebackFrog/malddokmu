@@ -48,3 +48,6 @@ yarn-error.*
 # 로컬 편집기 및 Netlify 도구의 상태
 /.vscode/
 /.netlify/
+
+# 예전 STT 실험의 로컬 가상환경, 모델과 개인 설정
+/STT_experiment/

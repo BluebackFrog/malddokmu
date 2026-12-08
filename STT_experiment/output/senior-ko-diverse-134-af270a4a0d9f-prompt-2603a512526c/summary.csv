@@ -1,3 +1,0 @@
-﻿model,clips,errors,ref_chars,cer_pct,empty,audio_s,p50_s,p95_s,rtf,word_errors,ref_words,wer_pct,jamo_errors,ref_jamo,jamo_error_pct,exact_clips,exact_match_pct
-gpt-transcribe,134,636,2714,23.43,0,644.73,0.829,1.247,0.1893,492,1119,43.97,1071,6478,16.53,10,7.46
-qwen3,134,842,2714,31.02,0,644.73,0.688,0.931,0.146,636,1119,56.84,1381,6478,21.32,4,2.99

@@ -1,8 +1,0 @@
-{
-  "model": "gpt-transcribe",
-  "language": "ko",
-  "system": "Darwin",
-  "architecture": "arm64",
-  "runtime": "3.60.0",
-  "role_prompt": "한국어로 말씀하시는 어르신의 일상 대화를 받아씁니다. 지역 사투리와 말끝을 살리고 반복해서 하신 말씀도 들리는 그대로 적습니다."
-}
