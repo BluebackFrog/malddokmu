@@ -19,18 +19,15 @@ const { greetingTurn, startTopic } = require('../src/conversation.ts');
 const { setSession } = require('../src/auth/state.ts');
 beforeEach(() => setSession({ user: { id: 'test-member' }, token: 'a'.repeat(64), expiresAt: Date.now() + 60000 }));
 const originalFetch = global.fetch;
-const env = ['EXPO_PUBLIC_CHAT_MODE', 'EXPO_PUBLIC_LOCAL_MODEL_URL', 'EXPO_PUBLIC_LOCAL_MODEL_NAME'];
-const original = env.map(key => process.env[key]);
+const originalChatMode = process.env.EXPO_PUBLIC_CHAT_MODE;
 afterEach(() => {
   global.fetch = originalFetch;
-  env.forEach((key, i) => {
-    if (original[i] === undefined) delete process.env[key];
-    else process.env[key] = original[i];
-  });
+  if (originalChatMode === undefined) delete process.env.EXPO_PUBLIC_CHAT_MODE;
+  else process.env.EXPO_PUBLIC_CHAT_MODE = originalChatMode;
 });
 
 function options(topic, message) {
-  env.forEach(key => { delete process.env[key]; });
+  delete process.env.EXPO_PUBLIC_CHAT_MODE;
   return { friend: 'boksoon', turn: startTopic('boksoon', topic), opener: startTopic('boksoon', topic).text, message, recent: [],
     archive: [], deviceOnly: false, turnId: '6bce0bb6-4552-45e1-a0e4-ba49448ab55b', guest: false, signal: new AbortController().signal };
 }
@@ -165,28 +162,11 @@ test('native guest chat prepares its device identity and never uses browser sign
   assert.equal(clear.mock.callCount(), 1);
 });
 
-test('explicit local model uses the loopback endpoint and cloud failures stay retryable', async () => {
+test('cloud failures stay retryable', async () => {
   const input = options('말동무', '오늘 시장에 다녀왔어요.');
-  global.fetch = async () => Response.json({ error: '다시 보내 주세요.' }, { status: 503 });
-  await assert.rejects(conversationReply(input), /다시 보내 주세요/);
-  process.env.EXPO_PUBLIC_LOCAL_MODEL_URL = 'http://127.0.0.1:8085/v1';
-  process.env.EXPO_PUBLIC_LOCAL_MODEL_NAME = 'malddokmu-local';
   global.fetch = async url => {
-    assert.equal(url, 'http://127.0.0.1:8085/v1/chat/completions');
-    return Response.json({ choices: [{ message: { content: '시장에서 무엇을 사셨어요?' } }] });
+    assert.equal(url, '/api/chat');
+    return Response.json({ error: '다시 보내 주세요.' }, { status: 503 });
   };
-  assert.equal((await conversationReply(input)).text, '시장에서 무엇을 사셨어요?');
-});
-
-test('a rejected local reply displays the device answer and explains the change', async () => {
-  const input = options('말동무', '오늘 시장에서 딸기를 샀어요.');
-  process.env.EXPO_PUBLIC_LOCAL_MODEL_URL = 'http://127.0.0.1:8085/v1';
-  process.env.EXPO_PUBLIC_LOCAL_MODEL_NAME = 'malddokmu-local';
-  global.fetch = async () => Response.json({ choices: [{ message: { content: input.message } }] });
-  const next = await conversationReply(input);
-  assert.match(next.replyNotice, /기기 답변/);
-  assert.notEqual(next.text, input.message);
-  const canceled = new AbortController();
-  canceled.abort();
-  await assert.rejects(conversationReply({ ...input, signal: canceled.signal }));
+  await assert.rejects(conversationReply(input), /다시 보내 주세요/);
 });

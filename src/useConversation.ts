@@ -13,7 +13,7 @@ import { useHistorySync } from './history/useHistorySync';
 
 type InputMethod = 'text' | 'voice';
 export type SendOptions = { inputMethod?: InputMethod; deviceOnly?: boolean; retryEntryId?: string };
-type Chat = { turn: Turn; opener: string; id: string; recent: Exchange[]; replyNotice?: string };
+type Chat = { turn: Turn; opener: string; id: string; recent: Exchange[] };
 export type SendFailure = { error: string; entryId?: string; code?: ChatServiceError['code'] };
 type SendResult = { ok: true } | ({ ok: false } & SendFailure);
 
@@ -92,7 +92,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     // 건강 답변 생성과 체험 기록 저장, 첫 손님 연결까지 마칠 시간을 둔다.
     const timer = setTimeout(() => controller.abort(), 110_000);
     try {
-      const { replyNotice, trial, ...answer } = await conversationReply({
+      const { trial, ...answer } = await conversationReply({
         friend, turn: chat.turn, opener: chat.opener, message, recent: chat.recent,
         archive: archive.chats[friend + '/' + chat.turn.topic] ?? [], deviceOnly, guest, turnId: base.id, signal: controller.signal,
       });
@@ -103,7 +103,7 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
       const previous = next.topic === chat.turn.topic ? chat : chats.current.get(key) ?? newChat(next);
       // 기기에서 처리한 짧은 명령은 제외하고, 일상 대화의 질문과 대답은 다음 모델 요청에도 이어 준다.
       const recent = next.localOnly && next.topic === '말동무' && next.cue === undefined ? previous.recent : [...previous.recent, exchange].slice(-5);
-      const updated = { ...previous, turn: next, recent, replyNotice };
+      const updated = { ...previous, turn: next, recent };
       chats.current.set(key, updated);
       topics.current.set(friend, next.topic);
       setChat(updated);
@@ -142,6 +142,6 @@ export function useConversation(initial: ConversationArchive, readFailed: boolea
     setGate(current => current === 'payment_required' ? undefined : current);
   }
 
-  const notice = readFailed ? '이전 대화를 불러오지 못했어요. 기기에 남아 있는 기록은 보존됩니다.' : localNotice || historyNotice || chat.replyNotice;
+  const notice = readFailed ? '이전 대화를 불러오지 못했어요. 기기에 남아 있는 기록은 보존됩니다.' : localNotice || historyNotice;
   return { friend, gate, flushHistory: flush, resumeMemberChat, turn: chat.turn, archive, pending, pendingExchange, spokenReply, notice, selectFriend, selectTopic: (topic: Topic) => select(friend, topic), send, cancel };
 }

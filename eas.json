@@ -1,14 +1,37 @@
 {
-  "cli": { "appVersionSource": "remote" },
+  "cli": {
+    "appVersionSource": "remote"
+  },
   "build": {
-    "preview": { "distribution": "internal", "environment": "preview" },
-    "sideload": {
+    "preview": {
       "distribution": "internal",
+      "environment": "preview"
+    },
+    "sideload": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_ANDROID_DISTRIBUTION": "sideload"
+      }
+    },
+    "production": {
       "environment": "production",
       "autoIncrement": true,
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_ANDROID_DISTRIBUTION": "sideload" }
-    },
-    "production": { "environment": "production", "autoIncrement": true }
+      "env": {
+        "AUTH_PUBLIC_URL": "https://malddokmu.netlify.app",
+        "EXPO_PUBLIC_GOOGLE_LOGIN_ENABLED": "true",
+        "EXPO_PUBLIC_SERVICE_EDITION": "beta"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal"
+      }
+    }
   }
 }

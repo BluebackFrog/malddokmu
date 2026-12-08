@@ -1,8 +1,7 @@
-import { ChatServiceError, maxChatMessages, registerLocalReply, requestReply, type ChatMessage, type TrialReceipt, type TurnRequest } from './chat';
+import { maxChatMessages, registerLocalReply, requestReply, type ChatMessage, type TrialReceipt, type TurnRequest } from './chat';
 import { answer, type Exchange, type FriendId, type Turn } from './conversation';
-import { getLocalModelConfig, requestLocalReply } from './localModel';
 
-type ConversationReply = Turn & { replyNotice?: string; trial?: TrialReceipt };
+type ConversationReply = Turn & { trial?: TrialReceipt };
 
 type ReplyOptions = TurnRequest & {
   friend: FriendId;
@@ -16,23 +15,8 @@ type ReplyOptions = TurnRequest & {
 
 export async function conversationReply({ friend, turn, opener, message, recent, archive, deviceOnly, guest, turnId, signal }: ReplyOptions): Promise<ConversationReply> {
   const topic = turn.topic;
-  const local = getLocalModelConfig();
-  if (process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || local) {
-    const next = answer(friend, turn, message, archive);
-    if (deviceOnly || !local || process.env.EXPO_PUBLIC_CHAT_MODE === 'device' || next.topic !== '말동무' || next.localOnly) {
-      return next;
-    }
-    try {
-      const reply = await requestLocalReply(local, { friend, message, history: recent, signal });
-      return { ...next, text: reply, cue: undefined, suggestion: undefined };
-    } catch (error) {
-      if (signal.aborted) throw error;
-      // 작은 로컬 모델이 제시간에 대사를 완성하지 못하거나 답변 검사를 통과하지 못할 수 있다.
-      return { ...next, replyNotice: '로컬 AI 답변을 받지 못해 기기 답변을 표시했어요.' };
-    }
-  }
-  if (process.env.EXPO_PUBLIC_LOCAL_MODEL_URL || process.env.EXPO_PUBLIC_LOCAL_MODEL_NAME) {
-    throw new ChatServiceError('로컬 모델의 주소와 이름을 확인해 주세요.');
+  if (process.env.EXPO_PUBLIC_CHAT_MODE === 'device') {
+    return answer(friend, turn, message, archive);
   }
 
   const request = { guest, turnId, signal };
